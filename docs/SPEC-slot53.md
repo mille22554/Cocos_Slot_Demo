@@ -1,7 +1,7 @@
 # 5×3 老虎機 Demo — 實作規格 v1.2
 
 日期：2026-12-23（v1.1 數值調整；v1.2 視覺改為全 prefab + PNG）
-狀態：步驟 0、1、1.5 完成；步驟 2 由 2.5 取代。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均已由 opencode 產生（`tools/build-slot53-assets.mjs`）並通過 `tools/verify-refs.mjs` 參照驗證，待使用者在 Cocos Creator 開啟 `assets/scenes/Slot53.scene` 預覽驗證。
+狀態：步驟 0、1、1.5、2.5 完成；步驟 2.6（修跑版、文字清晰化、字型、Sorting2D 與圖集最佳化）完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽與量測 Stats。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
 分工：**opencode 產生 prefab／scene／.meta 序列化檔；使用者只負責預覽驗證**，不需手動組裝（`docs/EDITOR-ASSEMBLY.md` 保留作為節點與數值規格依據）。
 
 ## 預設值（未另外指定就照這個）
@@ -33,8 +33,10 @@ assets/
     slot53/    本款前端：Slot53App、ReelView、SymbolView、SymbolLibrary、TopBar、ControlBar、HelpOverlay、FreeGamePanel
   prefabs/slot53/  prefab：Symbol、TopBar、ControlBar、FreeGamePanel、HelpOverlay
   scenes/     主場景：Slot53.scene
-  textures/slot53/ PNG 素材（symbols/、ui/）與 ATTRIBUTION.md
-tools/        素材產生腳本（generate-assets.mjs，可重跑）
+  textures/slot53/ PNG 素材（symbols/、ui/）、Auto Atlas `.pac` 與 ATTRIBUTION.md
+  fonts/      Noto Sans TC Regular / Bold 子集 TTF 與 .meta
+tools/        素材產生（generate-assets.mjs）、字型子集（build-fonts.mjs）、Auto Atlas 設定（build-atlas.mjs）、
+              序列化檔產生（build-slot53-assets.mjs）、參照驗證（verify-refs.mjs）
 tests/        純邏輯測試（Node 執行，不依賴 Cocos）
 docs/         本規格、組裝清單與後續規格
 ```
@@ -185,6 +187,16 @@ interface SpinResult {
 - WILD 顯示「WILD／核心能源」、SCATTER 顯示「SCATTER／傳送門」，邊框醒目；MONEY 顯示「星幣」與金額數字（amountLabel），其他符號顯示中文名稱。
 - 所有素材來源與授權寫在 `assets/textures/ATTRIBUTION.md`；11 符號與 UI 圖檔皆由 `tools/generate-assets.mjs` 程式自製，可重跑，不使用授權不明素材。
 
+### 文字清晰化、字型與 2D 排序最佳化（v1.3／步驟 2.6）
+
+- 跑版修正：符號名稱標籤寬度上限 120（格寬 150 減兩側各 15 邊距）＋ Overflow SHRINK；11 種符號名稱（含 `WILD／核心能源`、`SCATTER／傳送門`）不超出格子；全畫面靜態 Label 視覺範圍不得超出父面板／按鈕。
+- 文字清晰化：全部 Label（含 HelpOverlay 動態生成）節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸加倍，視覺大小與位置不變；動態標籤走同一 helper。
+- CacheMode：全部 Label `cacheMode = CHAR`（引擎 `Label.CacheMode.CHAR = 2`）。
+- 字型：Noto Sans TC（OFL 1.1）可變字型以 fontTools 實例化 Regular(400)／Bold(700) 並子集化為 TTF（`assets/fonts/NotoSansTC-Regular.ttf`、`NotoSansTC-Bold.ttf`，各約 270 KB；`tools/build-fonts.mjs` 可重跑）。標題／數值／按鈕／符號名稱等粗體標籤直接參照 Bold 字型檔，不用 `isBold` 假粗體或描邊；一般標籤用 Regular。授權與來源記在 `assets/textures/ATTRIBUTION.md` 與 `docs/licenses/OFL-NotoSansTC.txt`。
+- Sorting2D（`cc.Sorting2D`，引擎 3.8.8 API：`sortingLayer`＋`sortingOrder`，內建 sorting layer 只有 default id 0）：全部 Sprite 與 Label 掛 Sorting2D，以 default layer + sortingOrder 分層：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130／填充 131；符號圖示 200、高亮框 260；文字 300；彈窗依序遮罩 400、面板 410、關閉按鈕 415、彈窗文字 420／關閉按鈕文字 425（動態連線小圖 Graphics 415）。視覺前後關係不變，按鈕事件仍由程式綁定不受影響。
+- Auto Atlas：`symbols/slot53-symbols.pac`（11 符號）與 `ui/slot53-ui.pac`（14 UI 圖，不含背景），max 1024×1024、padding 2、MaxRects、不允許旋轉；`bg_stars.png` 設 `packable=false` 獨立不進圖集。9-slice border 保存在 PNG 的 SpriteFrame userData，Auto Atlas 打包後保留。`tools/build-atlas.mjs` 可重跑。
+- 注意：Cocos Creator 3.8 Auto Atlas 於**建置**時才實際合圖，編輯器預覽仍使用碎圖（官方文件）；預覽 Stats 的 DC 量測以 Sorting2D 分層後同材質合批為準，圖集合批效果需建置後觀察。
+
 ### 轉輪演出
 
 - 按下開始：五欄依序滾動（符號由上往下捲），依序停輪，間隔約 0.15 秒，總時長約 1.2 秒；加速模式減半。
@@ -247,7 +259,7 @@ interface SpinResult {
 
 ### 序列化參照驗證（步驟 2.5 後半）
 
-- `node tools/verify-refs.mjs`：掃描 `Slot53.scene` 與 5 個 prefab，檢查所有 `__id__`／`__uuid__` 參照、`@property` 非空指派、Button 三態、節點階層與 EDITOR-ASSEMBLY.md 一致、隱藏節點與空容器（HelpOverlay 動態內容）狀態、PNG meta sprite-frame 與 9-slice border。必須 PASS。
+- `node tools/verify-refs.mjs`：掃描 `Slot53.scene` 與 5 個 prefab，檢查所有 `__id__`／`__uuid__` 參照、`@property` 非空指派、Button 三態、節點階層與 EDITOR-ASSEMBLY.md 一致、隱藏節點與空容器（HelpOverlay 動態內容）狀態、PNG meta sprite-frame 與 9-slice border；步驟 2.6 另檢查全部 Label scale=0.5／fontSize=原值×2／cacheMode=CHAR／Regular 或 Bold 字型正確／視覺不超出父面板、符號名稱標籤寬度不超格、Sorting2D 100% 覆蓋與分層順序、Auto Atlas `.pac` 與 SpriteFrame 覆蓋（背景獨立）、字型子集檔與 meta。必須 PASS。
 
 ### 模擬結果（v1.1 最終數值，2026-12-23）
 
@@ -277,6 +289,7 @@ interface SpinResult {
   - 後半（opencode 執行）：以編輯器現有 `Slot53.scene` 與 `.meta` 為範本確認 3.8.8 序列化格式，產生 5 個 prefab（`assets/prefabs/slot53/*.prefab`）、主場景 `assets/scenes/Slot53.scene`、對應 `.meta`（沿用既有 UUID，補齊 PNG sprite-frame 與 9-slice border），並以 `tools/verify-refs.mjs` 驗證所有 UUID／`__id__` 參照、@property 指派、節點階層與隱藏狀態。
   - 驗證：使用者在 Cocos Creator 開啟 `Slot53.scene` 預覽，確認 Console 無錯誤、主畫面／符號／下注切換／開關保存／說明彈窗正常。
   - 範圍：只做靜態畫面與既有 UI 互動（下注切換、開關保存、說明彈窗），不串假後端、不做轉輪演出。
+- **步驟 2.6**：修跑版＋文字清晰化＋字型＋DC 最佳化。符號名稱寬度上限＋SHRINK、全 Label scale 0.5 與尺寸/字級加倍、CacheMode CHAR、Noto Sans TC OFL 子集 Regular/Bold TTF、全部 Sprite/Label 掛 Sorting2D 分層、Auto Atlas `.pac`（符號與 UI，背景獨立）；改 `tools/build-slot53-assets.mjs` 重新產生 prefab/scene、`tools/verify-refs.mjs` 同步新增檢查；使用者預覽確認畫面、說明彈窗、Console 與 Stats DC。
 - **步驟 3**：轉輪演出與基本流程。串假後端、停輪、期待演出、連線高亮、贏分跳字、收集演出、大獎分級。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。

@@ -1,0 +1,121 @@
+// 產生 Cocos Creator 3.8.8 Auto Atlas（.pac）設定與 PNG .meta 的 packable 標記
+// - 符號圖（symbols/）打包成一個自動圖集
+// - UI 圖（ui/）打包成一個自動圖集；背景大圖 bg_stars.png 設 packable=false 獨立不進圖集
+// - 9-slice border 保留在各 PNG 的 SpriteFrame userData，Auto Atlas 打包後會沿用
+// 執行：node tools/build-atlas.mjs
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const TEX_ROOT = join(ROOT, 'assets', 'textures', 'slot53');
+
+function makeUuid(seed) {
+  const h = createHash('sha256').update(seed).digest('hex').slice(0, 32).split('');
+  h[12] = '4';
+  h[16] = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16);
+  const s = h.join('');
+  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20, 32)}`;
+}
+
+function readJson(file) {
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+function writeJson(file, value) {
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+function buildAtlasConfig(maxWidth, maxHeight) {
+  return {
+    maxWidth,
+    maxHeight,
+    padding: 2,
+    allowRotation: false,
+    forceSquared: false,
+    powerOfTwo: false,
+    algorithm: 'MaxRects',
+    format: 'png',
+    quality: 80,
+    contourBleed: true,
+    paddingBleed: true,
+    filterUnused: true,
+    removeTextureInBundle: false,
+    removeImageInBundle: false,
+    removeSpriteAtlasInBundle: false,
+    compressSettings: {},
+    textureSetting: {
+      wrapModeS: 'clamp-to-edge',
+      wrapModeT: 'clamp-to-edge',
+      minfilter: 'linear',
+      magfilter: 'linear',
+      mipfilter: 'none',
+      anisotropy: 0,
+    },
+  };
+}
+
+function writePac(dir, ppaName, config) {
+  const pacPath = join(dir, `${ppaName}.pac`);
+  const metaPath = `${pacPath}.meta`;
+  writeFileSync(pacPath, `${JSON.stringify({ __type__: 'cc.SpriteAtlas' }, null, 2)}\n`, 'utf8');
+  let uuid = makeUuid(`slot53:auto-atlas:${ppaName}`);
+  if (existsSync(metaPath)) {
+    const existing = readJson(metaPath);
+    if (existing.uuid) {
+      uuid = existing.uuid;
+    }
+  }
+  writeJson(metaPath, {
+    ver: '1.0.8',
+    importer: 'auto-atlas',
+    imported: true,
+    uuid,
+    files: ['.json'],
+    subMetas: {},
+    userData: config,
+  });
+  return { pacPath, uuid };
+}
+
+function updatePngPackable(dir, excludeNames) {
+  const packed = [];
+  const excluded = [];
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith('.png.meta')) {
+      continue;
+    }
+    const name = file.replace(/\.png\.meta$/, '');
+    const metaPath = join(dir, file);
+    const meta = readJson(metaPath);
+    const sfKey = Object.keys(meta.subMetas || {}).find((key) => meta.subMetas[key].importer === 'sprite-frame');
+    if (!sfKey) {
+      continue;
+    }
+    const userData = meta.subMetas[sfKey].userData;
+    const isExcluded = excludeNames.has(name);
+    userData.packable = !isExcluded;
+    writeJson(metaPath, meta);
+    if (isExcluded) {
+      excluded.push(name);
+    } else {
+      packed.push(name);
+    }
+  }
+  return { packed, excluded };
+}
+
+const symbolsDir = join(TEX_ROOT, 'symbols');
+const uiDir = join(TEX_ROOT, 'ui');
+
+const symbolPac = writePac(symbolsDir, 'slot53-symbols', buildAtlasConfig(1024, 1024));
+const uiPac = writePac(uiDir, 'slot53-ui', buildAtlasConfig(1024, 1024));
+
+const symbolResult = updatePngPackable(symbolsDir, new Set());
+const uiResult = updatePngPackable(uiDir, new Set(['bg_stars']));
+
+console.log('Auto Atlas 設定已寫入：');
+console.log(`- symbols: ${symbolResult.packed.length} frames -> ${symbolPac.pacPath.slice(ROOT.length + 1)} (max 1024x1024, padding 2, MaxRects, no rotation) uuid=${symbolPac.uuid}`);
+console.log(`- ui: ${uiResult.packed.length} frames -> ${uiPac.pacPath.slice(ROOT.length + 1)} (max 1024x1024, padding 2, MaxRects, no rotation) uuid=${uiPac.uuid}`);
+console.log(`- excluded (packable=false): ${uiResult.excluded.join(', ') || '(none)'}`);

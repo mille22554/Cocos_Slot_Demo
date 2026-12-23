@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = join(ROOT, 'assets');
 const PREFAB_DIR = join(ASSETS, 'prefabs', 'slot53');
+const TEX_ROOT = join(ASSETS, 'textures', 'slot53');
 const SCENE_PATH = join(ASSETS, 'scenes', 'Slot53.scene');
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -537,8 +538,12 @@ function expectNode(doc, rootId, fileLabel, path, expected) {
   const node = doc[id];
   if (expected.w !== undefined || expected.h !== undefined) {
     const ui = doc[componentOfType(doc, id, 'cc.UITransform')];
-    check(ui && ui._contentSize.width === expected.w && ui._contentSize.height === expected.h,
-      `${label} 尺寸應為 ${expected.w}×${expected.h}（實際 ${ui ? `${ui._contentSize.width}×${ui._contentSize.height}` : '無 UITransform'}）`);
+    const sx = node._lscale ? node._lscale.x : 1;
+    const sy = node._lscale ? node._lscale.y : 1;
+    const visualW = ui ? ui._contentSize.width * sx : NaN;
+    const visualH = ui ? ui._contentSize.height * sy : NaN;
+    check(ui && visualW === expected.w && visualH === expected.h,
+      `${label} 視覺尺寸應為 ${expected.w}×${expected.h}（實際 ${ui ? `${visualW}×${visualH}（contentSize ${ui._contentSize.width}×${ui._contentSize.height}, scale ${sx},${sy}）` : '無 UITransform'}）`);
     if (expected.ax !== undefined || expected.ay !== undefined) {
       check(ui && ui._anchorPoint.x === expected.ax && ui._anchorPoint.y === expected.ay,
         `${label} anchor 應為 (${expected.ax}, ${expected.ay})`);
@@ -565,8 +570,8 @@ for (const name of PREFAB_NAMES) {
     expectNode(doc, 1, label, [], { w: 150, h: 150, active: true });
     expectNode(doc, 1, label, ['Icon'], { w: 150, h: 150, x: 0, y: 0 });
     expectNode(doc, 1, label, ['Highlight'], { w: 158, h: 158, x: 0, y: 0, active: false });
-    expectNode(doc, 1, label, ['NameLabel'], { w: 140, h: 20, x: 0, y: -50 });
-    expectNode(doc, 1, label, ['AmountLabel'], { w: 140, h: 34, x: 0, y: -18 });
+    expectNode(doc, 1, label, ['NameLabel'], { w: 120, h: 22, x: 0, y: -50 });
+    expectNode(doc, 1, label, ['AmountLabel'], { w: 120, h: 34, x: 0, y: -18 });
   } else if (name === 'TopBar') {
     expectNode(doc, 1, label, [], { w: 1280, h: 76 });
   } else if (name === 'ControlBar') {
@@ -681,6 +686,7 @@ const SCHEMAS = {
       rulesContentRoot: 'RulesContent',
     },
     buttonRefs: ['closeButton'],
+    fontRefs: { regularFont: 'Regular', boldFont: 'Bold' },
   },
 };
 
@@ -694,6 +700,7 @@ function expectedPropNames(schema) {
     ...Object.keys(schema.nodeRefs || {}),
     ...Object.keys(schema.prefabRefs || {}),
     ...(schema.spriteFrameRefs || []),
+    ...Object.keys(schema.fontRefs || {}),
   ];
 }
 
@@ -752,6 +759,14 @@ function checkScriptComponent(fileLabel, doc, compId) {
       if (resolved) {
         const metaName = resolved.entry.path.replace(/\\/g, '/').split('/').pop().replace(/\.png\.meta$/, '');
         check(metaName === SYMBOL_IMAGES[prop], `${fileLabel}: ${scriptName}.${prop} 應指向 ${SYMBOL_IMAGES[prop]}（實際 ${metaName}）`);
+      }
+    }
+    if (schema.fontRefs && schema.fontRefs[prop]) {
+      const resolved = value.__uuid__ ? resolveUuid(value.__uuid__) : null;
+      const expectedPath = `assets/fonts/NotoSansTC-${schema.fontRefs[prop]}.ttf.meta`;
+      check(!!resolved && resolved.entry.meta.importer === 'ttf-font', `${fileLabel}: ${scriptName}.${prop} 應參照 ttf-font 字型資產`);
+      if (resolved) {
+        check(rel(resolved.entry.path) === expectedPath, `${fileLabel}: ${scriptName}.${prop} 應指向 ${expectedPath}（實際 ${rel(resolved.entry.path)}）`);
       }
     }
   }
@@ -927,6 +942,430 @@ if (sceneDoc) {
   ]);
 }
 
+// ── 10. 文字清晰化 / CacheMode / 字型 / 粗體 / 溢出 / Sorting2D / 圖集 ──
+const FONT_UUIDS = {};
+for (const style of ['Regular', 'Bold']) {
+  const metaPath = join(ASSETS, 'fonts', `NotoSansTC-${style}.ttf.meta`);
+  if (check(existsSync(metaPath), `缺少字型 meta: ${rel(metaPath)}`)) {
+    const meta = readJson(metaPath);
+    check(meta.importer === 'ttf-font', `${rel(metaPath)} importer 應為 ttf-font`);
+    FONT_UUIDS[style] = meta.uuid;
+  }
+  const fontPath = join(ASSETS, 'fonts', `NotoSansTC-${style}.ttf`);
+  check(existsSync(fontPath), `缺少字型檔: ${rel(fontPath)}`);
+  if (existsSync(fontPath)) {
+    const size = statSync(fontPath).size;
+    check(size > 10000 && size < 600 * 1024, `${rel(fontPath)} 應為子集字型（目前 ${size} bytes）`);
+  }
+}
+check(existsSync(join(ROOT, 'docs', 'licenses', 'OFL-NotoSansTC.txt')), '缺少 OFL 授權檔 docs/licenses/OFL-NotoSansTC.txt');
+
+const labelSpec = (fontSize, lineHeight, w, h, bold) => ({ fontSize, lineHeight, w, h, bold });
+
+const PREFAB_LABEL_SPECS = {
+  Symbol: {
+    NameLabel: labelSpec(16, 20, 120, 22, true),
+    AmountLabel: labelSpec(30, 34, 120, 34, true),
+  },
+  TopBar: {
+    Title: labelSpec(32, 38, 230, 40, true),
+    TitleEn: labelSpec(13, 16, 230, 18, false),
+    'BalanceCard/Name': labelSpec(16, 20, 100, 24, false),
+    'BalanceCard/Value': labelSpec(28, 34, 160, 36, true),
+    'BetCard/Name': labelSpec(16, 20, 100, 24, false),
+    'BetCard/Value': labelSpec(28, 34, 160, 36, true),
+    'WinCard/Name': labelSpec(16, 20, 100, 24, false),
+    'WinCard/Value': labelSpec(28, 34, 160, 36, true),
+  },
+  ControlBar: {
+    'BetPill/Caption': labelSpec(12, 16, 100, 16, false),
+    'BetPill/Value': labelSpec(24, 28, 106, 28, true),
+    'BetMinus/Label': labelSpec(30, 34, 52, 52, true),
+    'BetPlus/Label': labelSpec(30, 34, 52, 52, true),
+    'StartButton/Label': labelSpec(30, 34, 170, 56, true),
+    'AutoButton/Label': labelSpec(22, 26, 88, 52, true),
+    'SpeedButton/Label': labelSpec(19, 24, 114, 52, true),
+    'SoundButton/Label': labelSpec(19, 24, 114, 52, true),
+    'HelpButton/Label': labelSpec(22, 26, 84, 52, true),
+  },
+  FreeGamePanel: {
+    Title: labelSpec(20, 26, 224, 28, true),
+    RemainingName: labelSpec(16, 20, 120, 24, false),
+    RemainingValue: labelSpec(20, 24, 90, 26, true),
+    MultiplierName: labelSpec(16, 20, 120, 24, false),
+    MultiplierValue: labelSpec(20, 24, 90, 26, true),
+    TotalWinName: labelSpec(16, 20, 120, 24, false),
+    TotalWinValue: labelSpec(20, 24, 90, 26, true),
+    ProgressLabel: labelSpec(14, 18, 224, 20, false),
+    Note: labelSpec(11, 14, 224, 30, false),
+  },
+  HelpOverlay: {
+    'Panel/Title': labelSpec(28, 34, 400, 38, true),
+    'Panel/CloseButton/Label': labelSpec(20, 24, 100, 32, true),
+  },
+};
+
+const SCENE_EXTRA_LABEL_SPECS = {
+  'Sidebar/BetInfoCard/Title': labelSpec(20, 26, 220, 28, true),
+  'Sidebar/BetInfoCard/BetName': labelSpec(15, 20, 120, 24, false),
+  'Sidebar/BetInfoCard/BetValue': labelSpec(20, 24, 90, 26, true),
+  'Sidebar/BetInfoCard/LineName': labelSpec(15, 20, 120, 24, false),
+  'Sidebar/BetInfoCard/LineValue': labelSpec(20, 24, 90, 26, true),
+  'Sidebar/BetInfoCard/LinesName': labelSpec(15, 20, 120, 24, false),
+  'Sidebar/BetInfoCard/LinesValue': labelSpec(20, 24, 90, 26, true),
+  'Sidebar/BetInfoCard/Note': labelSpec(13, 17, 220, 38, false),
+};
+
+function collectPaths(doc, nodeId, base, map) {
+  map.set(nodeId, base);
+  for (const childId of nodeChildren(doc, nodeId)) {
+    const child = doc[childId];
+    const next = base ? `${base}/${child._name}` : child._name;
+    collectPaths(doc, childId, next, map);
+  }
+}
+
+let labelsChecked = 0;
+function checkLabelScope(file, doc, rootId, specs) {
+  const fileLabel = rel(file);
+  const pathByNode = new Map();
+  collectPaths(doc, rootId, '', pathByNode);
+  const labelNodes = [];
+  for (let i = 0; i < doc.length; i += 1) {
+    if (doc[i] && doc[i].__type__ === 'cc.Label') {
+      labelNodes.push(doc[i].node.__id__);
+    }
+  }
+  const seenPaths = new Set();
+  for (const nodeId of labelNodes) {
+    const nodePath = pathByNode.get(nodeId);
+    if (nodePath === undefined) {
+      continue; // 不在這個 scope
+    }
+    const spec = specs[nodePath];
+    if (!check(!!spec, `${fileLabel}: 未在規格表內的 Label 路徑 ${nodePath}`)) {
+      continue;
+    }
+    seenPaths.add(nodePath);
+    labelsChecked += 1;
+    const node = doc[nodeId];
+    const comp = doc[componentOfType(doc, nodeId, 'cc.Label')];
+    const ui = doc[componentOfType(doc, nodeId, 'cc.UITransform')];
+    const tag = `${fileLabel} Label ${nodePath}`;
+    check(node._lscale.x === 0.5 && node._lscale.y === 0.5 && node._lscale.z === 1, `${tag} scale 應為 (0.5, 0.5, 1)`);
+    check(ui._contentSize.width === spec.w * 2 && ui._contentSize.height === spec.h * 2, `${tag} UITransform 應為原尺寸兩倍 (${spec.w * 2}×${spec.h * 2})`);
+    check(comp._fontSize === spec.fontSize * 2, `${tag} fontSize 應為原值兩倍 (${spec.fontSize * 2}，實際 ${comp._fontSize})`);
+    check(comp._actualFontSize === spec.fontSize * 2, `${tag} actualFontSize 應為 ${spec.fontSize * 2}`);
+    check(comp._lineHeight === spec.lineHeight * 2, `${tag} lineHeight 應為原值兩倍 (${spec.lineHeight * 2}，實際 ${comp._lineHeight})`);
+    check(comp._overflow === 2, `${tag} Overflow 應為 SHRINK(2)`);
+    check(comp._cacheMode === 2, `${tag} cacheMode 應為 CHAR(2)（實際 ${comp._cacheMode}）`);
+    check(comp._isBold === false, `${tag} 不可用 isBold 假粗體`);
+    check(comp._isSystemFontUsed === false && comp._fontFamily === 'NotoSansTC', `${tag} 應使用 NotoSansTC 字型檔`);
+    const expectedFontUuid = spec.bold ? FONT_UUIDS.Bold : FONT_UUIDS.Regular;
+    const expectedStyle = spec.bold ? 'Bold' : 'Regular';
+    check(comp._font && comp._font.__uuid__ === expectedFontUuid, `${tag} 字型應為 NotoSansTC-${expectedStyle}`);
+    check(comp._font && comp._font.__expectedType__ === 'cc.TTFFont', `${tag} 字型 expectedType 應為 cc.TTFFont`);
+
+    // 標籤視覺範圍不可超出父節點（所屬面板／按鈕／卡片）
+    const parentId = node._parent ? node._parent.__id__ : null;
+    const parent = parentId !== null ? doc[parentId] : null;
+    const parentUiId = parentId !== null ? componentOfType(doc, parentId, 'cc.UITransform') : null;
+    if (parent && parentUiId !== null) {
+      const pui = doc[parentUiId];
+      const pax = pui._anchorPoint.x;
+      const pay = pui._anchorPoint.y;
+      const pw = pui._contentSize.width;
+      const ph = pui._contentSize.height;
+      const vw = ui._contentSize.width * node._lscale.x;
+      const vh = ui._contentSize.height * node._lscale.y;
+      const ax = ui._anchorPoint.x;
+      const ay = ui._anchorPoint.y;
+      const left = node._lpos.x - ax * vw;
+      const right = node._lpos.x + (1 - ax) * vw;
+      const bottom = node._lpos.y - ay * vh;
+      const top = node._lpos.y + (1 - ay) * vh;
+      const pLeft = -pax * pw;
+      const pRight = (1 - pax) * pw;
+      const pBottom = -pay * ph;
+      const pTop = (1 - pay) * ph;
+      check(left >= pLeft - 0.01 && right <= pRight + 0.01 && bottom >= pBottom - 0.01 && top <= pTop + 0.01,
+        `${tag} 超出父節點 ${parent._name} 範圍：label [${left.toFixed(1)}, ${right.toFixed(1)}]×[${bottom.toFixed(1)}, ${top.toFixed(1)}]，parent [${pLeft.toFixed(1)}, ${pRight.toFixed(1)}]×[${pBottom.toFixed(1)}, ${pTop.toFixed(1)}]`);
+    }
+  }
+  for (const path of Object.keys(specs)) {
+    check(seenPaths.has(path), `${fileLabel}: 缺少規格中的 Label ${path}`);
+  }
+  return { pathByNode, labelNodes };
+}
+
+for (const name of PREFAB_NAMES) {
+  const file = join(PREFAB_DIR, `${name}.prefab`);
+  const doc = docs[file];
+  if (doc) {
+    checkLabelScope(file, doc, 1, PREFAB_LABEL_SPECS[name]);
+  }
+}
+if (sceneDoc) {
+  const canvasId = findChildByName(sceneDoc, 1, 'Canvas');
+  const sceneSpecs = { ...SCENE_EXTRA_LABEL_SPECS };
+  for (const [prefabName, prefix] of [
+    ['TopBar', 'TopBar'],
+    ['ControlBar', 'ControlBar'],
+    ['FreeGamePanel', 'Sidebar/FreeGamePanel'],
+    ['HelpOverlay', 'HelpOverlay'],
+  ]) {
+    for (const [p, spec] of Object.entries(PREFAB_LABEL_SPECS[prefabName])) {
+      sceneSpecs[`${prefix}/${p}`] = spec;
+    }
+  }
+  if (canvasId !== null) {
+    checkLabelScope(SCENE_PATH, sceneDoc, canvasId, sceneSpecs);
+  }
+}
+
+// 符號名稱標籤寬度不超格（格寬 150，左右至少留 15 邊距；Symbol 由 ReelView 動態實例化）
+{
+  const symbolDoc = docs[join(PREFAB_DIR, 'Symbol.prefab')];
+  if (symbolDoc) {
+    const nameNode = getPath(symbolDoc, 1, ['NameLabel']);
+    if (nameNode !== null) {
+      const ui = symbolDoc[componentOfType(symbolDoc, nameNode, 'cc.UITransform')];
+      const node = symbolDoc[nameNode];
+      const label = symbolDoc[componentOfType(symbolDoc, nameNode, 'cc.Label')];
+      const visualW = ui._contentSize.width * node._lscale.x;
+      check(visualW <= 150 - 2 * 15, `Symbol.prefab NameLabel 視覺寬度 ${visualW} 應 ≤ 120（格寬 150 減兩側 15 邊距）`);
+      check(label._overflow === 2, 'Symbol.prefab NameLabel Overflow 應為 SHRINK');
+    }
+    const amountNode = getPath(symbolDoc, 1, ['AmountLabel']);
+    if (amountNode !== null) {
+      const ui = symbolDoc[componentOfType(symbolDoc, amountNode, 'cc.UITransform')];
+      const node = symbolDoc[amountNode];
+      check(ui._contentSize.width * node._lscale.x <= 150 - 2 * 15, 'Symbol.prefab AmountLabel 視覺寬度應 ≤ 120');
+    }
+  }
+}
+
+// HelpOverlay 動態生成標籤原始碼檢查（統一 helper、scale 0.5、CHAR、字型、Sorting2D）
+const helpSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'HelpOverlay.ts'), 'utf8');
+check(helpSrc.includes('node.setScale(0.5, 0.5, 1)'), 'HelpOverlay 動態 Label 需設 scale 0.5');
+check(helpSrc.includes('width * 2') && helpSrc.includes('height * 2'), 'HelpOverlay 動態 Label UITransform 尺寸需加倍');
+check(helpSrc.includes('fontSize * 2') && helpSrc.includes('lineHeight * 2'), 'HelpOverlay 動態 Label 字級/行高需加倍');
+check(helpSrc.includes('Label.CacheMode.CHAR'), 'HelpOverlay 動態 Label 需設 CacheMode.CHAR');
+check(helpSrc.includes('label.font = font') && helpSrc.includes('label.isBold = false'), 'HelpOverlay 動態 Label 需用 Bold/Regular 字型檔而非 isBold');
+check(helpSrc.includes('node.addComponent(Sorting2D)'), 'HelpOverlay 動態 Label 需加 Sorting2D');
+check(helpSrc.includes('sortingOrder = 420') && helpSrc.includes('sortingOrder = 415'), 'HelpOverlay 動態排序需分層（文字 420、連線小圖 415）');
+
+// Sorting2D 覆蓋率與順序
+const PREFAB_SORTING = {
+  Symbol: { Icon: 200, Highlight: 260, NameLabel: 300, AmountLabel: 300 },
+  TopBar: {
+    Bg: 100,
+    Title: 300,
+    TitleEn: 300,
+    BalanceCard: 110,
+    'BalanceCard/Name': 300,
+    'BalanceCard/Value': 300,
+    BetCard: 110,
+    'BetCard/Name': 300,
+    'BetCard/Value': 300,
+    WinCard: 110,
+    'WinCard/Name': 300,
+    'WinCard/Value': 300,
+  },
+  ControlBar: {
+    Bg: 100,
+    BetMinus: 120,
+    'BetMinus/Label': 300,
+    BetPill: 110,
+    'BetPill/Caption': 300,
+    'BetPill/Value': 300,
+    BetPlus: 120,
+    'BetPlus/Label': 300,
+    StartButton: 120,
+    'StartButton/Label': 300,
+    AutoButton: 120,
+    'AutoButton/Label': 300,
+    SpeedButton: 120,
+    'SpeedButton/Label': 300,
+    SoundButton: 120,
+    'SoundButton/Label': 300,
+    HelpButton: 120,
+    'HelpButton/Label': 300,
+  },
+  FreeGamePanel: {
+    Bg: 110,
+    Title: 300,
+    RemainingName: 300,
+    RemainingValue: 300,
+    MultiplierName: 300,
+    MultiplierValue: 300,
+    TotalWinName: 300,
+    TotalWinValue: 300,
+    ProgressLabel: 300,
+    ProgressBar: 130,
+    'ProgressBar/ProgressFill': 131,
+    Note: 300,
+  },
+  HelpOverlay: {
+    Mask: 400,
+    Panel: 410,
+    'Panel/Title': 420,
+    'Panel/CloseButton': 415,
+    'Panel/CloseButton/Label': 425,
+  },
+};
+
+function checkSortingScope(file, doc, rootId, expectedMap) {
+  const fileLabel = rel(file);
+  const pathByNode = new Map();
+  collectPaths(doc, rootId, '', pathByNode);
+  let rendererCount = 0;
+  let sortingCountInScope = 0;
+  for (let i = 0; i < doc.length; i += 1) {
+    const comp = doc[i];
+    if (comp && comp.__type__ === 'cc.Sorting2D') {
+      const nodePath = pathByNode.get(comp.node.__id__);
+      if (nodePath !== undefined) {
+        sortingCountInScope += 1;
+      }
+      check(comp._sortingLayer === 0, `${fileLabel}: Sorting2D @${i} sortingLayer 應為 0（default）`);
+    }
+  }
+  for (const [nodeId, nodePath] of pathByNode.entries()) {
+    const node = doc[nodeId];
+    const hasSprite = componentOfType(doc, nodeId, 'cc.Sprite') !== null;
+    const hasLabel = componentOfType(doc, nodeId, 'cc.Label') !== null;
+    if (!hasSprite && !hasLabel) {
+      continue;
+    }
+    rendererCount += 1;
+    const expectedOrder = expectedMap[nodePath];
+    if (!check(expectedOrder !== undefined, `${fileLabel}: 未在排序規格表內的節點 ${nodePath}`)) {
+      continue;
+    }
+    const sortingIds = node._components.map((c) => c.__id__).filter((id) => doc[id] && doc[id].__type__ === 'cc.Sorting2D');
+    check(sortingIds.length === 1, `${fileLabel}: ${nodePath} 應有且僅有 1 個 Sorting2D（實際 ${sortingIds.length}）`);
+    if (sortingIds.length === 1) {
+      const sorting = doc[sortingIds[0]];
+      check(sorting._sortingOrder === expectedOrder, `${fileLabel}: ${nodePath} sortingOrder 應為 ${expectedOrder}（實際 ${sorting._sortingOrder}）`);
+    }
+  }
+  check(sortingCountInScope === rendererCount, `${fileLabel}: Sorting2D 覆蓋率 ${sortingCountInScope}/${rendererCount}，應全部覆蓋`);
+  return { rendererCount, sortingCount: sortingCountInScope };
+}
+
+let sortingRenderersTotal = 0;
+let sortingComponentsTotal = 0;
+for (const name of PREFAB_NAMES) {
+  const file = join(PREFAB_DIR, `${name}.prefab`);
+  const doc = docs[file];
+  if (doc) {
+    const r = checkSortingScope(file, doc, 1, PREFAB_SORTING[name]);
+    sortingRenderersTotal += r.rendererCount;
+    sortingComponentsTotal += r.sortingCount;
+  }
+}
+if (sceneDoc) {
+  const canvasId = findChildByName(sceneDoc, 1, 'Canvas');
+  const sceneSorting = {
+    Background: 0,
+    ReelFrame: 100,
+    'Sidebar/BetInfoCard': 110,
+    'Sidebar/BetInfoCard/Title': 300,
+    'Sidebar/BetInfoCard/BetName': 300,
+    'Sidebar/BetInfoCard/BetValue': 300,
+    'Sidebar/BetInfoCard/LineName': 300,
+    'Sidebar/BetInfoCard/LineValue': 300,
+    'Sidebar/BetInfoCard/LinesName': 300,
+    'Sidebar/BetInfoCard/LinesValue': 300,
+    'Sidebar/BetInfoCard/Note': 300,
+  };
+  for (const [prefabName, prefix] of [
+    ['TopBar', 'TopBar'],
+    ['ControlBar', 'ControlBar'],
+    ['FreeGamePanel', 'Sidebar/FreeGamePanel'],
+    ['HelpOverlay', 'HelpOverlay'],
+  ]) {
+    for (const [p, order] of Object.entries(PREFAB_SORTING[prefabName])) {
+      sceneSorting[`${prefix}/${p}`] = order;
+    }
+  }
+  if (canvasId !== null) {
+    const r = checkSortingScope(SCENE_PATH, sceneDoc, canvasId, sceneSorting);
+    sortingRenderersTotal += r.rendererCount;
+    sortingComponentsTotal += r.sortingCount;
+  }
+}
+check(sortingRenderersTotal === sortingComponentsTotal && sortingRenderersTotal > 0,
+  `Sorting2D 總覆蓋率應 100%（${sortingComponentsTotal}/${sortingRenderersTotal}）`);
+
+// 圖集（Auto Atlas .pac）設定與 SpriteFrame 覆蓋
+const PAC_DIRS = [join(TEX_ROOT, 'symbols'), join(TEX_ROOT, 'ui')];
+for (const dir of PAC_DIRS) {
+  const pacs = readdirSync(dir).filter((f) => f.endsWith('.pac'));
+  check(pacs.length === 1, `${rel(dir)} 應有 1 個 .pac（實際 ${pacs.length}）`);
+  for (const pac of pacs) {
+    const pacPath = join(dir, pac);
+    const data = readJson(pacPath);
+    check(data.__type__ === 'cc.SpriteAtlas', `${rel(pacPath)} 應為 cc.SpriteAtlas`);
+    const metaPath = `${pacPath}.meta`;
+    check(existsSync(metaPath), `缺少 ${rel(metaPath)}`);
+    if (existsSync(metaPath)) {
+      const meta = readJson(metaPath);
+      check(meta.importer === 'auto-atlas', `${rel(metaPath)} importer 應為 auto-atlas`);
+      const ud = meta.userData;
+      check(ud.maxWidth === 1024 && ud.maxHeight === 1024, `${rel(metaPath)} 圖集最大尺寸應為 1024×1024`);
+      check(ud.padding === 2, `${rel(metaPath)} padding 應為 2`);
+      check(ud.algorithm === 'MaxRects', `${rel(metaPath)} algorithm 應為 MaxRects`);
+      check(ud.allowRotation === false, `${rel(metaPath)} allowRotation 應為 false`);
+    }
+  }
+}
+
+// 所有被 prefab/scene 參照的 SpriteFrame：背景獨立（packable=false），其餘必須位於有 .pac 的資料夾
+const referencedFrames = new Set();
+for (const file of filesToCheck) {
+  const doc = docs[file];
+  if (!doc) {
+    continue;
+  }
+  walkRefs(doc, rel(file), () => {}, (uuid) => {
+    const resolved = resolveUuid(uuid);
+    if (!resolved || !resolved.sub || resolved.sub.importer !== 'sprite-frame') {
+      return;
+    }
+    referencedFrames.add(resolved.entry.path);
+  });
+}
+const packedFrames = new Set();
+const standaloneFrames = [];
+for (const metaPath of referencedFrames) {
+  const meta = readJson(metaPath);
+  const sfKey = Object.keys(meta.subMetas).find((key) => meta.subMetas[key].importer === 'sprite-frame');
+  const userData = meta.subMetas[sfKey].userData;
+  const baseName = metaPath.replace(/\\/g, '/').split('/').pop().replace(/\.png\.meta$/, '');
+  const dir = dirname(metaPath);
+  if (baseName === 'bg_stars') {
+    check(userData.packable === false, 'bg_stars.png 應設 packable=false（背景獨立不進圖集）');
+    standaloneFrames.push(baseName);
+  } else {
+    const pacExists = readdirSync(dir).some((f) => f.endsWith('.pac'));
+    check(pacExists, `${rel(metaPath)} 所在資料夾缺少 .pac 自動圖集`);
+    check(userData.packable !== false, `${rel(metaPath)} 應 packable=true 以進圖集`);
+    packedFrames.add(baseName);
+  }
+}
+for (const name of Object.keys(imageMetaByName)) {
+  const meta = imageMetaByName[name].meta;
+  const sfKey = Object.keys(meta.subMetas).find((key) => meta.subMetas[key].importer === 'sprite-frame');
+  const userData = meta.subMetas[sfKey].userData;
+  if (name === 'bg_stars') {
+    check(userData.packable === false, 'bg_stars.png.meta 應 packable=false');
+  } else {
+    check(userData.packable === true, `${name}.png.meta 應 packable=true`);
+  }
+}
+
 // ── 9. 結果輸出 ───────────────────────────────────────────
 if (errors.length > 0) {
   console.error(`FAILED: ${errors.length} 個問題（已執行 ${checksRun} 項檢查）`);
@@ -941,6 +1380,10 @@ if (errors.length > 0) {
   console.log(`- __id__ refs: ${idRefCount}, __uuid__ refs: ${uuidRefCount}`);
   console.log(`- custom @property values checked: ${customPropCount}`);
   console.log(`- PNG metas: ${Object.keys(imageMetaByName).length} images, 9-slice borders verified for ${Object.keys(EXPECTED_BORDERS).length}`);
+  console.log(`- labels checked (scale 0.5 / fontSize×2 / CHAR / font / bold): ${labelsChecked}`);
+  console.log(`- Sorting2D coverage: ${sortingComponentsTotal}/${sortingRenderersTotal} renderers`);
+  console.log(`- atlas: packed frames ${packedFrames.size}, standalone ${standaloneFrames.join(', ') || '(none)'}`);
+  console.log(`- fonts: NotoSansTC-Regular.ttf + NotoSansTC-Bold.ttf (subset, ttf-font)`);
   console.log(`- hierarchy, key transforms, label texts, hidden nodes, empty containers: OK`);
   console.log(`- checks executed: ${checksRun}`);
 }

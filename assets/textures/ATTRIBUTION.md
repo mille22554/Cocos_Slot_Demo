@@ -40,3 +40,21 @@
 | `ui/progress_bar_bg.png` | 48×16 | 進度條底（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/progress_fill.png` | 48×16 | 進度條填充（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/mask.png` | 64×64 | 彈窗半透明黑遮罩（RGBA 0,0,0,195） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+
+## 字型（`assets/fonts/`）
+
+| 檔案 | 大小 | 來源 | 授權 |
+|---|---|---|---|
+| `NotoSansTC-Regular.ttf` | 275,944 bytes（269.5 KB，子集） | Noto Sans TC（Google Fonts `ofl/notosanstc/NotoSansTC[wght].ttf` 可變字型，以 fontTools 實例化 `wght=400` 後子集化；`tools/build-fonts.mjs` 可重跑） | SIL Open Font License 1.1（OFL），全文見 `docs/licenses/OFL-NotoSansTC.txt` |
+| `NotoSansTC-Bold.ttf` | 276,468 bytes（270.0 KB，子集） | 同上，`wght=700` 實例化後子集化 | SIL Open Font License 1.1（OFL），全文見 `docs/licenses/OFL-NotoSansTC.txt` |
+
+- 來源網址：`https://github.com/google/fonts/tree/main/ofl/notosanstc`（`NotoSansTC[wght].ttf` 原始 11,941,968 bytes、`OFL.txt` 4,388 bytes）。
+- 子集字元集：`tools/font-charset.txt`（779 個字元：ASCII 可列印字元、中文標點、目前 UI 與規則／文件用字；由 `node tools/build-fonts.mjs` 重新掃描產生）。
+- 一般標籤使用 Regular，標題／數值／按鈕等粗體標籤使用 Bold（同家族 Noto Sans TC，不使用 `isBold` 假粗體或描邊模擬）。
+
+## 圖集（Auto Atlas）
+
+- `assets/textures/slot53/symbols/slot53-symbols.pac`：11 張符號圖自動圖集（max 1024×1024、padding 2、MaxRects、不允許旋轉）。
+- `assets/textures/slot53/ui/slot53-ui.pac`：14 張 UI 圖自動圖集（不含背景，規格同上）。
+- `assets/textures/slot53/ui/bg_stars.png`：`packable=false`，背景大圖獨立不進圖集。
+- 9-slice border 保存在各 PNG 的 SpriteFrame userData，Cocos Auto Atlas 打包後沿用。

@@ -1,6 +1,12 @@
-# 《星礦工坊》Cocos Creator 3.8.8 節點規格依據（步驟 2.5）
+# 《星礦工坊》Cocos Creator 3.8.8 節點規格依據（步驟 2.5～2.6）
 
-本文件是 `docs/SPEC-slot53.md` v1.2 步驟 2.5 的**節點與數值規格依據**，不再是使用者的手動組裝清單。
+本文件是 `docs/SPEC-slot53.md` v1.2 步驟 2.5～2.6 的**節點與數值規格依據**，不再是使用者的手動組裝清單。
+
+**步驟 2.6 序列化補充（本文件表格的尺寸／字級為邏輯視覺值，產生器會換算）**：
+- 所有 Label：節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸 = 表格值的 2 倍（位置不變）、`cacheMode = CHAR(2)`、`overflow = SHRINK(2)`；字型檔用 `NotoSansTC-Regular.ttf` 或 `NotoSansTC-Bold.ttf`（粗體標籤：所有按鈕文字、TopBar 標題與數值、卡片/面板標題、FreeGamePanel 數值、HelpOverlay 標題與關閉按鈕、下注資訊數值、Symbol 名稱與金額），`isBold = false`、`isSystemFontUsed = false`。HelpOverlay 動態標籤走同一規則。
+- 全部 Sprite 與 Label 節點加 `cc.Sorting2D`（default layer 0）：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130、填充 131；符號 Icon 200、Highlight 260；文字 300；彈窗 Mask 400、Panel 410、關閉按鈕 415、彈窗文字 420、關閉按鈕文字 425（動態連線小圖 Graphics 415）。
+- 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png` packable=false 獨立。
+- Symbol `NameLabel` 邏輯寬度縮為 120（格寬 150 減兩側各 15 邊距）、高度 22，`Overflow = SHRINK`，確保 `WILD／核心能源`、`SCATTER／傳送門` 等 11 種名稱不超出格子。
 分工：**prefab／scene／.meta 序列化檔已由 opencode 依本文件以 `tools/build-slot53-assets.mjs` 產生**（以編輯器既有 `Slot53.scene` 與 `.meta` 為範本對照 3.8.8 序列化格式），並以 `tools/verify-refs.mjs` 驗證；使用者只需在 Cocos Creator 開啟主場景預覽驗證。下列路徑已存在：
 
 - `assets/prefabs/slot53/Symbol.prefab`
@@ -68,8 +74,8 @@
 | `Symbol`（根） | — | `SymbolView` | 150×150 / (0.5,0.5) | (0,0) | 見下方 @property |
 | `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`；Type SIMPLE、Size Mode CUSTOM |
 | `Highlight` | `Symbol` | `Sprite` | 158×158 / (0.5,0.5) | (0,0) | `highlight_frame.png`；Type SIMPLE、Size Mode CUSTOM；**Active 取消勾選** |
-| `NameLabel` | `Symbol` | `Label` | 140×20 / (0.5,0.5) | (0,-50) | 文字 `星球`；字級 16、Line Height 20、顏色 `#F4F7FF`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關 |
-| `AmountLabel` | `Symbol` | `Label` | 140×34 / (0.5,0.5) | (0,-18) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFE88F`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關；Active 保持勾選（程式會依是否 MONEY 開關） |
+| `NameLabel` | `Symbol` | `Label` | 120×22 / (0.5,0.5) | (0,-50) | 文字 `星球`；字級 16、Line Height 20、顏色 `#F4F7FF`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體 |
+| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-18) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFE88F`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體；Active 保持勾選（程式會依是否 MONEY 開關） |
 
 `Symbol` 根節點的 `SymbolView` @property 指派：
 

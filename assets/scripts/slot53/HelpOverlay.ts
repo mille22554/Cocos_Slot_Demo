@@ -9,6 +9,8 @@ import {
   Label,
   Layers,
   Node,
+  Sorting2D,
+  TTFFont,
   UITransform,
 } from 'cc';
 import {
@@ -41,6 +43,7 @@ interface DynamicLabelOptions {
   align?: 'left' | 'center' | 'right';
   valign?: 'top' | 'center' | 'bottom';
   wrap?: boolean;
+  bold?: boolean;
 }
 
 function createDynamicNode(
@@ -61,19 +64,31 @@ function createDynamicNode(
   return node;
 }
 
-function createDynamicLabel(parent: Node, text: string, options: DynamicLabelOptions = {}): Label {
+function createDynamicLabel(
+  parent: Node,
+  text: string,
+  options: DynamicLabelOptions,
+  font: TTFFont | null,
+): Label {
   const fontSize = options.fontSize ?? 14;
   const lineHeight = options.lineHeight ?? fontSize + 4;
   const width = options.width ?? 200;
   const height = options.height ?? lineHeight + 2;
-  const node = createDynamicNode('Label', parent, width, height, options.x ?? 0, options.y ?? 0);
+  // 文字清晰化：節點 scale 0.5，fontSize / lineHeight / 尺寸加倍，視覺大小與位置不變
+  const node = createDynamicNode('Label', parent, width * 2, height * 2, options.x ?? 0, options.y ?? 0);
+  node.setScale(0.5, 0.5, 1);
   const label = node.addComponent(Label);
   label.string = text;
-  label.fontSize = fontSize;
-  label.lineHeight = lineHeight;
+  label.fontSize = fontSize * 2;
+  label.lineHeight = lineHeight * 2;
   label.color = hexColor(options.color ?? THEME.textSecondary);
   label.overflow = Label.Overflow.SHRINK;
   label.enableWrapText = options.wrap ?? false;
+  label.cacheMode = Label.CacheMode.CHAR;
+  label.isBold = false;
+  if (font) {
+    label.font = font;
+  }
   if (options.align === 'left') {
     label.horizontalAlign = Label.HorizontalAlign.LEFT;
   } else if (options.align === 'right') {
@@ -88,6 +103,9 @@ function createDynamicLabel(parent: Node, text: string, options: DynamicLabelOpt
   } else {
     label.verticalAlign = Label.VerticalAlign.CENTER;
   }
+  const sorting = node.addComponent(Sorting2D);
+  sorting.sortingLayer = 0;
+  sorting.sortingOrder = 420;
   return label;
 }
 
@@ -98,6 +116,8 @@ export class HelpOverlay extends Component {
   @property(Node) lineContentRoot: Node | null = null;
   @property(Node) paytableContentRoot: Node | null = null;
   @property(Node) rulesContentRoot: Node | null = null;
+  @property(TTFFont) regularFont: TTFFont | null = null;
+  @property(TTFFont) boldFont: TTFFont | null = null;
 
   private onCloseCallback: (() => void) | null = null;
   private initialized = false;
@@ -155,13 +175,18 @@ export class HelpOverlay extends Component {
     this.buildRulesContent();
   }
 
+  private addLabel(root: Node, text: string, options: DynamicLabelOptions = {}): Label {
+    const font = options.bold ? this.boldFont : this.regularFont;
+    return createDynamicLabel(root, text, options, font);
+  }
+
   // ── 左欄：10 條連線小圖（容器 290×360）──────────────────
   private buildLineContent(): void {
     const root = this.lineContentRoot;
     if (!root) {
       return;
     }
-    createDynamicLabel(root, `賠付線（${LINE_COUNT} 條）`, {
+    this.addLabel(root, `賠付線（${LINE_COUNT} 條）`, {
       fontSize: 20,
       lineHeight: 26,
       color: THEME.accent,
@@ -170,6 +195,7 @@ export class HelpOverlay extends Component {
       x: 0,
       y: 165,
       align: 'left',
+      bold: true,
     });
 
     const columnX = [-80, 60];
@@ -181,7 +207,7 @@ export class HelpOverlay extends Component {
       this.createLineMiniBoard(root, lineIndex, columnX[colGroup], rowStartY - rowIndex * rowStep);
     }
 
-    createDynamicLabel(
+    this.addLabel(
       root,
       '亮色格為該連線經過的格子；左起連續 3 個以上相同符號派彩，每線只賠最高一組。',
       {
@@ -201,7 +227,7 @@ export class HelpOverlay extends Component {
 
   private createLineMiniBoard(root: Node, lineIndex: number, x: number, y: number): void {
     const item = createDynamicNode(`Line_${lineIndex + 1}`, root, 130, 40, x, y);
-    createDynamicLabel(item, String(lineIndex + 1), {
+    this.addLabel(item, String(lineIndex + 1), {
       fontSize: 16,
       lineHeight: 20,
       color: THEME.textSecondary,
@@ -214,6 +240,9 @@ export class HelpOverlay extends Component {
 
     const board = createDynamicNode('Board', item, 68, 34, 8, 0);
     const graphics = board.addComponent(Graphics);
+    const boardSorting = board.addComponent(Sorting2D);
+    boardSorting.sortingLayer = 0;
+    boardSorting.sortingOrder = 415;
     const cellW = 12;
     const cellH = 10;
     const gapX = 2;
@@ -247,7 +276,7 @@ export class HelpOverlay extends Component {
     if (!root) {
       return;
     }
-    createDynamicLabel(root, '符號賠付（線注倍數）', {
+    this.addLabel(root, '符號賠付（線注倍數）', {
       fontSize: 20,
       lineHeight: 26,
       color: THEME.accent,
@@ -256,12 +285,13 @@ export class HelpOverlay extends Component {
       x: 0,
       y: 195,
       align: 'left',
+      bold: true,
     });
 
     const nameX = -55;
     const payX = [45, 85, 125];
     const headerY = 157;
-    createDynamicLabel(root, '符號', {
+    this.addLabel(root, '符號', {
       fontSize: 15,
       lineHeight: 20,
       color: THEME.textSecondary,
@@ -270,10 +300,11 @@ export class HelpOverlay extends Component {
       x: nameX,
       y: headerY,
       align: 'left',
+      bold: true,
     });
     const headers = ['3連', '4連', '5連'];
     for (let i = 0; i < headers.length; i += 1) {
-      createDynamicLabel(root, headers[i], {
+      this.addLabel(root, headers[i], {
         fontSize: 15,
         lineHeight: 20,
         color: THEME.textSecondary,
@@ -281,6 +312,7 @@ export class HelpOverlay extends Component {
         height: 22,
         x: payX[i],
         y: headerY,
+        bold: true,
       });
     }
 
@@ -289,7 +321,7 @@ export class HelpOverlay extends Component {
     for (let i = 0; i < REGULAR_SYMBOLS.length; i += 1) {
       const symbol = REGULAR_SYMBOLS[i];
       const y = rowStartY - i * rowStep;
-      createDynamicLabel(root, `${SYMBOL_LABELS[symbol]} ${symbol}`, {
+      this.addLabel(root, `${SYMBOL_LABELS[symbol]} ${symbol}`, {
         fontSize: 15,
         lineHeight: 20,
         color: THEME.textPrimary,
@@ -301,7 +333,7 @@ export class HelpOverlay extends Component {
       });
       const payouts = LINE_PAYOUTS[symbol];
       for (let j = 0; j < 3; j += 1) {
-        createDynamicLabel(root, String(payouts[j]), {
+        this.addLabel(root, String(payouts[j]), {
           fontSize: 15,
           lineHeight: 20,
           color: THEME.textPrimary,
@@ -313,7 +345,7 @@ export class HelpOverlay extends Component {
       }
     }
 
-    createDynamicLabel(
+    this.addLabel(
       root,
       'WILD 核心能源：代替一般符號，不代替 SCATTER／MONEY。整線 5 個 WILD 以星球 5 連計；同線同時可判時取金額高者。',
       {
@@ -330,7 +362,7 @@ export class HelpOverlay extends Component {
       },
     );
 
-    createDynamicLabel(
+    this.addLabel(
       root,
       'MONEY 星幣：金額 = 總下注 × 倍數。基本局需盤面有至少 1 個 WILD 才收集全部星幣（多個 WILD 不重複）；免費局自動收集。',
       {
@@ -356,7 +388,7 @@ export class HelpOverlay extends Component {
     }
     const width = 440;
 
-    createDynamicLabel(root, 'Scatter 與免費遊戲', {
+    this.addLabel(root, 'Scatter 與免費遊戲', {
       fontSize: 18,
       lineHeight: 24,
       color: THEME.accent,
@@ -365,6 +397,7 @@ export class HelpOverlay extends Component {
       x: 0,
       y: 235,
       align: 'left',
+      bold: true,
     });
     const scatterText = [
       ...SCATTER_AWARDS.map(
@@ -373,7 +406,7 @@ export class HelpOverlay extends Component {
       '・免費遊戲中再出現 3 個以上：再觸發，次數累加，派彩照付。',
       '・免費局不扣款，下注沿用觸發當局（期間不可改下注）。',
     ].join('\n');
-    createDynamicLabel(root, scatterText, {
+    this.addLabel(root, scatterText, {
       fontSize: 14,
       lineHeight: 18,
       color: THEME.textSecondary,
@@ -386,7 +419,7 @@ export class HelpOverlay extends Component {
       wrap: true,
     });
 
-    createDynamicLabel(root, '星幣收集與倍率', {
+    this.addLabel(root, '星幣收集與倍率', {
       fontSize: 18,
       lineHeight: 24,
       color: THEME.accent,
@@ -395,6 +428,7 @@ export class HelpOverlay extends Component {
       x: 0,
       y: 103,
       align: 'left',
+      bold: true,
     });
     const multiplierList = MONEY_MULTIPLIERS.map((item) => `${item.multiplier}（${item.weight}%）`).join('、');
     const moneyText = [
@@ -405,7 +439,7 @@ export class HelpOverlay extends Component {
       '・免費局倍率只套用連線與 Scatter，不套用收集金額。',
       '・基本局倍率固定 ×1，進度不累積。',
     ].join('\n');
-    createDynamicLabel(root, moneyText, {
+    this.addLabel(root, moneyText, {
       fontSize: 14,
       lineHeight: 18,
       color: THEME.textSecondary,
@@ -418,7 +452,7 @@ export class HelpOverlay extends Component {
       wrap: true,
     });
 
-    createDynamicLabel(root, '連線與 WILD', {
+    this.addLabel(root, '連線與 WILD', {
       fontSize: 18,
       lineHeight: 24,
       color: THEME.accent,
@@ -427,13 +461,14 @@ export class HelpOverlay extends Component {
       x: 0,
       y: -73,
       align: 'left',
+      bold: true,
     });
     const lineText = [
       '・左起連續 3 個以上相同符號派彩，每線只賠最高一組。',
       `・線注 = 總下注 ÷ ${LINE_BET_DIVISOR}；共 ${LINE_COUNT} 條連線。`,
       '・WILD 代替一般符號，不代替 SCATTER／MONEY；整線 5 個 WILD 以星球 5 連計，同線取金額高者。',
     ].join('\n');
-    createDynamicLabel(root, lineText, {
+    this.addLabel(root, lineText, {
       fontSize: 14,
       lineHeight: 18,
       color: THEME.textSecondary,
@@ -446,7 +481,7 @@ export class HelpOverlay extends Component {
       wrap: true,
     });
 
-    createDynamicLabel(root, '大獎分級（演出用）', {
+    this.addLabel(root, '大獎分級（演出用）', {
       fontSize: 18,
       lineHeight: 24,
       color: THEME.accent,
@@ -455,8 +490,9 @@ export class HelpOverlay extends Component {
       x: 0,
       y: -195,
       align: 'left',
+      bold: true,
     });
-    createDynamicLabel(
+    this.addLabel(
       root,
       `・本局派彩 ÷ 總下注 ≥ ${BIG_WIN_THRESHOLD}：BIG WIN；≥ ${MEGA_WIN_THRESHOLD}：MEGA WIN。`,
       {

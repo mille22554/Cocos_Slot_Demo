@@ -15,10 +15,12 @@ assets/
     slot53/    本款前端：Slot53App、ReelView、SymbolView、SymbolLibrary、TopBar、ControlBar、HelpOverlay、FreeGamePanel
   prefabs/slot53/  prefab：Symbol、TopBar、ControlBar、FreeGamePanel、HelpOverlay
   scenes/     主場景 Slot53.scene
-  textures/slot53/ PNG 素材（symbols/、ui/）與 ATTRIBUTION.md
-tools/        素材產生（generate-assets.mjs）、序列化檔產生（build-slot53-assets.mjs）、參照驗證（verify-refs.mjs）
+  textures/slot53/ PNG 素材（symbols/、ui/）、Auto Atlas `.pac` 與 ATTRIBUTION.md
+  fonts/      Noto Sans TC Regular / Bold 子集 TTF（OFL 1.1）
+tools/        素材產生（generate-assets.mjs）、字型子集（build-fonts.mjs）、Auto Atlas（build-atlas.mjs）、
+              序列化檔產生（build-slot53-assets.mjs）、參照驗證（verify-refs.mjs）
 tests/        純邏輯與假後端測試（Node 執行，不依賴 Cocos）
-docs/         規格（SPEC-slot53.md）與節點規格依據（EDITOR-ASSEMBLY.md）
+docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.md）與字型授權（licenses/）
 ```
 
 ### 視覺與 prefab／scene（Cocos Creator 3.8.8）
@@ -26,9 +28,12 @@ docs/         規格（SPEC-slot53.md）與節點規格依據（EDITOR-ASSEMBLY.
 視覺採全 prefab + PNG，腳本以 `@property` 參照節點／元件，靜態 UI 不在程式生成（ReelView 動態實例化 Symbol prefab、HelpOverlay 內容列動態生成除外）。
 5 個 prefab、主場景 `assets/scenes/Slot53.scene` 與全部 `.meta` 已依 `docs/EDITOR-ASSEMBLY.md` 規格產生（沿用既有 `.meta` UUID，PNG `.meta` 含 sprite-frame 與 9-slice border）。
 
+- 文字：全部 Label scale 0.5、fontSize／lineHeight／UITransform 加倍（視覺不變）、`cacheMode = CHAR`、Noto Sans TC Regular／Bold 子集 TTF（OFL 1.1，粗體用 Bold 字型檔不用 `isBold`）。
+- 排序：全部 Sprite／Label 掛 `cc.Sorting2D`（default layer + sortingOrder 分層：背景 0、面板 100–131、符號 200／高亮 260、文字 300、彈窗 400–425）。
+- 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png` 設 `packable=false` 獨立。Cocos Auto Atlas 於建置時才合圖，編輯器預覽仍用碎圖。
 - 素材重新產生：`node tools/generate-assets.mjs`（全部由程式自製，來源與授權見 `assets/textures/ATTRIBUTION.md`）。
-- 序列化檔重新產生：`node tools/build-slot53-assets.mjs`。
-- 參照驗證：`node tools/verify-refs.mjs`（檢查 UUID／`__id__`、@property 指派、節點階層、隱藏狀態與 9-slice border）。
+- 字型子集：`node tools/build-fonts.mjs`；圖集設定：`node tools/build-atlas.mjs`；序列化檔重新產生：`node tools/build-slot53-assets.mjs`。
+- 參照驗證：`node tools/verify-refs.mjs`（UUID／`__id__`、@property 指派、節點階層、Label scale/字級/CHAR/字型/不超框、Sorting2D 覆蓋與順序、Auto Atlas 覆蓋、9-slice border）。
 - 在 Cocos Creator 3.8.8 開啟 `assets/scenes/Slot53.scene` 點 Preview／Play 即可看到靜態畫面。
 - 免費遊戲面板與說明彈窗預設隱藏；可暫時於節點樹開啟 `FreeGamePanel` 的 active 檢視靜態樣式，或之後由 `Slot53App.setFreeGameInfo(...)` 顯示。
 
@@ -94,5 +99,6 @@ npm run simulate -- 20261224    # 指定種子
 - 步驟 1：骨架與純邏輯
 - 步驟 1.5：數值調整（v1.1 最終數值，模擬達標，無畫面）
 - 步驟 2（已由步驟 2.5 取代）：原本的程式生成靜態 UI 方向作廢
-- 步驟 2.5：PNG 素材、腳本改 prefab 友善（@property）、prefab／scene／.meta 序列化檔由 `tools/build-slot53-assets.mjs` 產生並通過 `tools/verify-refs.mjs`，待使用者在 Cocos Creator 開啟場景預覽驗證
+- 步驟 2.5：PNG 素材、腳本改 prefab 友善（@property）、prefab／scene／.meta 序列化檔由 `tools/build-slot53-assets.mjs` 產生並通過 `tools/verify-refs.mjs`
+- 步驟 2.6：修跑版、文字清晰化（scale 0.5、CHAR）、Noto Sans TC 子集字型、Sorting2D 分層、Auto Atlas，改產生腳本並擴充 `verify-refs`；待預覽確認畫面／Console／Stats DC
 - 步驟 3 起：轉輪演出、免費遊戲流程、音效與 debug 面板、Web 建置與 README 完整化

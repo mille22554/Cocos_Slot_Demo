@@ -175,6 +175,17 @@ for (const name of SCRIPT_NAMES) {
   SCRIPT_TYPES[name] = compressUuid(meta.uuid);
 }
 
+// 字型 meta（Noto Sans TC Regular / Bold 子集 TTF；由 tools/build-fonts.mjs 產生）
+const FONT_UUIDS = {};
+for (const style of ['Regular', 'Bold']) {
+  const metaPath = join(ASSETS, 'fonts', `NotoSansTC-${style}.ttf.meta`);
+  if (!existsSync(metaPath)) {
+    throw new Error(`缺少字型 meta: ${metaPath}（請先執行 node tools/build-fonts.mjs）`);
+  }
+  FONT_UUIDS[style] = readJson(metaPath).uuid;
+}
+const fontRef = (style) => ({ __uuid__: FONT_UUIDS[style], __expectedType__: 'cc.TTFFont' });
+
 // ── 目錄 / prefab / scene meta（沿用既有 UUID）─────────────
 mkdirSync(PREFAB_DIR, { recursive: true });
 
@@ -256,7 +267,7 @@ class DocBuilder {
       _prefab: null,
       _lpos: vec3(options.x ?? 0, options.y ?? 0, 0),
       _lrot: quat(),
-      _lscale: vec3(1, 1, 1),
+      _lscale: vec3(options.scale ?? 1, options.scale ?? 1, 1),
       _mobility: 0,
       _layer: options.layer ?? UI_LAYER,
       _euler: vec3(0, 0, 0),
@@ -312,14 +323,18 @@ class DocBuilder {
 }
 
 function createLabelNode(b, parentId, spec) {
+  // 文字清晰化：節點 scale 0.5，fontSize / lineHeight / UITransform 尺寸加倍，位置不變
   const nodeId = b.createNode(parentId, {
     name: spec.name,
     x: spec.x ?? 0,
     y: spec.y ?? 0,
-    w: spec.w,
-    h: spec.h,
+    w: spec.w * 2,
+    h: spec.h * 2,
+    scale: 0.5,
     active: spec.active,
   });
+  const logicalFontSize = spec.fontSize;
+  const logicalLineHeight = spec.lineHeight ?? spec.fontSize;
   const compId = b.addComponent(nodeId, 'cc.Label', {
     _visFlags: 0,
     _customMaterial: null,
@@ -329,19 +344,23 @@ function createLabelNode(b, parentId, spec) {
     _string: spec.text,
     _horizontalAlign: { left: 0, center: 1, right: 2 }[spec.align ?? 'center'],
     _verticalAlign: { top: 0, center: 1, bottom: 2 }[spec.valign ?? 'center'],
-    _actualFontSize: spec.fontSize,
-    _fontSize: spec.fontSize,
-    _fontFamily: 'Arial',
-    _lineHeight: spec.lineHeight ?? spec.fontSize,
+    _actualFontSize: logicalFontSize * 2,
+    _fontSize: logicalFontSize * 2,
+    _fontFamily: 'NotoSansTC',
+    _lineHeight: logicalLineHeight * 2,
     _overflow: spec.overflow ?? 2,
     _enableWrapText: spec.wrap ?? false,
-    _font: null,
-    _isSystemFontUsed: true,
+    _font: fontRef(spec.bold ? 'Bold' : 'Regular'),
+    _isSystemFontUsed: false,
     _isItalic: false,
     _isBold: false,
     _isUnderline: false,
     _underlineHeight: 2,
-    _cacheMode: 0,
+    _cacheMode: 2, // Label.CacheMode.CHAR（引擎 cc.d.ts：NONE=0, BITMAP=1, CHAR=2）
+  });
+  b.addComponent(nodeId, 'cc.Sorting2D', {
+    _sortingLayer: 0,
+    _sortingOrder: spec.sortingOrder ?? 300,
   });
   return { nodeId, compId };
 }
@@ -374,6 +393,12 @@ function createSpriteNode(b, parentId, spec) {
     _useGrayscale: false,
     _atlas: null,
   });
+  if (spec.addSorting !== false) {
+    b.addComponent(nodeId, 'cc.Sorting2D', {
+      _sortingLayer: 0,
+      _sortingOrder: spec.sortingOrder ?? 100,
+    });
+  }
   return { nodeId, compId };
 }
 
@@ -390,6 +415,7 @@ function createButtonNode(b, parentId, spec) {
     h: spec.h,
     frame: normal,
     sliced: true,
+    addSorting: false,
   });
   const buttonId = b.addComponent(sprite.nodeId, 'cc.Button', {
     clickEvents: [],
@@ -407,6 +433,10 @@ function createButtonNode(b, parentId, spec) {
     _zoomScale: 1.2,
     _target: ref(sprite.nodeId),
   });
+  b.addComponent(sprite.nodeId, 'cc.Sorting2D', {
+    _sortingLayer: 0,
+    _sortingOrder: spec.sortingOrder ?? 120,
+  });
   const label = createLabelNode(b, sprite.nodeId, {
     name: 'Label',
     x: 0,
@@ -419,6 +449,8 @@ function createButtonNode(b, parentId, spec) {
     color: spec.textColor ?? '#F4F7FF',
     align: 'center',
     valign: 'center',
+    bold: true,
+    sortingOrder: spec.labelSortingOrder ?? 300,
   });
   return {
     nodeId: sprite.nodeId,
@@ -439,6 +471,7 @@ function buildSymbolContent(b, rootId) {
     h: 150,
     frame: 'symbol_planet',
     sliced: false,
+    sortingOrder: 200,
   });
   const highlight = createSpriteNode(b, rootId, {
     name: 'Highlight',
@@ -449,28 +482,40 @@ function buildSymbolContent(b, rootId) {
     frame: 'highlight_frame',
     sliced: false,
     active: false,
+    sortingOrder: 260,
   });
+  // 符號名稱寬度上限 = 格寬 150 - 左右各 15 邊距 = 120，Overflow SHRINK 確保 11 種名稱不超出格子
   const nameLabel = createLabelNode(b, rootId, {
     name: 'NameLabel',
     x: 0,
     y: -50,
-    w: 140,
-    h: 20,
+    w: 120,
+    h: 22,
     text: '星球',
     fontSize: 16,
     lineHeight: 20,
     color: '#F4F7FF',
+    align: 'center',
+    valign: 'center',
+    overflow: 2,
+    bold: true,
+    sortingOrder: 300,
   });
   const amountLabel = createLabelNode(b, rootId, {
     name: 'AmountLabel',
     x: 0,
     y: -18,
-    w: 140,
+    w: 120,
     h: 34,
     text: '0',
     fontSize: 30,
     lineHeight: 34,
     color: '#FFE88F',
+    align: 'center',
+    valign: 'center',
+    overflow: 2,
+    bold: true,
+    sortingOrder: 300,
   });
   b.addComponent(rootId, SCRIPT_TYPES.SymbolView, {
     icon: ref(icon.compId),
@@ -489,6 +534,7 @@ function createStatCard(b, parentId, name, title, value, x) {
     h: 58,
     frame: 'panel_alt',
     sliced: true,
+    sortingOrder: 110,
   });
   createLabelNode(b, card.nodeId, {
     name: 'Name',
@@ -501,6 +547,7 @@ function createStatCard(b, parentId, name, title, value, x) {
     lineHeight: 20,
     color: '#9FB2DB',
     align: 'left',
+    sortingOrder: 300,
   });
   const val = createLabelNode(b, card.nodeId, {
     name: 'Value',
@@ -513,6 +560,8 @@ function createStatCard(b, parentId, name, title, value, x) {
     lineHeight: 34,
     color: '#F4F7FF',
     align: 'right',
+    bold: true,
+    sortingOrder: 300,
   });
   return val.compId;
 }
@@ -526,6 +575,7 @@ function buildTopBarContent(b, rootId) {
     h: 76,
     frame: 'panel_panel',
     sliced: true,
+    sortingOrder: 100,
   });
   createLabelNode(b, rootId, {
     name: 'Title',
@@ -537,6 +587,8 @@ function buildTopBarContent(b, rootId) {
     fontSize: 32,
     lineHeight: 38,
     color: '#F4F7FF',
+    bold: true,
+    sortingOrder: 300,
   });
   createLabelNode(b, rootId, {
     name: 'TitleEn',
@@ -548,6 +600,7 @@ function buildTopBarContent(b, rootId) {
     fontSize: 13,
     lineHeight: 16,
     color: '#9FB2DB',
+    sortingOrder: 300,
   });
   const balanceLabel = createStatCard(b, rootId, 'BalanceCard', '餘額', '10,000', -215);
   const betLabel = createStatCard(b, rootId, 'BetCard', '下注', '50', 85);
@@ -568,6 +621,7 @@ function buildControlBarContent(b, rootId) {
     h: 104,
     frame: 'panel_panel',
     sliced: true,
+    sortingOrder: 100,
   });
 
   const betMinus = createButtonNode(b, rootId, {
@@ -591,6 +645,7 @@ function buildControlBarContent(b, rootId) {
     h: 64,
     frame: 'panel_alt',
     sliced: true,
+    sortingOrder: 110,
   });
   createLabelNode(b, pill.nodeId, {
     name: 'Caption',
@@ -602,6 +657,7 @@ function buildControlBarContent(b, rootId) {
     fontSize: 12,
     lineHeight: 16,
     color: '#9FB2DB',
+    sortingOrder: 300,
   });
   const betValueLabel = createLabelNode(b, pill.nodeId, {
     name: 'Value',
@@ -613,6 +669,8 @@ function buildControlBarContent(b, rootId) {
     fontSize: 24,
     lineHeight: 28,
     color: '#F4F7FF',
+    bold: true,
+    sortingOrder: 300,
   });
 
   const betPlus = createButtonNode(b, rootId, {
@@ -720,6 +778,7 @@ function buildFreeGamePanelContent(b, rootId) {
     h: 224,
     frame: 'panel_alt',
     sliced: true,
+    sortingOrder: 110,
   });
   createLabelNode(b, rootId, {
     name: 'Title',
@@ -732,6 +791,8 @@ function buildFreeGamePanelContent(b, rootId) {
     lineHeight: 26,
     color: '#FFD166',
     align: 'left',
+    bold: true,
+    sortingOrder: 300,
   });
 
   const rows = [
@@ -752,6 +813,7 @@ function buildFreeGamePanelContent(b, rootId) {
       lineHeight: 20,
       color: '#9FB2DB',
       align: 'left',
+      sortingOrder: 300,
     });
     const label = createLabelNode(b, rootId, {
       name: valueNodeName,
@@ -764,6 +826,8 @@ function buildFreeGamePanelContent(b, rootId) {
       lineHeight: 24,
       color: '#F4F7FF',
       align: 'right',
+      bold: true,
+      sortingOrder: 300,
     });
     valueIds[valueNodeName] = label.compId;
   }
@@ -779,6 +843,7 @@ function buildFreeGamePanelContent(b, rootId) {
     lineHeight: 18,
     color: '#9FB2DB',
     align: 'left',
+    sortingOrder: 300,
   });
 
   const bar = createSpriteNode(b, rootId, {
@@ -789,6 +854,7 @@ function buildFreeGamePanelContent(b, rootId) {
     h: 16,
     frame: 'progress_bar_bg',
     sliced: true,
+    sortingOrder: 130,
   });
   const fill = createSpriteNode(b, bar.nodeId, {
     name: 'ProgressFill',
@@ -801,6 +867,7 @@ function buildFreeGamePanelContent(b, rootId) {
     frame: 'progress_fill',
     sliced: true,
     active: false,
+    sortingOrder: 131,
   });
 
   createLabelNode(b, rootId, {
@@ -815,6 +882,7 @@ function buildFreeGamePanelContent(b, rootId) {
     color: '#6F82AD',
     align: 'left',
     wrap: true,
+    sortingOrder: 300,
   });
 
   return b.addComponent(rootId, SCRIPT_TYPES.FreeGamePanel, {
@@ -835,6 +903,7 @@ function buildHelpOverlayContent(b, rootId) {
     h: 720,
     frame: 'mask',
     sliced: false,
+    sortingOrder: 400,
   });
   const panel = createSpriteNode(b, rootId, {
     name: 'Panel',
@@ -844,6 +913,7 @@ function buildHelpOverlayContent(b, rootId) {
     h: 640,
     frame: 'panel_overlay',
     sliced: true,
+    sortingOrder: 410,
   });
   createLabelNode(b, panel.nodeId, {
     name: 'Title',
@@ -855,6 +925,8 @@ function buildHelpOverlayContent(b, rootId) {
     fontSize: 28,
     lineHeight: 34,
     color: '#F4F7FF',
+    bold: true,
+    sortingOrder: 420,
   });
   const lineContent = b.createNode(panel.nodeId, { name: 'LineContent', x: -405, y: 85, w: 290, h: 360 });
   const paytableContent = b.createNode(panel.nodeId, { name: 'PaytableContent', x: -80, y: 55, w: 300, h: 440 });
@@ -870,6 +942,8 @@ function buildHelpOverlayContent(b, rootId) {
     lineHeight: 24,
     labelW: 100,
     labelH: 32,
+    sortingOrder: 415,
+    labelSortingOrder: 425,
   });
 
   b.addComponent(rootId, 'cc.BlockInputEvents', {});
@@ -879,6 +953,8 @@ function buildHelpOverlayContent(b, rootId) {
     lineContentRoot: ref(lineContent),
     paytableContentRoot: ref(paytableContent),
     rulesContentRoot: ref(rulesContent),
+    regularFont: fontRef('Regular'),
+    boldFont: fontRef('Bold'),
   });
 }
 
@@ -1080,6 +1156,7 @@ function buildScene() {
     h: 720,
     frame: 'bg_stars',
     sliced: false,
+    sortingOrder: 0,
   });
 
   // TopBar
@@ -1095,6 +1172,7 @@ function buildScene() {
     h: 502,
     frame: 'panel_frame',
     sliced: true,
+    sortingOrder: 100,
   });
 
   // ReelView + ColumnsRoot
@@ -1127,6 +1205,7 @@ function buildScene() {
     h: 220,
     frame: 'panel_alt',
     sliced: true,
+    sortingOrder: 110,
   });
   createLabelNode(b, infoCard.nodeId, {
     name: 'Title',
@@ -1139,6 +1218,8 @@ function buildScene() {
     lineHeight: 26,
     color: '#FFD166',
     align: 'left',
+    bold: true,
+    sortingOrder: 300,
   });
   createLabelNode(b, infoCard.nodeId, {
     name: 'BetName',
@@ -1151,6 +1232,7 @@ function buildScene() {
     lineHeight: 20,
     color: '#9FB2DB',
     align: 'left',
+    sortingOrder: 300,
   });
   const betValue = createLabelNode(b, infoCard.nodeId, {
     name: 'BetValue',
@@ -1163,6 +1245,8 @@ function buildScene() {
     lineHeight: 24,
     color: '#F4F7FF',
     align: 'right',
+    bold: true,
+    sortingOrder: 300,
   });
   createLabelNode(b, infoCard.nodeId, {
     name: 'LineName',
@@ -1175,6 +1259,7 @@ function buildScene() {
     lineHeight: 20,
     color: '#9FB2DB',
     align: 'left',
+    sortingOrder: 300,
   });
   const lineValue = createLabelNode(b, infoCard.nodeId, {
     name: 'LineValue',
@@ -1187,6 +1272,8 @@ function buildScene() {
     lineHeight: 24,
     color: '#F4F7FF',
     align: 'right',
+    bold: true,
+    sortingOrder: 300,
   });
   createLabelNode(b, infoCard.nodeId, {
     name: 'LinesName',
@@ -1199,6 +1286,7 @@ function buildScene() {
     lineHeight: 20,
     color: '#9FB2DB',
     align: 'left',
+    sortingOrder: 300,
   });
   createLabelNode(b, infoCard.nodeId, {
     name: 'LinesValue',
@@ -1211,6 +1299,8 @@ function buildScene() {
     lineHeight: 24,
     color: '#F4F7FF',
     align: 'right',
+    bold: true,
+    sortingOrder: 300,
   });
   createLabelNode(b, infoCard.nodeId, {
     name: 'Note',
@@ -1225,6 +1315,7 @@ function buildScene() {
     align: 'left',
     valign: 'top',
     wrap: true,
+    sortingOrder: 300,
   });
 
   // ControlBar
