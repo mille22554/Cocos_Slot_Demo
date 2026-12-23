@@ -72,9 +72,10 @@
 | 節點 | 父節點 | 元件 | 尺寸 / 錨點 | 相對位置 | PNG / 文字 / 屬性 |
 |---|---|---|---|---|---|
 | `Symbol`（根） | — | `SymbolView` | 150×150 / (0.5,0.5) | (0,0) | 見下方 @property |
-| `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`；Type SIMPLE、Size Mode CUSTOM |
-| `Highlight` | `Symbol` | `Sprite` | 158×158 / (0.5,0.5) | (0,0) | `highlight_frame.png`；Type SIMPLE、Size Mode CUSTOM；**Active 取消勾選** |
-| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-46) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFD166`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體；Active 保持勾選（程式會依是否 MONEY 開關） |
+| `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`（透明底、無名牌／無文字、圖形置中填滿）；Type SIMPLE、Size Mode CUSTOM |
+| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-46) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFD166`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 MONEY 開關） |
+
+> 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`；高亮框改由 `ReelView` 在 Mask 外的 `Effects` 特效層動態建立（`highlight_frame.png`，Sorting2D 260），不裁切。
 
 `Symbol` 根節點的 `SymbolView` @property 指派：
 
@@ -82,7 +83,6 @@
 |---|---|
 | `icon` | `Icon`（Sprite） |
 | `amountLabel` | `AmountLabel`（Label） |
-| `highlight` | `Highlight`（Node） |
 
 完成後把根節點 `Symbol` 拖到 `assets/prefabs/slot53/` 產生 `Symbol.prefab`。
 
@@ -256,8 +256,8 @@
 | `Background` | 節點 + `Sprite` | Sprite | 1280×720 | (0, 0) | `bg_stars.png`；SIMPLE、CUSTOM（放在最前面、所有 UI 之下） |
 | `TopBar` | 節點（內容同 TopBar.prefab） | TopBar | 1280×76 | (0, 322) | 根節點位置 |
 | `ReelFrame` | 節點 + `Sprite` | Sprite | 818×502 | (-142, 17) | `panel_frame.png`；SLICED、CUSTOM（Border 44） |
-| `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary`；`anticipationFrame` = `panel_frame.png` SpriteFrame |
-| `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態建立 5 欄符號帶（每欄 8 個 Symbol 物件池 + Mask 裁切）與 5 個期待框 |
+| `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary`；`anticipationFrame` = `panel_frame.png` SpriteFrame；`highlightFrame` = `highlight_frame.png` SpriteFrame |
+| `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態建立 5 欄符號帶（每欄 8 個 Symbol 物件池 + Mask 裁切）與 Mask 外的 `Effects` 特效層（15 個高亮框 + 5 個期待框） |
 | `LineWinLabel` | `Label` | Label | 700×28 | (-142, -236) | 中獎線／本局贏分文字；字級 20、Line Height 24、顏色 `#FFD166`、粗體、**Active false（預設隱藏）** |
 | `Sidebar` | 空 Node | 無 | 260×502 | (486, 17) | 右側欄容器 |
 | `Sidebar/FreeGamePanel` | 節點（內容同 FreeGamePanel.prefab） | FreeGamePanel | 260×224 | (0, 139) | 相對 Sidebar；**Active false（預設隱藏）** |
@@ -332,6 +332,7 @@
 | `columnsRoot` | `ReelView/ColumnsRoot`（Node） |
 | `symbolLibrary` | Canvas 的 `SymbolLibrary` 元件（未指派時 Slot53App 也會在 onLoad 自動補上） |
 | `anticipationFrame` | `assets/textures/slot53/ui/panel_frame.png` 的 SpriteFrame（Scatter 期待框） |
+| `highlightFrame` | `assets/textures/slot53/ui/highlight_frame.png` 的 SpriteFrame（中獎高亮框，特效層不在 Mask 下） |
 
 6. `Ctrl+S` 儲存場景。專案設定的起始場景可設為 `assets/scenes/Slot53.scene`（或直接開此場景點 Play）。
 

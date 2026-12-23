@@ -1,5 +1,6 @@
 // 重新產生《星礦工坊》全部 PNG 素材（全部程式自製，無外部授權素材）
 // 執行：node tools/generate-assets.mjs
+import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -334,31 +335,77 @@ function savePng(canvas, filePath) {
   console.log(`wrote ${filePath.slice(ROOT.length + 1)} (${canvas.w}x${canvas.h})`);
 }
 
-// ── 符號圖示共同底座 ──────────────────────────────────────
-function drawSymbolCard(canvas, palette) {
-  fillRoundRectGradient(canvas, 8, 8, 240, 240, 48, hex(palette.top), hex(palette.bottom));
-  strokeRoundRect(canvas, 8, 8, 240, 240, 48, palette.borderWidth ?? 8, hex(palette.border));
-  // 內側細框與上方反光
-  strokeRoundRect(canvas, 20, 20, 216, 216, 36, 2, hex('#FFFFFF', 0.22));
-  fillRoundRect(canvas, 30, 24, 196, 34, 17, hex('#FFFFFF', 0.10));
-  // 下方文字底板（nameLabel / amountLabel 疊在這塊深色底板上）
-  fillRoundRect(canvas, 26, 158, 204, 72, 24, hex('#050818', 0.58));
-  strokeRoundRect(canvas, 26, 158, 204, 72, 24, 2, hex('#FFFFFF', 0.14));
+// ── 符號圖示：透明底、無名牌／無文字，圖形自動裁切置中填滿格子 ──
+function fitCanvasToCell(src, size = 256, margin = 8) {
+  let minX = src.w;
+  let minY = src.h;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < src.h; y += 1) {
+    for (let x = 0; x < src.w; x += 1) {
+      if (src.data[(y * src.w + x) * 4 + 3] > 8) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < minX || maxY < minY) {
+    return src;
+  }
+  const w = maxX - minX + 1;
+  const h = maxY - minY + 1;
+  const scale = Math.min((size - margin * 2) / w, (size - margin * 2) / h);
+  const dstW = w * scale;
+  const dstH = h * scale;
+  const offsetX = (size - dstW) / 2;
+  const offsetY = (size - dstH) / 2;
+  const dst = createCanvas(size, size);
+  for (let dy = 0; dy < size; dy += 1) {
+    for (let dx = 0; dx < size; dx += 1) {
+      const fx = minX + (dx + 0.5 - offsetX) / scale - 0.5;
+      const fy = minY + (dy + 0.5 - offsetY) / scale - 0.5;
+      if (fx < minX - 1 || fx > maxX + 1 || fy < minY - 1 || fy > maxY + 1) {
+        continue;
+      }
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const tx = fx - x0;
+      const ty = fy - y0;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let a = 0;
+      const taps = [
+        [x0, y0, (1 - tx) * (1 - ty)],
+        [x0 + 1, y0, tx * (1 - ty)],
+        [x0, y0 + 1, (1 - tx) * ty],
+        [x0 + 1, y0 + 1, tx * ty],
+      ];
+      for (const [px, py, wgt] of taps) {
+        if (px < 0 || py < 0 || px >= src.w || py >= src.h) {
+          continue;
+        }
+        const idx = (py * src.w + px) * 4;
+        const sa = src.data[idx + 3] / 255;
+        r += src.data[idx] * sa * wgt;
+        g += src.data[idx + 1] * sa * wgt;
+        b += src.data[idx + 2] * sa * wgt;
+        a += sa * wgt;
+      }
+      if (a <= 0) {
+        continue;
+      }
+      const di = (dy * size + dx) * 4;
+      dst.data[di] = Math.round(r / a);
+      dst.data[di + 1] = Math.round(g / a);
+      dst.data[di + 2] = Math.round(b / a);
+      dst.data[di + 3] = Math.round(Math.min(1, a) * 255);
+    }
+  }
+  return dst;
 }
-
-const SYMBOL_PALETTES = {
-  PLANET: { top: '#8B6BFF', bottom: '#4E33B8', border: '#B6A4FF' },
-  SHIP: { top: '#3F7AE8', bottom: '#1E3F9E', border: '#8FC0FF' },
-  ROVER: { top: '#18A67F', bottom: '#0A6650', border: '#6FE8C8' },
-  DRILL: { top: '#F08A2C', bottom: '#A84C08', border: '#FFC287' },
-  CRYSTAL: { top: '#2CC6E8', bottom: '#0B7E9B', border: '#9BECFF' },
-  GOLD: { top: '#E8B626', bottom: '#9C6E00', border: '#FFE88F' },
-  SILVER: { top: '#A7B6C9', bottom: '#66758B', border: '#E2ECF7' },
-  COPPER: { top: '#B87548', bottom: '#6E3E22', border: '#E6B18A' },
-  WILD: { top: '#E02B78', bottom: '#8E0E45', border: '#FFE066', borderWidth: 12 },
-  SCATTER: { top: '#5446D8', bottom: '#281F8A', border: '#5CE1FF', borderWidth: 12 },
-  MONEY: { top: '#2DA052', bottom: '#14612E', border: '#F5D34C', borderWidth: 10 },
-};
 
 function drawPlanet(canvas) {
   drawEllipse(canvas, 128, 102, 86, 27, -0.36, hex('#FFE08A'), 11);
@@ -494,12 +541,28 @@ const SYMBOL_BUILDERS = {
   MONEY: drawMoney,
 };
 
+const symbolManifest = {};
 for (const [symbol, builder] of Object.entries(SYMBOL_BUILDERS)) {
-  const canvas = createCanvas(256, 256);
-  drawSymbolCard(canvas, SYMBOL_PALETTES[symbol]);
-  builder(canvas);
-  savePng(canvas, join(SYMBOL_DIR, `symbol_${symbol.toLowerCase()}.png`));
+  const raw = createCanvas(256, 256);
+  builder(raw);
+  const canvas = fitCanvasToCell(raw, 256, 8);
+  const fileName = `symbol_${symbol.toLowerCase()}.png`;
+  const filePath = join(SYMBOL_DIR, fileName);
+  const buf = encodePng(canvas);
+  writeFileSync(filePath, buf);
+  console.log(`wrote ${filePath.slice(ROOT.length + 1)} (${canvas.w}x${canvas.h})`);
+  symbolManifest[symbol.toLowerCase()] = {
+    file: `assets/textures/slot53/symbols/${fileName}`,
+    width: canvas.w,
+    height: canvas.h,
+    sha256: createHash('sha256').update(buf).digest('hex'),
+  };
 }
+writeFileSync(
+  join(ROOT, 'tools', 'symbol-icons-manifest.json'),
+  `${JSON.stringify(symbolManifest, null, 2)}\n`,
+  'utf8',
+);
 
 // ── UI：背景星空 1280×720 ─────────────────────────────────
 function buildBackground() {

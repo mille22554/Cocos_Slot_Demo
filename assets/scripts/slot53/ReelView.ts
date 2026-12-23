@@ -1,4 +1,5 @@
 // 轉輪區：每欄一條符號帶（Symbol prefab 物件池），向下滾動、依序停輪、小幅回彈
+// Mask 只裁切轉動中的輪帶；高亮框與期待框放在 Mask 外的 Effects 特效層
 import {
   _decorator,
   Color,
@@ -18,6 +19,8 @@ import {
 import type { Tween } from 'cc';
 import type { Cell } from '../server/types';
 import { BOARD_COLUMNS, BOARD_ROWS, DEFAULT_BET, SYMBOL_IDS } from '../common/slot53Config';
+import { advanceStrip, createStripState, planStop, quickStopPlan } from '../common/reelStrip';
+import type { StripState } from '../common/reelStrip';
 import { SymbolLibrary } from './SymbolLibrary';
 import { SymbolView } from './SymbolView';
 
@@ -46,14 +49,14 @@ interface StopAnim {
   finalCells: Cell[];
   bet: number;
   finalRows: number[];
+  visibleRows: number[];
   resolve: () => void;
 }
 
 interface ColumnState {
   container: Node;
   symbols: SymbolView[];
-  indices: number[];
-  scroll: number;
+  strip: StripState;
   spinning: boolean;
   stop: StopAnim | null;
 }
@@ -64,11 +67,14 @@ export class ReelView extends Component {
   @property(Node) columnsRoot: Node | null = null;
   @property(SymbolLibrary) symbolLibrary: SymbolLibrary | null = null;
   @property(SpriteFrame) anticipationFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) highlightFrame: SpriteFrame | null = null;
 
   private columns: ColumnState[] = [];
   private rowViews: SymbolView[][] = [];
+  private highlightFrames: Node[][] = [];
   private anticipationFrames: Node[] = [];
   private anticipationTweens: (Tween<Node> | null)[] = [];
+  private effectLayer: Node | null = null;
   private built = false;
   private spinSpeed = 1600;
   private currentBet = DEFAULT_BET;
@@ -117,12 +123,43 @@ export class ReelView extends Component {
       nextColumns.push({
         container,
         symbols,
-        indices: symbols.map((_, i) => i),
-        scroll: 0,
+        strip: createStripState(STRIP_LENGTH),
         spinning: false,
         stop: null,
       });
       nextRowViews.push([symbols[0], symbols[1], symbols[2]]);
+    }
+
+    // 特效層：不在任何 Mask 之下，高亮框與期待框完整顯示
+    const effects = new Node('Effects');
+    effects.layer = Layers.Enum.UI_2D;
+    const effectsUi = effects.addComponent(UITransform);
+    effectsUi.setContentSize(reelGridWidth(), reelGridHeight());
+    effectsUi.setAnchorPoint(0.5, 0.5);
+    effects.setPosition(0, 0, 0);
+    root.addChild(effects);
+    this.effectLayer = effects;
+
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      const columnFrames: Node[] = [];
+      for (let row = 0; row < BOARD_ROWS; row += 1) {
+        const frame = new Node(`Highlight_${col}_${row}`);
+        frame.layer = Layers.Enum.UI_2D;
+        const ui = frame.addComponent(UITransform);
+        ui.setContentSize(REEL_CELL_SIZE + 8, REEL_CELL_SIZE + 8);
+        frame.setPosition((col - (BOARD_COLUMNS - 1) / 2) * pitch, (1 - row) * pitch, 0);
+        const sprite = frame.addComponent(Sprite);
+        sprite.spriteFrame = this.highlightFrame;
+        sprite.type = Sprite.Type.SIMPLE;
+        sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+        const sorting = frame.addComponent(Sorting2D);
+        sorting.sortingLayer = 0;
+        sorting.sortingOrder = 260;
+        frame.active = false;
+        effects.addChild(frame);
+        columnFrames.push(frame);
+      }
+      this.highlightFrames.push(columnFrames);
     }
 
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
@@ -140,7 +177,7 @@ export class ReelView extends Component {
       sorting.sortingLayer = 0;
       sorting.sortingOrder = 270;
       frame.active = false;
-      root.addChild(frame);
+      effects.addChild(frame);
       this.anticipationFrames.push(frame);
       this.anticipationTweens.push(null);
     }
@@ -178,9 +215,8 @@ export class ReelView extends Component {
         c.stop = null;
       }
       c.spinning = true;
-      c.scroll = 0;
+      c.strip = createStripState(STRIP_LENGTH);
       for (let i = 0; i < STRIP_LENGTH; i += 1) {
-        c.indices[i] = i;
         c.symbols[i].node.active = true;
         this.setSymbolAt(c.symbols[i], this.randomCell(), bet);
         c.symbols[i].node.setPosition(0, (1 - i) * REEL_PITCH, 0);
@@ -189,7 +225,7 @@ export class ReelView extends Component {
     }
   }
 
-  /** 指定欄停輪：最終三格必須等於後端回應的 cells（row 0 上、row 2 下） */
+  /** 指定欄停輪：停輪開始即把 grid 該欄排進停輪位置，動畫結束可見 3 格正好是 cells */
   stopColumn(col: number, cells: Cell[], bet: number, durationMs: number): Promise<void> {
     if (!this.ensureBuilt()) {
       return Promise.resolve();
@@ -207,52 +243,35 @@ export class ReelView extends Component {
       return Promise.resolve();
     }
     const pitch = REEL_PITCH;
-    const m = Math.floor(c.scroll / pitch) + STOP_EXTRA_TURNS;
-    const targetScroll = m * pitch;
-    const finalRows = new Array<number>(STRIP_LENGTH).fill(-1);
-
-    // 挑 3 個目前完全在可視區外的符號當最終列（改內容不會被看到）
-    const offscreen: { index: number; score: number }[] = [];
+    const plan = planStop(c.strip, pitch, STRIP_LENGTH, STOP_EXTRA_TURNS, OFFSCREEN_LIMIT, BOARD_ROWS);
+    c.strip.indices = plan.indices;
     for (let i = 0; i < STRIP_LENGTH; i += 1) {
-      const y = (1 - c.indices[i]) * pitch - c.scroll;
-      if (y >= OFFSCREEN_LIMIT || y <= -OFFSCREEN_LIMIT) {
-        offscreen.push({ index: i, score: Math.abs(y) });
+      const row = plan.finalRows[i];
+      if (row >= 0) {
+        const cell = cells[row] ?? this.randomCell();
+        this.setSymbolAt(c.symbols[i], cell, bet);
+        const y = (1 - plan.indices[i]) * pitch - c.strip.scroll;
+        c.symbols[i].node.active = true;
+        c.symbols[i].node.setPosition(0, y, 0);
       }
-    }
-    offscreen.sort((a, b) => b.score - a.score);
-    while (offscreen.length < BOARD_ROWS) {
-      for (let i = 0; i < STRIP_LENGTH && offscreen.length < BOARD_ROWS; i += 1) {
-        if (!offscreen.some((item) => item.index === i)) {
-          offscreen.push({ index: i, score: 0 });
-        }
-      }
-    }
-    for (let row = 0; row < BOARD_ROWS; row += 1) {
-      const symbolIndex = offscreen[row].index;
-      const cell = cells[row] ?? this.randomCell();
-      finalRows[symbolIndex] = row;
-      c.indices[symbolIndex] = row - m;
-      this.setSymbolAt(c.symbols[symbolIndex], cell, bet);
-      const y = (1 - row) * pitch + (targetScroll - c.scroll);
-      c.symbols[symbolIndex].node.active = true;
-      c.symbols[symbolIndex].node.setPosition(0, y, 0);
     }
 
     return new Promise((resolve) => {
       c.stop = {
-        from: c.scroll,
-        to: targetScroll,
+        from: c.strip.scroll,
+        to: plan.targetScroll,
         elapsed: 0,
         duration: Math.max(1, durationMs),
         finalCells: cells,
         bet,
-        finalRows,
+        finalRows: plan.finalRows,
+        visibleRows: plan.visibleRows,
         resolve,
       };
     });
   }
 
-  /** 快速停輪：所有欄立即對齊最終盤面（跳過動畫） */
+  /** 快速停輪：所有欄立即對齊最終盤面（跳過動畫，不再事後替換可見符號） */
   skipToResult(grid: Cell[][], bet: number = DEFAULT_BET): void {
     if (!this.ensureBuilt()) {
       return;
@@ -263,7 +282,7 @@ export class ReelView extends Component {
     }
   }
 
-  /** Scatter 期待演出：指定欄顯示閃爍框 */
+  /** Scatter 期待演出：指定欄顯示閃爍框（特效層，不在 Mask 下） */
   setAnticipation(cols: number[], on: boolean): void {
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       const frame = this.anticipationFrames[col];
@@ -292,6 +311,18 @@ export class ReelView extends Component {
     }
   }
 
+  /** 高亮指定格：發光框在 Mask 外特效層，符號本身只做放大 */
+  setHighlight(col: number, row: number, on: boolean): void {
+    if (!this.built || col < 0 || col >= BOARD_COLUMNS || row < 0 || row >= BOARD_ROWS) {
+      return;
+    }
+    const frame = this.highlightFrames[col]?.[row];
+    if (frame) {
+      frame.active = on;
+    }
+    this.rowViews[col]?.[row]?.setHighlight(on);
+  }
+
   getSymbolView(col: number, row: number): SymbolView | null {
     if (!this.built || col < 0 || col >= BOARD_COLUMNS || row < 0 || row >= BOARD_ROWS) {
       return null;
@@ -300,6 +331,11 @@ export class ReelView extends Component {
   }
 
   clearHighlights(): void {
+    for (const columnFrames of this.highlightFrames) {
+      for (const frame of columnFrames) {
+        frame.active = false;
+      }
+    }
     for (const column of this.columns) {
       for (const view of column.symbols) {
         view.setHighlight(false);
@@ -311,33 +347,32 @@ export class ReelView extends Component {
     if (!this.built) {
       return;
     }
+    const pitch = REEL_PITCH;
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       const c = this.columns[col];
       if (c.stop) {
         const st = c.stop;
         st.elapsed += dt * 1000;
         const p = Math.min(1, st.elapsed / st.duration);
-        c.scroll = st.from + (st.to - st.from) * easeOutBack(p, 0.8);
-        this.updatePositions(c, false);
+        c.strip.scroll = st.from + (st.to - st.from) * easeOutBack(p, 0.8);
+        this.updatePositions(c);
         if (p >= 1) {
           this.finishStop(col);
         }
       } else if (c.spinning) {
-        c.scroll += this.spinSpeed * dt;
-        this.updatePositions(c, true);
+        const recycled = advanceStrip(c.strip, this.spinSpeed * dt, pitch, STRIP_LENGTH, OFFSCREEN_LIMIT);
+        for (const i of recycled) {
+          this.setSymbolAt(c.symbols[i], this.randomCell(), this.currentBet);
+        }
+        this.updatePositions(c);
       }
     }
   }
 
-  private updatePositions(c: ColumnState, recycle: boolean): void {
+  private updatePositions(c: ColumnState): void {
     const pitch = REEL_PITCH;
     for (let i = 0; i < STRIP_LENGTH; i += 1) {
-      let y = (1 - c.indices[i]) * pitch - c.scroll;
-      while (recycle && y < -OFFSCREEN_LIMIT) {
-        c.indices[i] -= STRIP_LENGTH;
-        y += STRIP_LENGTH * pitch;
-        this.setSymbolAt(c.symbols[i], this.randomCell(), this.currentBet);
-      }
+      const y = (1 - c.strip.indices[i]) * pitch - c.strip.scroll;
       c.symbols[i].node.setPosition(0, y, 0);
     }
   }
@@ -348,7 +383,7 @@ export class ReelView extends Component {
     if (!st) {
       return;
     }
-    c.scroll = st.to;
+    c.strip.scroll = st.to;
     for (let i = 0; i < STRIP_LENGTH; i += 1) {
       const row = st.finalRows[i];
       if (row >= 0) {
@@ -376,15 +411,16 @@ export class ReelView extends Component {
       c.stop = null;
     }
     c.spinning = false;
-    c.scroll = 0;
+    const plan = quickStopPlan(STRIP_LENGTH, BOARD_ROWS);
+    c.strip = { indices: [...plan.indices], scroll: plan.targetScroll };
     for (let i = 0; i < STRIP_LENGTH; i += 1) {
-      c.indices[i] = i;
-      if (i < BOARD_ROWS) {
-        const cell = cells[i] ?? this.randomCell();
+      const row = plan.finalRows[i];
+      if (row >= 0) {
+        const cell = cells[row] ?? this.randomCell();
         c.symbols[i].node.active = true;
-        c.symbols[i].node.setPosition(0, (1 - i) * REEL_PITCH, 0);
+        c.symbols[i].node.setPosition(0, (1 - row) * REEL_PITCH, 0);
         this.setSymbolAt(c.symbols[i], cell, bet);
-        this.rowViews[col][i] = c.symbols[i];
+        this.rowViews[col][row] = c.symbols[i];
       } else {
         c.symbols[i].node.active = false;
         c.symbols[i].node.setPosition(0, (1 - i) * REEL_PITCH, 0);

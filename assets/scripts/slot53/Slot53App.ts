@@ -404,7 +404,7 @@ export class Slot53App extends Component {
       await this.stopColumnsSequentially(result.grid, betForRequest);
     }
     this.reelView?.setAnticipation([], false);
-    this.reelView?.setGrid(result.grid, betForRequest);
+    // 停輪動畫結束時可見 3 格已是後端 grid；不可再 setGrid 替換可見符號
     this.lastGrid = result.grid;
 
     this.transition('PRESENTING_WIN');
@@ -477,7 +477,7 @@ export class Slot53App extends Component {
         const win = lineWins[i];
         this.reelView?.clearHighlights();
         for (const [col, row] of win.cells) {
-          this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+          this.reelView?.setHighlight(col, row, true);
         }
         this.showLineWin(
           `第 ${win.lineIndex + 1} 線 ${SYMBOL_LABELS[win.symbol]} ×${win.count}  +${formatAmount(win.amount)}`,
@@ -507,7 +507,7 @@ export class Slot53App extends Component {
     if (result.collectedMoney > 0) {
       const moneyCells = this.findCells(result.grid, 'MONEY');
       for (const [col, row] of moneyCells) {
-        this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+        this.reelView?.setHighlight(col, row, true);
       }
       const from = displayedWin;
       const target = displayedWin + result.collectedMoney;
@@ -550,7 +550,7 @@ export class Slot53App extends Component {
     if (result.scatterCount >= 3) {
       const scatterCells = this.findCells(result.grid, 'SCATTER');
       for (const [col, row] of scatterCells) {
-        this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+        this.reelView?.setHighlight(col, row, true);
       }
       if (result.scatterWin > 0) {
         this.showLineWin(`SCATTER ×${result.scatterCount}  +${formatAmount(result.scatterWin)}`);
@@ -596,7 +596,7 @@ export class Slot53App extends Component {
   private highlightCells(cells: [number, number][]): void {
     this.reelView?.clearHighlights();
     for (const [col, row] of cells) {
-      this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+      this.reelView?.setHighlight(col, row, true);
     }
   }
 
@@ -620,7 +620,7 @@ export class Slot53App extends Component {
     this.reelView?.clearHighlights();
     for (const key of cells) {
       const [col, row] = key.split(',').map(Number);
-      this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+      this.reelView?.setHighlight(col, row, true);
     }
   }
 

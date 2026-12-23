@@ -1,0 +1,68 @@
+{
+  "planet": {
+    "file": "assets/textures/slot53/symbols/symbol_planet.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "05d1840f0e9aa5f7ea459f3a154fa06ad753cd95e1e961e8862c0020c935067e"
+  },
+  "ship": {
+    "file": "assets/textures/slot53/symbols/symbol_ship.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "5a0b8ee29ad90bae950db77ff7c633eea8860fb39192ce96551de6f588827cba"
+  },
+  "rover": {
+    "file": "assets/textures/slot53/symbols/symbol_rover.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "61e70c43d66745772115e55b6cf0de1e5acac7e7db6f2a4b5ee417713b4d8bbe"
+  },
+  "drill": {
+    "file": "assets/textures/slot53/symbols/symbol_drill.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "7298dfa5bfb7aee2bdb7c8a0f95a106c1c0dfd148e830172fe12c3e59366a6ec"
+  },
+  "crystal": {
+    "file": "assets/textures/slot53/symbols/symbol_crystal.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "8d386205736d0ba74bb07b17d578438566ba802434b3978ce97772a7f252f7ed"
+  },
+  "gold": {
+    "file": "assets/textures/slot53/symbols/symbol_gold.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "db3e97202d3bdff23ec3f85e14a6d7bf610366569c9f0bff18708b55b1ee406d"
+  },
+  "silver": {
+    "file": "assets/textures/slot53/symbols/symbol_silver.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "78b98fc517c3725b36af77d61ba59e7ebca0a25da171ccc1452530fa3a5d553f"
+  },
+  "copper": {
+    "file": "assets/textures/slot53/symbols/symbol_copper.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "81272451419663ebc4f47e36779a7cc6b4442ff4ed265c30c9da27fc28a7cada"
+  },
+  "wild": {
+    "file": "assets/textures/slot53/symbols/symbol_wild.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "faee1fe3072f6cce15812a25586122e74392582ce35b9a71ea445eff040e027f"
+  },
+  "scatter": {
+    "file": "assets/textures/slot53/symbols/symbol_scatter.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "8c2009b6ce5acb79c6954323011f71959a21e5782150504c391471b19f9746a2"
+  },
+  "money": {
+    "file": "assets/textures/slot53/symbols/symbol_money.png",
+    "width": 256,
+    "height": 256,
+    "sha256": "98520d85c8dcfe0268ec3f2959a6a1aafcaf90695529f4bd5d12f0b7c8ad304a"
+  }
+}

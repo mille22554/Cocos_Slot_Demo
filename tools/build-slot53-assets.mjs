@@ -363,7 +363,7 @@ function createLabelNode(b, parentId, spec) {
     scale: CLARITY_NODE_SCALE,
     active: spec.active,
   });
-  const compId = b.addComponent(nodeId, 'cc.Label', {
+  const labelFields = {
     _visFlags: 0,
     _customMaterial: null,
     _srcBlendFactor: 2,
@@ -385,7 +385,13 @@ function createLabelNode(b, parentId, spec) {
     _isUnderline: false,
     _underlineHeight: 2,
     _cacheMode: 2, // Label.CacheMode.CHAR（引擎 cc.d.ts：NONE=0, BITMAP=1, CHAR=2）
-  });
+  };
+  if (spec.outline) {
+    labelFields._enableOutline = true;
+    labelFields._outlineColor = color(spec.outlineColor ?? '#050818');
+    labelFields._outlineWidth = spec.outlineWidth ?? 4;
+  }
+  const compId = b.addComponent(nodeId, 'cc.Label', labelFields);
   b.addComponent(nodeId, 'cc.Sorting2D', {
     _sortingLayer: 0,
     _sortingOrder: spec.sortingOrder ?? 300,
@@ -501,19 +507,8 @@ function buildSymbolContent(b, rootId) {
     sliced: false,
     sortingOrder: 200,
   });
-  const highlight = createSpriteNode(b, rootId, {
-    name: 'Highlight',
-    x: 0,
-    y: 0,
-    w: 158,
-    h: 158,
-    frame: 'highlight_frame',
-    sliced: false,
-    active: false,
-    sortingOrder: 260,
-  });
-  // 符號名稱寬度上限 = 格寬 150 - 左右各 15 邊距 = 120，Overflow SHRINK 確保 11 種名稱不超出格子
-  // 符號無文字化：不建名稱標籤，圖示 150×150 填滿格子；僅保留 MONEY 金額標籤
+  // 符號無文字化：不建名稱標籤、不建高亮框（高亮框改由 ReelView 特效層在 Mask 外管理）
+  // 圖示 150×150 填滿格子；僅保留 MONEY 金額標籤（文字描邊提升可讀性）
   const amountLabel = createLabelNode(b, rootId, {
     name: 'AmountLabel',
     x: 0,
@@ -528,12 +523,14 @@ function buildSymbolContent(b, rootId) {
     valign: 'center',
     overflow: 2,
     bold: true,
+    outline: true,
+    outlineColor: '#050818',
+    outlineWidth: 4,
     sortingOrder: 300,
   });
   b.addComponent(rootId, SCRIPT_TYPES.SymbolView, {
     icon: ref(icon.compId),
     amountLabel: ref(amountLabel.compId),
-    highlight: ref(highlight.nodeId),
   });
 }
 
@@ -1196,6 +1193,7 @@ function buildScene() {
     columnsRoot: ref(columnsRoot),
     symbolLibrary: null,
     anticipationFrame: spriteFrameRef('panel_frame'),
+    highlightFrame: spriteFrameRef('highlight_frame'),
   });
 
   // 中獎線文字（停輪後輪播每線贏分；預設隱藏）

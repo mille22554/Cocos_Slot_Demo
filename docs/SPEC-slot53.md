@@ -1,7 +1,7 @@
 # 5×3 老虎機 Demo — 實作規格 v1.2
 
 日期：2026-12-23（v1.1 數值調整；v1.2 視覺改為全 prefab + PNG）
-狀態：步驟 0、1、1.5、2.5、2.6 完成；步驟 3（符號無文字化、串假後端、轉輪與贏分演出、免費遊戲功能流程）完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽實測。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
+狀態：步驟 0、1、1.5、2.5、2.6、3 完成；步驟 3.1（符號圖示無框、輪帶停輪同步、高亮特效層不裁切）完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽實測。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
 分工：**opencode 產生 prefab／scene／.meta 序列化檔；使用者只負責預覽驗證**，不需手動組裝（`docs/EDITOR-ASSEMBLY.md` 保留作為節點與數值規格依據）。
 
 ## 預設值（未另外指定就照這個）
@@ -180,11 +180,12 @@ interface SpinResult {
 - 例外（保留動態生成）：ReelView 以 Symbol prefab 動態 `instantiate` 5×3 格；HelpOverlay 的賠付表／連線小圖／規則內容列依 `slot53Config.ts` 動態生成，框架與標題為 prefab 靜態節點。
 - 11 種符號圖示放 `assets/textures/slot53/symbols/`，透明底 256×256，風格一致。
 
-### 符號視覺（v1.2：PNG + Symbol prefab；步驟 3 無文字化）
+### 符號視覺（v1.2：PNG + Symbol prefab；步驟 3／3.1 無文字化）
 
-- `Symbol.prefab`：`SymbolView` 以 `@property` 參照 icon（Sprite）、amountLabel（Label）、highlight（Node）；`setSymbol(cell, spriteFrame, bet?)`、`setHighlight(on/off)` 介面固定。**步驟 3 移除 `NameLabel`**：符號改為無文字圖示，`Icon` 150×150 填滿格子，只保留 MONEY 的 `AmountLabel`（金額）。
+- `Symbol.prefab`：`SymbolView` 以 `@property` 參照 icon（Sprite）、amountLabel（Label）；`setSymbol(cell, spriteFrame, bet?)`、`setHighlight(on/off)`（僅符號放大）介面固定。**步驟 3 移除 `NameLabel`、步驟 3.1 移除 `Highlight`**：符號改為透明底無框圖示（11 張 PNG 重新產生：無名牌、無文字、圖形自動裁切置中填滿 256×256），`Icon` 150×150 填滿格子，只保留 MONEY 的 `AmountLabel`（金額，文字描邊 `#050818` 寬 4，不依賴名牌框）。
 - `SymbolLibrary` 元件集中 11 個符號 SpriteFrame（欄位名對應符號），提供 `getFrame(symbol)`；ReelView 的 `setGrid` 向 SymbolLibrary 取圖。
 - 符號本身不顯示名稱（星球／WILD／SCATTER 等全部拿掉）；說明彈窗賠付表的符號名稱仍保留（文字說明用）。
+- 高亮框改由 `ReelView` 在 Mask 外的 `Effects` 特效層動態建立（15 個 `highlight_frame.png`，Sorting2D 260；期待框 270；星幣飛行 350 在 Canvas），完整顯示不裁切；Mask 只裁切轉動中的輪帶。
 - 所有素材來源與授權寫在 `assets/textures/ATTRIBUTION.md`；11 符號與 UI 圖檔皆由 `tools/generate-assets.mjs` 程式自製，可重跑，不使用授權不明素材。
 
 ### 文字清晰化、字型與 2D 排序最佳化（v1.3／步驟 2.6）
@@ -206,8 +207,8 @@ interface SpinResult {
 - 基本局按開始／空白鍵：先扣注顯示（`balance - bet`）、轉輪立即開始轉，送出 `spin()`；收到回應且達到最短轉動時間後依序停輪。餘額不足時只顯示提示「餘額不足」，不送出請求。
 - 轉動中鎖定下注與其他按鈕（開始鍵文字改「停止」／演出中改「跳過」）；點擊畫面、開始鍵或空白鍵可快速停輪／跳過演出。
 - 演出時序（一般／加速模式減半）：最短轉動 700ms、停輪間隔 150ms、單欄停輪 300ms（小幅回彈）、Scatter 期待每欄延長 300ms、每線贏分 600ms＋80ms、星幣飛行 260ms（間隔 90ms）、Scatter 贏分 450ms、BIG/MEGA WIN count-up 1200ms＋停留 800ms、免費局間隔 500ms、免費觸發提示 1500ms、免費結算 1800ms。
-- 轉輪：每欄 8 個 Symbol prefab 物件池（Mask 裁切），向下滾動、依序停輪；停輪前至少再轉 4 格，最終盤面與後端 `grid` 完全一致。前兩欄已停且各有 SCATTER 時，後續欄顯示閃爍期待框並延長轉動。
-- 贏分：依序輪播每條中獎線（高亮該線格子＋顯示「第 N 線 符號 ×數量 +金額」），多線輪播完後全高亮；星幣收集時星幣飛向贏分區並累加顯示；贏分數字 count-up；`totalWin / bet ≥ 15` 顯示 BIG WIN、`≥ 40` 顯示 MEGA WIN 全屏字樣＋count-up，可點擊／空白鍵跳過。
+- 轉輪：每欄 8 個 Symbol prefab 物件池（Mask 只裁切轉動中的輪帶），向下滾動、依序停輪；停輪開始即由 `common/reelStrip.ts` 的 `planStop` 把後端 `grid` 該欄排進停輪位置（挑可視區外的 SymbolView 當最終列），停輪動畫結束可見 3 格正好是 grid，**停輪後不再 setGrid／setSymbol 替換可見符號**；快速停輪走 `quickStopPlan` 同樣直接對齊 grid。停輪前至少再轉 4 格；前兩欄已停且各有 SCATTER 時，後續欄顯示閃爍期待框並延長轉動。
+- 贏分：依序輪播每條中獎線（高亮該線格子＋顯示「第 N 線 符號 ×數量 +金額」），多線輪播完後全高亮；高亮框在 Mask 外 `Effects` 特效層（Sorting2D 260），不裁切；星幣收集時星幣飛向贏分區並累加顯示；贏分數字 count-up；`totalWin / bet ≥ 15` 顯示 BIG WIN、`≥ 40` 顯示 MEGA WIN 全屏字樣＋count-up，可點擊／空白鍵跳過。
 - 免費遊戲：Scatter 觸發顯示全屏提示（獲得次數）；自動連續免費轉動、不扣餘額、下注鎖定觸發金額；右側面板顯示剩餘次數／目前倍率／收集進度／免費總贏分（全部來自後端回應）；再觸發以 toast 提示並累加次數；倍率升級下一轉生效且面板即時更新；最後一局顯示結算（免費總贏分）後回基本局並更新餘額。
 - 測試用 URL 參數（不影響一般遊玩）：`?scenario=trigger-free`、`?scenario=big-win`、`?scenario=wild-collect`、`?scenario=retrigger`（可逗號串接，依序套用於接下來的基本局／免費局，例如 `?scenario=trigger-free,retrigger`）；`?seed=123` 固定種子；`?balance=10` 指定初始餘額（測試餘額不足）。
 
@@ -307,6 +308,7 @@ interface SpinResult {
   - 範圍：只做靜態畫面與既有 UI 互動（下注切換、開關保存、說明彈窗），不串假後端、不做轉輪演出。
 - **步驟 2.6**：修跑版＋文字清晰化＋字型＋DC 最佳化。符號名稱寬度上限＋SHRINK、全 Label scale 0.5 與尺寸/字級加倍、CacheMode CHAR、Noto Sans TC OFL 子集 Regular/Bold TTF、全部 Sprite/Label 掛 Sorting2D 分層、Auto Atlas `.pac`（符號與 UI，背景獨立）；改 `tools/build-slot53-assets.mjs` 重新產生 prefab/scene、`tools/verify-refs.mjs` 同步新增檢查；使用者預覽確認畫面、說明彈窗、Console 與 Stats DC。
 - **步驟 3**：符號無文字化、串假後端、轉輪與贏分演出、免費遊戲功能流程（下注、轉動、停輪、贏分輪播、星幣收集、BIG/MEGA WIN、免費遊戲自動連續轉動／再觸發／倍率升級／結算、加速、快速停輪、餘額不足提示）。
+- **步驟 3.1**：符號圖示重新產生（透明底無框、無名牌／無文字、圖形置中填滿；MONEY 金額文字描邊）；輪帶停輪位置映射抽成純邏輯 `reelStrip.ts` 並加測試，停輪後不再替換可見符號；高亮框移到 Mask 外 `Effects` 特效層（期待框、星幣飛行同層處理）。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
 - **步驟 6**：模擬複驗（用最終種子重跑並核對目標區間）、Web 建置、README（架構說明、玩法、測試指令、模擬結果、截圖）、公開前檢查。

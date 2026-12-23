@@ -1,5 +1,6 @@
 // 參照驗證腳本：檢查 prefab / scene 的所有 UUID、__id__、@property 指派、節點階層與隱藏狀態
 // 執行：node tools/verify-refs.mjs
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -450,7 +451,6 @@ if (sceneDoc) {
 const SUBTREES = {
   Symbol: {
     Icon: {},
-    Highlight: {},
     AmountLabel: {},
   },
   TopBar: {
@@ -568,7 +568,6 @@ for (const name of PREFAB_NAMES) {
   if (name === 'Symbol') {
     expectNode(doc, 1, label, [], { w: 150, h: 150, active: true });
     expectNode(doc, 1, label, ['Icon'], { w: 150, h: 150, x: 0, y: 0 });
-    expectNode(doc, 1, label, ['Highlight'], { w: 158, h: 158, x: 0, y: 0, active: false });
     expectNode(doc, 1, label, ['AmountLabel'], { w: 120, h: 34, x: 0, y: -46 });
   } else if (name === 'TopBar') {
     expectNode(doc, 1, label, [], { w: 1280, h: 76 });
@@ -681,11 +680,10 @@ const SCHEMAS = {
     prefabRefs: { symbolPrefab: 'Symbol' },
     nodeRefs: { columnsRoot: 'ColumnsRoot' },
     componentRefs: { symbolLibrary: 'SymbolLibrary' },
-    spriteFrameRefs: { anticipationFrame: 'panel_frame' },
+    spriteFrameRefs: { anticipationFrame: 'panel_frame', highlightFrame: 'highlight_frame' },
   },
   SymbolView: {
     componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label' },
-    nodeRefs: { highlight: 'Highlight' },
   },
   TopBar: {
     labelRefs: ['balanceLabel', 'betLabel', 'winLabel'],
@@ -1183,22 +1181,59 @@ if (sceneDoc) {
   }
 }
 
-// 符號無文字化：Symbol 不應有名稱標籤，保留金額標籤；SymbolView 不再有名稱相關程式
+// 符號無文字化：Symbol 不應有名稱標籤／高亮框，保留金額標籤（文字描邊）；SymbolView 不再有名稱相關程式
 {
   const symbolDoc = docs[join(PREFAB_DIR, 'Symbol.prefab')];
   if (symbolDoc) {
     check(getPath(symbolDoc, 1, ['NameLabel']) === null, 'Symbol.prefab 不應有 NameLabel（符號無文字化）');
+    check(getPath(symbolDoc, 1, ['Highlight']) === null, 'Symbol.prefab 不應有 Highlight（高亮框改由 ReelView 特效層管理，不在 Mask 下）');
     const amountNode = getPath(symbolDoc, 1, ['AmountLabel']);
     check(amountNode !== null, 'Symbol.prefab 應保留 AmountLabel');
     if (amountNode !== null) {
       const ui = symbolDoc[componentOfType(symbolDoc, amountNode, 'cc.UITransform')];
       const node = symbolDoc[amountNode];
+      const label = symbolDoc[componentOfType(symbolDoc, amountNode, 'cc.Label')];
       check(ui._contentSize.width * node._lscale.x <= 150 - 2 * 15, 'Symbol.prefab AmountLabel 視覺寬度應 ≤ 120');
+      check(label && label._enableOutline === true && label._outlineWidth > 0, 'Symbol.prefab AmountLabel 需開啟文字描邊（不依賴名牌框）');
     }
   }
   const symbolSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
   check(!symbolSrc.includes('nameLabel'), 'SymbolView 不應再有 nameLabel @property');
   check(!symbolSrc.includes('SYMBOL_LABELS'), 'SymbolView 不應再引用 SYMBOL_LABELS');
+  check(!symbolSrc.includes('highlight:'), 'SymbolView 不應再有 highlight @property（高亮框在 ReelView 特效層）');
+}
+
+// 符號圖示檔案已重新產生（無名牌／無文字透明底）：以 generate-assets 產出的 manifest 比對 sha256
+{
+  const manifestPath = join(ROOT, 'tools', 'symbol-icons-manifest.json');
+  if (check(existsSync(manifestPath), '缺少 tools/symbol-icons-manifest.json（請重跑 node tools/generate-assets.mjs）')) {
+    const manifest = readJson(manifestPath);
+    const symbolKeys = Object.keys(SYMBOL_IMAGES);
+    check(Object.keys(manifest).length === symbolKeys.length, `symbol-icons-manifest 應有 ${symbolKeys.length} 個符號（實際 ${Object.keys(manifest).length}）`);
+    for (const key of symbolKeys) {
+      const entry = manifest[key];
+      if (!check(!!entry, `symbol-icons-manifest 缺少 ${key}`)) {
+        continue;
+      }
+      const filePath = join(ROOT, entry.file);
+      if (!check(existsSync(filePath), `缺少符號圖示 ${entry.file}`)) {
+        continue;
+      }
+      const buf = readFileSync(filePath);
+      const sha = createHash('sha256').update(buf).digest('hex');
+      check(entry.width === 256 && entry.height === 256, `${entry.file} 尺寸應為 256×256`);
+      check(sha === entry.sha256, `${entry.file} 與 symbol-icons-manifest 不一致（請重跑 node tools/generate-assets.mjs）`);
+    }
+  }
+}
+
+// 高亮／期待特效層不在 Mask 之下（ReelView 動態建立 Effects 層；Symbol prefab 已無 Highlight）
+{
+  const reelSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
+  check(reelSrc.includes("new Node('Effects')"), 'ReelView 需建立獨立 Effects 特效層');
+  check(reelSrc.includes('effects.addChild(frame)'), 'ReelView 高亮框／期待框需掛在 Effects 特效層（不在 Mask 下）');
+  check(!/container\.addChild\([^)]*(highlight|anticipation)/i.test(reelSrc), 'ReelView 不可把高亮框／期待框加進 Mask 容器');
+  check(reelSrc.includes('highlightFrame'), 'ReelView 需有 highlightFrame SpriteFrame 參照');
 }
 
 // HelpOverlay 動態生成標籤原始碼檢查（統一 helper、scale 0.5、CHAR、字型、Sorting2D）
@@ -1228,6 +1263,9 @@ check(appSrc.includes('getSnapshot'), 'Slot53App 需以 getSnapshot 取得免費
 check(appSrc.includes('StateMachine'), 'Slot53App 需使用狀態機');
 check(appSrc.includes('KeyCode.SPACE'), 'Slot53App 需支援空白鍵開始／跳過');
 check(appSrc.includes('skipToResult') && appSrc.includes('setAnticipation'), 'Slot53App 需支援快速停輪與 Scatter 期待演出');
+check(!appSrc.includes('setGrid(result.grid'), 'Slot53App 停輪後不可再 setGrid 替換可見符號（輪帶需自行停在 grid）');
+const reelSrcForStrip = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
+check(reelSrcForStrip.includes('planStop(') && reelSrcForStrip.includes('quickStopPlan('), 'ReelView 停輪與快速停輪需使用 reelStrip 位置映射');
 for (const name of readdirSync(join(ASSETS, 'scripts', 'server'))) {
   if (!name.endsWith('.ts')) {
     continue;
@@ -1271,7 +1309,7 @@ if (check(existsSync(charsetPath), '缺少 tools/font-charset.txt')) {
 
 // Sorting2D 覆蓋率與順序
 const PREFAB_SORTING = {
-  Symbol: { Icon: 200, Highlight: 260, AmountLabel: 300 },
+  Symbol: { Icon: 200, AmountLabel: 300 },
   TopBar: {
     Bg: 100,
     Title: 300,

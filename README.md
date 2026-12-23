@@ -109,6 +109,7 @@ npm run simulate -- 20261224    # 指定種子
 - 步驟 2.5：PNG 素材、腳本改 prefab 友善（@property）、prefab／scene／.meta 序列化檔由 `tools/build-slot53-assets.mjs` 產生並通過 `tools/verify-refs.mjs`
 - 步驟 2.6：修跑版、文字清晰化（scale 0.5、CHAR）、Noto Sans TC 子集字型、Sorting2D 分層、Auto Atlas，改產生腳本並擴充 `verify-refs`；待預覽確認畫面／Console／Stats DC
 - 步驟 3：符號無文字化、串假後端（Promise＋150–400ms 延遲）、轉輪滾動／依序停輪／回彈、Scatter 期待演出、中獎線輪播、星幣收集飛行、BIG/MEGA WIN、免費遊戲自動連續轉動／再觸發／倍率升級／結算、加速、快速停輪、餘額不足提示；改產生腳本重新產生 prefab/scene 並擴充 `verify-refs`
+- 步驟 3.1：符號圖示重新產生（透明底無框、無名牌／無文字、圖形置中填滿；MONEY 金額文字描邊）；輪帶停輪位置映射抽成 `common/reelStrip.ts` 並加測試（停輪後不再替換可見符號）；高亮框移到 Mask 外 `Effects` 特效層（期待框、星幣飛行同層處理）
 - 步驟 4 起：音效、自動模式跨免費遊戲、debug 面板、Web 建置與 README 完整化
 
 ### 操作與測試

@@ -1,4 +1,4 @@
-// 單一符號格視覺（prefab 參照）：無文字圖示、MONEY 金額、高亮框
+// 單一符號格視覺（prefab 參照）：無文字圖示、MONEY 金額；高亮框由 ReelView 特效層管理
 import { _decorator, Component, Label, Node, Sprite, Vec3, tween } from 'cc';
 import type { SpriteFrame, Tween } from 'cc';
 import type { Cell } from '../server/types';
@@ -11,16 +11,12 @@ const { ccclass, property } = _decorator;
 export class SymbolView extends Component {
   @property(Sprite) icon: Sprite | null = null;
   @property(Label) amountLabel: Label | null = null;
-  @property(Node) highlight: Node | null = null;
 
   private highlighted = false;
   private scaleTween: Tween<Node> | null = null;
 
   onLoad(): void {
     this.highlighted = false;
-    if (this.highlight) {
-      this.highlight.active = false;
-    }
     this.node.setScale(1, 1, 1);
   }
 
@@ -41,15 +37,12 @@ export class SymbolView extends Component {
     }
   }
 
-  /** 高亮相關（放大 + 發光邊框） */
+  /** 高亮時符號放大（發光框由 ReelView 的 Mask 外特效層顯示） */
   setHighlight(on: boolean): void {
     if (this.highlighted === on) {
       return;
     }
     this.highlighted = on;
-    if (this.highlight) {
-      this.highlight.active = on;
-    }
     this.scaleTween?.stop();
     const targetScale = on ? 1.06 : 1;
     this.scaleTween = tween(this.node)

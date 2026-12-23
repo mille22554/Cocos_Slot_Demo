@@ -7,7 +7,7 @@
   },
   "type": "module",
   "scripts": {
-    "test": "node --import ./tests/setup.mjs --test tests/paytable.test.ts tests/server.test.ts",
+    "test": "node --import ./tests/setup.mjs --test tests/paytable.test.ts tests/server.test.ts tests/reelStrip.test.ts",
     "simulate": "node --import ./tests/setup.mjs tests/simulate.ts"
   }
 }
