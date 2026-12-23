@@ -1,7 +1,7 @@
-# 《星礦工坊》Cocos Creator 3.8.8 編輯器組裝清單（步驟 2.5）
+# 《星礦工坊》Cocos Creator 3.8.8 節點規格依據（步驟 2.5）
 
-本文件對應 `docs/SPEC-slot53.md` v1.2 的步驟 2.5 後半：由你在 Cocos Creator 編輯器組裝 prefab 與主場景。
-所有 `.prefab` / `.scene` 序列化檔**不手寫**，由編輯器產生並存於下列路徑：
+本文件是 `docs/SPEC-slot53.md` v1.2 步驟 2.5 的**節點與數值規格依據**，不再是使用者的手動組裝清單。
+分工：**prefab／scene／.meta 序列化檔已由 opencode 依本文件以 `tools/build-slot53-assets.mjs` 產生**（以編輯器既有 `Slot53.scene` 與 `.meta` 為範本對照 3.8.8 序列化格式），並以 `tools/verify-refs.mjs` 驗證；使用者只需在 Cocos Creator 開啟主場景預覽驗證。下列路徑已存在：
 
 - `assets/prefabs/slot53/Symbol.prefab`
 - `assets/prefabs/slot53/TopBar.prefab`
@@ -9,6 +9,8 @@
 - `assets/prefabs/slot53/FreeGamePanel.prefab`
 - `assets/prefabs/slot53/HelpOverlay.prefab`
 - `assets/scenes/Slot53.scene`
+
+> 註：`Slot53.scene` 內 TopBar／ControlBar／FreeGamePanel／HelpOverlay 為與 prefab 相同內容的場景節點（已直接指派 @property、已套用場景位置與隱藏狀態）；`Symbol.prefab` 由 ReelView 執行時以 `symbolPrefab` 動態實例化。各 prefab 檔本身可獨立載入。下方節點表即為產生器與驗證腳本共用的規格。
 
 共通原則：
 
@@ -20,12 +22,12 @@
 
 ---
 
-## 1. 素材匯入設定
+## 1. 素材匯入設定（已寫入各 PNG .meta）
 
-所有 PNG 已在 `assets/textures/slot53/`。匯入 Cocos 後逐一確認：
+所有 PNG 在 `assets/textures/slot53/`，其 `.meta` 已設為 `sprite-frame` 並寫入下列 9-slice border（沿用既有 UUID，未重發）：
 
-1. 在 Assets 面板選 PNG → Inspector 的 **Type 設為 `sprite-frame`**（2D 用途）。
-2. 需要 9-slice 的圖，在 PNG 的 SpriteFrame 設定 **Border（Left / Right / Top / Bottom）**；若 Inspector 沒直接顯示 Border，點 SpriteFrame 的 Edit／Sprite Editor 設定後套用。
+1. PNG Type = `sprite-frame`（2D 用途）。
+2. 需要 9-slice 的圖，SpriteFrame Border（Left / Right / Top / Bottom）依下表設定。
 3. 使用該圖的 Sprite 元件：
    - 9-slice 圖：`Type = SLICED`、`Size Mode = CUSTOM`，節點尺寸依下表（也就是實際顯示尺寸）。
    - 非 9-slice 圖：`Type = SIMPLE`、`Size Mode = CUSTOM`，節點尺寸依下表。
@@ -237,25 +239,22 @@
 
 ---
 
-## 7. 主場景：`assets/scenes/Slot53.scene`
+## 7. 主場景：`assets/scenes/Slot53.scene`（已產生，規格如下）
 
-1. `assets` 右鍵 → Create → Folder，命名 `scenes`（若尚無）。
-2. `assets/scenes` 右鍵 → Create → Scene，命名 `Slot53`，存成 `assets/scenes/Slot53.scene`。
-3. Hierarchy 建立 `Canvas`（右鍵 → Create → 2D Object → Canvas；場景已有 Canvas 就沿用）。
-4. Canvas 節點上加兩個元件：
-   - **`Slot53App`**
-   - **`SymbolLibrary`**（放在 Canvas 節點上，等下指派 11 個符號 SpriteFrame）
-5. 在 Canvas 下建立／拖入下列節點（**順序即為子節點順序，`Background` 必須最底層**；全部 Layer = `UI_2D`）：
+- 場景根層只有 `Canvas`（附 `Camera` 子節點、`cc.Canvas`、`cc.Widget`、`Slot53App`、`SymbolLibrary`）。
+- `Canvas` 的 local (0,0) 為畫面中心，節點位置如下；全部 UI 節點 Layer = `UI_2D`。
+- `TopBar`／`ControlBar`／`FreeGamePanel`／`HelpOverlay` 節點內容與同名 prefab 相同；`FreeGamePanel` 與 `HelpOverlay` 的 Active 為 false。
+- 在 Canvas 下依序建立下列節點（**順序即為子節點順序，`Background` 必須最底層**）：
 
 | 節點 | 類型 | 元件 | 尺寸 | 相對 Canvas 位置 | 內容 / 設定 |
 |---|---|---|---|---|---|
 | `Background` | 節點 + `Sprite` | Sprite | 1280×720 | (0, 0) | `bg_stars.png`；SIMPLE、CUSTOM（放在最前面、所有 UI 之下） |
-| `TopBar` | **TopBar.prefab 實例** | TopBar | 1280×76 | (0, 322) | 實例根節點位置 |
+| `TopBar` | 節點（內容同 TopBar.prefab） | TopBar | 1280×76 | (0, 322) | 根節點位置 |
 | `ReelFrame` | 節點 + `Sprite` | Sprite | 818×502 | (-142, 17) | `panel_frame.png`；SLICED、CUSTOM（Border 44） |
 | `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary` |
 | `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態實例化 15 個 Symbol |
 | `Sidebar` | 空 Node | 無 | 260×502 | (486, 17) | 右側欄容器 |
-| `Sidebar/FreeGamePanel` | **FreeGamePanel.prefab 實例** | FreeGamePanel | 260×224 | (0, 139) | 相對 Sidebar；**Active 取消勾選** |
+| `Sidebar/FreeGamePanel` | 節點（內容同 FreeGamePanel.prefab） | FreeGamePanel | 260×224 | (0, 139) | 相對 Sidebar；**Active false（預設隱藏）** |
 | `Sidebar/BetInfoCard` | 節點 + `Sprite` | Sprite | 260×220 | (0, -112) | `panel_alt.png`；SLICED、CUSTOM |
 | `Sidebar/BetInfoCard/Title` | `Label` | Label | 220×28 | (0, 78) | `下注資訊`；字級 20、Line Height 26、顏色 `#FFD166`、LEFT/CENTER、SHRINK |
 | `Sidebar/BetInfoCard/BetName` | `Label` | Label | 120×24 | (-58, 34) | `目前下注`；字級 15、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER |
@@ -265,8 +264,8 @@
 | `Sidebar/BetInfoCard/LinesName` | `Label` | Label | 120×24 | (-58, -50) | `賠付線`；同 BetName 樣式 |
 | `Sidebar/BetInfoCard/LinesValue` | `Label` | Label | 90×26 | (72, -50) | `10 條`；字級 20、Line Height 24、顏色 `#F4F7FF`、RIGHT/CENTER |
 | `Sidebar/BetInfoCard/Note` | `Label` | Label | 220×38 | (0, -86) | `線注 = 總下注 ÷ 10` 換行 `左起連續 3 個以上相同符號派彩`；字級 13、Line Height 17、顏色 `#6F82AD`、LEFT/TOP、Wrap 勾選、SHRINK |
-| `ControlBar` | **ControlBar.prefab 實例** | ControlBar | 1280×104 | (0, -308) | 實例根節點位置 |
-| `HelpOverlay` | **HelpOverlay.prefab 實例** | HelpOverlay | 1280×720 | (0, 0) | 放在 Canvas 的最後一個子節點；**Active 取消勾選** |
+| `ControlBar` | 節點（內容同 ControlBar.prefab） | ControlBar | 1280×104 | (0, -308) | 根節點位置 |
+| `HelpOverlay` | 節點（內容同 HelpOverlay.prefab） | HelpOverlay | 1280×720 | (0, 0) | 放在 Canvas 的最後一個子節點；**Active false（預設隱藏）** |
 
 > `Sidebar/BetInfoCard/Note` 的兩行文字可用 Label 的換行（Enter）輸入；`LinesValue` 的「10 條」依 `slot53Config.ts` 的 `LINE_COUNT`，目前為 10。
 

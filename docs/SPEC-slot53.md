@@ -1,7 +1,8 @@
 # 5×3 老虎機 Demo — 實作規格 v1.2
 
 日期：2026-12-23（v1.1 數值調整；v1.2 視覺改為全 prefab + PNG）
-狀態：步驟 0、1、1.5 完成；步驟 2 由 2.5 取代（2.5 前半素材／腳本／組裝清單完成，prefab 與主場景由使用者在編輯器組裝）。
+狀態：步驟 0、1、1.5 完成；步驟 2 由 2.5 取代。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均已由 opencode 產生（`tools/build-slot53-assets.mjs`）並通過 `tools/verify-refs.mjs` 參照驗證，待使用者在 Cocos Creator 開啟 `assets/scenes/Slot53.scene` 預覽驗證。
+分工：**opencode 產生 prefab／scene／.meta 序列化檔；使用者只負責預覽驗證**，不需手動組裝（`docs/EDITOR-ASSEMBLY.md` 保留作為節點與數值規格依據）。
 
 ## 預設值（未另外指定就照這個）
 
@@ -9,7 +10,7 @@
 - 音效：WebAudio 程序化合成，不用音檔。
 - Repo 名稱建議：`cocos-machine-demos`，第一款完成就公開。
 - 引擎：Cocos Creator 3.8.8 + TypeScript，Web 版優先，設計解析度 1280×720 橫向。
-- 視覺：全 prefab + PNG（正式專案做法）。PNG 素材由腳本程式生成、放 `assets/textures/slot53/`；靜態 UI 不程式生成，prefab / scene 由編輯器組裝，不手寫序列化檔；組裝清單見 `docs/EDITOR-ASSEMBLY.md`。
+- 視覺：全 prefab + PNG（正式專案做法）。PNG 素材由腳本程式生成、放 `assets/textures/slot53/`；靜態 UI 不程式生成；prefab／scene／.meta 序列化檔由 opencode 依 `docs/EDITOR-ASSEMBLY.md` 節點規格產生（`tools/build-slot53-assets.mjs`），使用者只預覽驗證。
 
 ## 邊界（不可違反）
 
@@ -244,6 +245,10 @@ interface SpinResult {
 7. 模擬：兩個種子各跑 10 萬局基本局（含免費局），輸出連線命中率、任意中獎率、免費觸發率、基本局／免費局 RTP 分拆、平均每次免費遊戲局數與總贏（倍數）、總 RTP。免費派彩計入分子、分母只計基本局下注。目標區間見步驟 1.5。
 8. debug 情境：`big-win` 的 `totalWin / 總下注 ≥ 15` 必須成立（數值調整後仍需成立）。
 
+### 序列化參照驗證（步驟 2.5 後半）
+
+- `node tools/verify-refs.mjs`：掃描 `Slot53.scene` 與 5 個 prefab，檢查所有 `__id__`／`__uuid__` 參照、`@property` 非空指派、Button 三態、節點階層與 EDITOR-ASSEMBLY.md 一致、隱藏節點與空容器（HelpOverlay 動態內容）狀態、PNG meta sprite-frame 與 9-slice border。必須 PASS。
+
 ### 模擬結果（v1.1 最終數值，2026-12-23）
 
 種子 `20261223` 與 `20261224`，每局下注 50，各 10 萬局基本局：
@@ -267,9 +272,10 @@ interface SpinResult {
 - **步驟 1**：骨架與純邏輯。目錄結構、設定檔（符號／賠付／權重／連線）、RNG、判定、假後端、錢包、免費遊戲狀態、邏輯測試全綠。不做畫面。
 - **步驟 1.5**：數值調整。依模擬結果微調數值（可調：符號權重、賠付表、星幣金額與權重、進度門檻 4–6、倍率上限 5–10、免費次數 8/12/15 上下各 2），機制不改。目標（兩個種子各 10 萬局基本局，免費派彩計入分子、分母只計基本局下注）：總 RTP 88–102%、基本局 RTP 55–75%、免費觸發率 1.8–2.8%、任意中獎率 30–45%、平均每次免費遊戲總贏 6–14 倍總下注。最終數值寫回本規格與 README。
 - **步驟 2（已由步驟 2.5 取代）**：原「程式生成靜態 UI」方向作廢。
-- **步驟 2.5**：全 prefab + PNG 靜態畫面（取代步驟 2）。
-  - 前半（本次）：PNG 素材（`assets/textures/slot53/`，含 `ATTRIBUTION.md` 與 `tools/generate-assets.mjs`）、腳本改 `@property` 參照（移除程式生成靜態 UI、SymbolLibrary、ReelView 動態實例化 Symbol prefab）、`docs/EDITOR-ASSEMBLY.md` 組裝清單。
-  - 後半（使用者在 Cocos Creator 編輯器）：照清單組裝 `assets/prefabs/slot53/*.prefab` 與 `assets/scenes/Slot53.scene` 並實測；不手寫序列化檔。
+- **步驟 2.5**：全 prefab + PNG 靜態畫面（取代步驟 2；分工：opencode 產生 prefab／scene／.meta 序列化檔，使用者只預覽驗證）。
+  - 前半：PNG 素材（`assets/textures/slot53/`，含 `ATTRIBUTION.md` 與 `tools/generate-assets.mjs`）、腳本改 `@property` 參照（移除程式生成靜態 UI、SymbolLibrary、ReelView 動態實例化 Symbol prefab）、`docs/EDITOR-ASSEMBLY.md` 節點規格依據。
+  - 後半（opencode 執行）：以編輯器現有 `Slot53.scene` 與 `.meta` 為範本確認 3.8.8 序列化格式，產生 5 個 prefab（`assets/prefabs/slot53/*.prefab`）、主場景 `assets/scenes/Slot53.scene`、對應 `.meta`（沿用既有 UUID，補齊 PNG sprite-frame 與 9-slice border），並以 `tools/verify-refs.mjs` 驗證所有 UUID／`__id__` 參照、@property 指派、節點階層與隱藏狀態。
+  - 驗證：使用者在 Cocos Creator 開啟 `Slot53.scene` 預覽，確認 Console 無錯誤、主畫面／符號／下注切換／開關保存／說明彈窗正常。
   - 範圍：只做靜態畫面與既有 UI 互動（下注切換、開關保存、說明彈窗），不串假後端、不做轉輪演出。
 - **步驟 3**：轉輪演出與基本流程。串假後端、停輪、期待演出、連線高亮、贏分跳字、收集演出、大獎分級。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
