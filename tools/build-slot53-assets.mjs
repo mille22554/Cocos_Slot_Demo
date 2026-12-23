@@ -423,7 +423,7 @@ function createSpriteNode(b, parentId, spec) {
     _fillCenter: vec2(0, 0),
     _fillStart: 0,
     _fillRange: 0,
-    _isTrimmedMode: true,
+    _isTrimmedMode: spec.trimmed !== false,
     _useGrayscale: false,
     _atlas: null,
   });
@@ -505,6 +505,7 @@ function buildSymbolContent(b, rootId) {
     h: 150,
     frame: 'symbol_planet',
     sliced: false,
+    trimmed: false, // 使用完整 raw 256×256 正方形，不套用 trim rect
     sortingOrder: 200,
   });
   // 符號無文字化：不建名稱標籤、不建高亮框（高亮框改由 ReelView 特效層在 Mask 外管理）

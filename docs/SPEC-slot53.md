@@ -186,6 +186,7 @@ interface SpinResult {
 - `SymbolLibrary` 元件集中 11 個符號 SpriteFrame（欄位名對應符號），提供 `getFrame(symbol)`；ReelView 的 `setGrid` 向 SymbolLibrary 取圖。
 - 符號本身不顯示名稱（星球／WILD／SCATTER 等全部拿掉）；說明彈窗賠付表的符號名稱仍保留（文字說明用）。
 - 高亮框改由 `ReelView` 在 Mask 外的 `Effects` 特效層動態建立（15 個 `highlight_frame.png`，Sorting2D 260；期待框 270；星幣飛行 350 在 Canvas），完整顯示不裁切；Mask 只裁切轉動中的輪帶。
+- 步驟 3.2：11 張符號 PNG meta 關閉 trim（`trimType=none`、width/height=rawWidth/rawHeight=256、trim/offset=0、vertices 完整 raw 矩形），`Symbol.prefab` Icon Sprite `_isTrimmedMode=false`，避免 trim 後非正方形 rect 被 150×150 固定節點拉伸；任何參照 `textures/slot53/symbols/` SpriteFrame 的 Sprite（含未來賠付表小圖示）顯示長寬比必須等於原始圖。
 - 所有素材來源與授權寫在 `assets/textures/ATTRIBUTION.md`；11 符號與 UI 圖檔皆由 `tools/generate-assets.mjs` 程式自製，可重跑，不使用授權不明素材。
 
 ### 文字清晰化、字型與 2D 排序最佳化（v1.3／步驟 2.6）
@@ -309,6 +310,7 @@ interface SpinResult {
 - **步驟 2.6**：修跑版＋文字清晰化＋字型＋DC 最佳化。符號名稱寬度上限＋SHRINK、全 Label scale 0.5 與尺寸/字級加倍、CacheMode CHAR、Noto Sans TC OFL 子集 Regular/Bold TTF、全部 Sprite/Label 掛 Sorting2D 分層、Auto Atlas `.pac`（符號與 UI，背景獨立）；改 `tools/build-slot53-assets.mjs` 重新產生 prefab/scene、`tools/verify-refs.mjs` 同步新增檢查；使用者預覽確認畫面、說明彈窗、Console 與 Stats DC。
 - **步驟 3**：符號無文字化、串假後端、轉輪與贏分演出、免費遊戲功能流程（下注、轉動、停輪、贏分輪播、星幣收集、BIG/MEGA WIN、免費遊戲自動連續轉動／再觸發／倍率升級／結算、加速、快速停輪、餘額不足提示）。
 - **步驟 3.1**：符號圖示重新產生（透明底無框、無名牌／無文字、圖形置中填滿；MONEY 金額文字描邊）；輪帶停輪位置映射抽成純邏輯 `reelStrip.ts` 並加測試，停輪後不再替換可見符號；高亮框移到 Mask 外 `Effects` 特效層（期待框、星幣飛行同層處理）。
+- **步驟 3.2**：修正符號圖示拉伸（SpriteFrame trim 後非正方形 rect 被 Icon 150×150 固定尺寸拉伸）；11 張符號 meta 關閉 trim 並保留完整 raw 256×256 正方形，Icon `_isTrimmedMode=false`；verify-refs 檢查 meta trim 設定與所有符號 Sprite 顯示長寬比。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
 - **步驟 6**：模擬複驗（用最終種子重跑並核對目標區間）、Web 建置、README（架構說明、玩法、測試指令、模擬結果、截圖）、公開前檢查。

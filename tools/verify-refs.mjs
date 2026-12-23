@@ -1227,6 +1227,77 @@ if (sceneDoc) {
   }
 }
 
+// 符號圖示不可被 trim 拉伸：meta trimType=none 且保留完整 raw 正方形；Icon 不套 trim rect
+{
+  for (const key of Object.keys(SYMBOL_IMAGES)) {
+    const metaName = SYMBOL_IMAGES[key];
+    const entry = imageMetaByName[metaName];
+    if (!check(!!entry, `缺少符號圖示 meta: ${metaName}`)) {
+      continue;
+    }
+    const sfKey = Object.keys(entry.meta.subMetas || {}).find((k) => entry.meta.subMetas[k].importer === 'sprite-frame');
+    if (!check(!!sfKey, `${metaName}.png.meta 缺少 sprite-frame subMeta`)) {
+      continue;
+    }
+    const ud = entry.meta.subMetas[sfKey].userData;
+    check(ud.trimType === 'none', `${metaName}.png.meta trimType 應為 none（不可 trim 後拉伸）`);
+    check(ud.rawWidth === 256 && ud.rawHeight === 256, `${metaName}.png.meta raw 尺寸應為 256×256`);
+    check(ud.width === ud.rawWidth && ud.height === ud.rawHeight, `${metaName}.png.meta width/height 應等於 rawWidth/rawHeight（實際 ${ud.width}×${ud.height}）`);
+    check(ud.trimX === 0 && ud.trimY === 0 && ud.offsetX === 0 && ud.offsetY === 0, `${metaName}.png.meta trim/offset 應為 0`);
+    const v = ud.vertices;
+    check(
+      v && v.minPos && v.maxPos
+        && v.minPos[0] === -ud.rawWidth / 2 && v.minPos[1] === -ud.rawHeight / 2
+        && v.maxPos[0] === ud.rawWidth / 2 && v.maxPos[1] === ud.rawHeight / 2,
+      `${metaName}.png.meta vertices 應為完整 raw 矩形`,
+    );
+  }
+  const symbolDoc = docs[join(PREFAB_DIR, 'Symbol.prefab')];
+  if (symbolDoc) {
+    const iconNode = getPath(symbolDoc, 1, ['Icon']);
+    if (iconNode !== null) {
+      const sprite = symbolDoc[componentOfType(symbolDoc, iconNode, 'cc.Sprite')];
+      const ui = symbolDoc[componentOfType(symbolDoc, iconNode, 'cc.UITransform')];
+      check(sprite && sprite._isTrimmedMode === false, 'Symbol.prefab Icon Sprite 需關閉 _isTrimmedMode（使用完整 raw 正方形）');
+      check(ui && ui._contentSize.width === ui._contentSize.height, 'Symbol.prefab Icon 需為正方形（150×150）');
+    }
+  }
+  // 任何參照符號 SpriteFrame 的 Sprite：顯示長寬比必須與原始圖一致（含說明賠付表小圖示）
+  for (const file of filesToCheck) {
+    const doc = docs[file];
+    if (!doc) {
+      continue;
+    }
+    for (let i = 0; i < doc.length; i += 1) {
+      const comp = doc[i];
+      if (!comp || comp.__type__ !== 'cc.Sprite' || !comp._spriteFrame || !comp._spriteFrame.__uuid__) {
+        continue;
+      }
+      const resolved = resolveUuid(comp._spriteFrame.__uuid__);
+      if (!resolved || !resolved.sub || resolved.sub.importer !== 'sprite-frame') {
+        continue;
+      }
+      const pathStr = resolved.entry.path.replace(/\\/g, '/');
+      if (!pathStr.includes('/textures/slot53/symbols/')) {
+        continue;
+      }
+      const ud = resolved.sub.userData;
+      const nodeId = comp.node ? comp.node.__id__ : null;
+      const node = nodeId !== null ? doc[nodeId] : null;
+      const uiId = nodeId !== null ? componentOfType(doc, nodeId, 'cc.UITransform') : null;
+      const ui = uiId !== null ? doc[uiId] : null;
+      if (!node || !ui) {
+        continue;
+      }
+      const visualW = ui._contentSize.width * node._lscale.x;
+      const visualH = ui._contentSize.height * node._lscale.y;
+      const rawRatio = ud.rawWidth / ud.rawHeight;
+      const visualRatio = visualW / visualH;
+      check(Math.abs(visualRatio - rawRatio) < 0.01, `${rel(file)} ${node._name} 符號圖示顯示長寬比 ${visualRatio.toFixed(3)} 應等於原始圖 ${rawRatio.toFixed(3)}（不可拉伸）`);
+    }
+  }
+}
+
 // 高亮／期待特效層不在 Mask 之下（ReelView 動態建立 Effects 層；Symbol prefab 已無 Highlight）
 {
   const reelSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');

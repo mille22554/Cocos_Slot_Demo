@@ -72,7 +72,7 @@
 | 節點 | 父節點 | 元件 | 尺寸 / 錨點 | 相對位置 | PNG / 文字 / 屬性 |
 |---|---|---|---|---|---|
 | `Symbol`（根） | — | `SymbolView` | 150×150 / (0.5,0.5) | (0,0) | 見下方 @property |
-| `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`（透明底、無名牌／無文字、圖形置中填滿）；Type SIMPLE、Size Mode CUSTOM |
+| `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`（透明底、無名牌／無文字、圖形置中填滿）；Type SIMPLE、Size Mode CUSTOM、`_isTrimmedMode=false`（不套 trim rect）；11 張符號 PNG meta 皆 `trimType=none`、保留完整 raw 256×256 正方形 |
 | `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-46) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFD166`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 MONEY 開關） |
 
 > 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`；高亮框改由 `ReelView` 在 Mask 外的 `Effects` 特效層動態建立（`highlight_frame.png`，Sorting2D 260），不裁切。

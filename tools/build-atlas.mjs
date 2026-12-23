@@ -106,6 +106,49 @@ function updatePngPackable(dir, excludeNames) {
   return { packed, excluded };
 }
 
+// 符號圖示關閉 trim：PNG 為 256×256 透明底正方形，SpriteFrame 保留完整 raw 尺寸，
+// 避免 trim 後非正方形尺寸被 Icon 150×150 固定節點拉伸成橢圓。
+function disableSpriteTrim(dir) {
+  const updated = [];
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith('.png.meta')) {
+      continue;
+    }
+    const metaPath = join(dir, file);
+    const meta = readJson(metaPath);
+    const sfKey = Object.keys(meta.subMetas || {}).find((key) => meta.subMetas[key].importer === 'sprite-frame');
+    if (!sfKey) {
+      continue;
+    }
+    const userData = meta.subMetas[sfKey].userData;
+    const rawW = userData.rawWidth;
+    const rawH = userData.rawHeight;
+    if (!rawW || !rawH) {
+      continue;
+    }
+    const halfW = rawW / 2;
+    const halfH = rawH / 2;
+    userData.trimType = 'none';
+    userData.trimX = 0;
+    userData.trimY = 0;
+    userData.width = rawW;
+    userData.height = rawH;
+    userData.offsetX = 0;
+    userData.offsetY = 0;
+    userData.vertices = {
+      rawPosition: [-halfW, -halfH, 0, halfW, -halfH, 0, -halfW, halfH, 0, halfW, halfH, 0],
+      indexes: [0, 1, 2, 2, 1, 3],
+      uv: [0, rawH, rawW, rawH, 0, 0, rawW, 0],
+      nuv: [0, 0, 1, 0, 0, 1, 1, 1],
+      minPos: [-halfW, -halfH, 0],
+      maxPos: [halfW, halfH, 0],
+    };
+    writeJson(metaPath, meta);
+    updated.push(file.replace(/\.png\.meta$/, ''));
+  }
+  return updated;
+}
+
 const symbolsDir = join(TEX_ROOT, 'symbols');
 const uiDir = join(TEX_ROOT, 'ui');
 
@@ -114,8 +157,10 @@ const uiPac = writePac(uiDir, 'slot53-ui', buildAtlasConfig(1024, 1024));
 
 const symbolResult = updatePngPackable(symbolsDir, new Set());
 const uiResult = updatePngPackable(uiDir, new Set(['bg_stars']));
+const trimDisabled = disableSpriteTrim(symbolsDir);
 
 console.log('Auto Atlas 設定已寫入：');
 console.log(`- symbols: ${symbolResult.packed.length} frames -> ${symbolPac.pacPath.slice(ROOT.length + 1)} (max 1024x1024, padding 2, MaxRects, no rotation) uuid=${symbolPac.uuid}`);
+console.log(`- symbols trim disabled (trimType=none, full raw rect): ${trimDisabled.length} frames`);
 console.log(`- ui: ${uiResult.packed.length} frames -> ${uiPac.pacPath.slice(ROOT.length + 1)} (max 1024x1024, padding 2, MaxRects, no rotation) uuid=${uiPac.uuid}`);
 console.log(`- excluded (packable=false): ${uiResult.excluded.join(', ') || '(none)'}`);
