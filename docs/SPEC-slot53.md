@@ -191,8 +191,9 @@ interface SpinResult {
 
 - 跑版修正：符號名稱標籤寬度上限 120（格寬 150 減兩側各 15 邊距）＋ Overflow SHRINK；11 種符號名稱（含 `WILD／核心能源`、`SCATTER／傳送門`）不超出格子；全畫面靜態 Label 視覺範圍不得超出父面板／按鈕。
 - 文字清晰化：全部 Label（含 HelpOverlay 動態生成）節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸加倍，視覺大小與位置不變；動態標籤走同一 helper。
+- 字級與色票統一（CHAR 圖集最佳化）：邏輯字級統一為 13／15／16／20／24／30（輸出 26／30／32／40／48／60），文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#FFD166`／`#4FE09A`／`#1F1500`（Symbol 金額 `#FFE88F` 併入 `#FFD166`）；相近字級與相近金色合併，不改變視覺設計意圖。`tools/build-slot53-assets.mjs` 與 `tools/verify-refs.mjs` 皆檢查統一表。
 - CacheMode：全部 Label `cacheMode = CHAR`（引擎 `Label.CacheMode.CHAR = 2`）。
-  - CHAR 圖集容量注意：引擎 `cocos/2d/assembler/label/letter-font.ts` 固定單一 `LetterAtlas(1024, 1024)`，與 `dynamicAtlasManager`（僅 SpriteFrame／BITMAP）無關；在高 `view.getScaleX()` 預覽下 2x 字級會填滿並出現 warning 12100。調查、估算與建議引擎調整（1024→2048，必要時 4096／多頁）見 `docs/notes/CHAR-ATLAS-CAPACITY.md`；不得以改 cache mode 繞過。
+  - CHAR 圖集容量：stock 引擎 `cocos/2d/assembler/label/letter-font.ts` 固定單一 `LetterAtlas(1024, 1024)`，與 `dynamicAtlasManager`（僅 SpriteFrame／BITMAP）無關；在高 `view.getScaleX()` 預覽下 2x 字級會填滿並出現 warning 12100（控制列文字消失）。**本專案採用自訂引擎**（`<cocos-install>`），只把 `letter-font.ts` 的 `_atlasWidth`／`_atlasHeight` 改為 2048（其餘引擎邏輯不動）；修改後需於編輯器 **開發者 → 編譯引擎** 重編再預覽。調查、估算（調整前後組合數與快取項目數）與重編步驟見 `docs/notes/CHAR-ATLAS-CAPACITY.md`；不得以改 cache mode 繞過。
 - 字型：Noto Sans TC（OFL 1.1）可變字型以 fontTools 實例化 Regular(400)／Bold(700) 並子集化為 TTF（`assets/fonts/NotoSansTC-Regular.ttf`、`NotoSansTC-Bold.ttf`，各約 270 KB；`tools/build-fonts.mjs` 可重跑）。標題／數值／按鈕／符號名稱等粗體標籤直接參照 Bold 字型檔，不用 `isBold` 假粗體或描邊；一般標籤用 Regular。授權與來源記在 `assets/textures/ATTRIBUTION.md` 與 `docs/licenses/OFL-NotoSansTC.txt`。
 - Sorting2D（`cc.Sorting2D`，引擎 3.8.8 API：`sortingLayer`＋`sortingOrder`，內建 sorting layer 只有 default id 0）：全部 Sprite 與 Label 掛 Sorting2D，以 default layer + sortingOrder 分層：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130／填充 131；符號圖示 200、高亮框 260；文字 300；彈窗依序遮罩 400、面板 410、關閉按鈕 415、彈窗文字 420／關閉按鈕文字 425（動態連線小圖 Graphics 415）。視覺前後關係不變，按鈕事件仍由程式綁定不受影響。
 - 模組啟用：Feature Cropping 的 2D Rendering Sorting 模組 key 為 `"sorting-2d"`（引擎 `editor/engine-features/render-config.json`／`cc.config.json`），必須列在 `settings/v2/packages/engine.json` 的 `modules.includeModules`（依賴 `"2d"`）；否則 runtime 會找不到 `cc.Sorting2D` 並移除元件。`tools/verify-refs.mjs` 會檢查模組啟用狀態與 Sorting2D 元件一致，未啟用即失敗。
@@ -261,7 +262,7 @@ interface SpinResult {
 
 ### 序列化參照驗證（步驟 2.5 後半）
 
-- `node tools/verify-refs.mjs`：掃描 `Slot53.scene` 與 5 個 prefab，檢查所有 `__id__`／`__uuid__` 參照、`@property` 非空指派、Button 三態、節點階層與 EDITOR-ASSEMBLY.md 一致、隱藏節點與空容器（HelpOverlay 動態內容）狀態、PNG meta sprite-frame 與 9-slice border；步驟 2.6 另檢查全部 Label scale=0.5／fontSize=原值×2／cacheMode=CHAR／Regular 或 Bold 字型正確／視覺不超出父面板、符號名稱標籤寬度不超格、Sorting2D 100% 覆蓋與分層順序、Auto Atlas `.pac` 與 SpriteFrame 覆蓋（背景獨立）、字型子集檔與 meta。必須 PASS。
+- `node tools/verify-refs.mjs`：掃描 `Slot53.scene` 與 5 個 prefab，檢查所有 `__id__`／`__uuid__` 參照、`@property` 非空指派、Button 三態、節點階層與 EDITOR-ASSEMBLY.md 一致、隱藏節點與空容器（HelpOverlay 動態內容）狀態、PNG meta sprite-frame 與 9-slice border；步驟 2.6 另檢查全部 Label scale=0.5／fontSize=原值×2／cacheMode=CHAR／Regular 或 Bold 字型正確／邏輯字級與文字顏色在統一表內／視覺不超出父面板、符號名稱標籤寬度不超格、Sorting2D 100% 覆蓋與分層順序、Auto Atlas `.pac` 與 SpriteFrame 覆蓋（背景獨立）、字型子集檔與 meta。必須 PASS。
 
 ### 模擬結果（v1.1 最終數值，2026-12-23）
 

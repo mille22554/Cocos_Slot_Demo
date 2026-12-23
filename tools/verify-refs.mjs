@@ -968,39 +968,39 @@ const PREFAB_LABEL_SPECS = {
     AmountLabel: labelSpec(30, 34, 120, 34, true),
   },
   TopBar: {
-    Title: labelSpec(32, 38, 230, 40, true),
-    TitleEn: labelSpec(13, 16, 230, 18, false),
-    'BalanceCard/Name': labelSpec(16, 20, 100, 24, false),
-    'BalanceCard/Value': labelSpec(28, 34, 160, 36, true),
-    'BetCard/Name': labelSpec(16, 20, 100, 24, false),
-    'BetCard/Value': labelSpec(28, 34, 160, 36, true),
-    'WinCard/Name': labelSpec(16, 20, 100, 24, false),
-    'WinCard/Value': labelSpec(28, 34, 160, 36, true),
+    Title: labelSpec(30, 38, 230, 40, true),
+    TitleEn: labelSpec(15, 16, 230, 18, false),
+    'BalanceCard/Name': labelSpec(15, 20, 100, 24, false),
+    'BalanceCard/Value': labelSpec(30, 34, 160, 36, true),
+    'BetCard/Name': labelSpec(15, 20, 100, 24, false),
+    'BetCard/Value': labelSpec(30, 34, 160, 36, true),
+    'WinCard/Name': labelSpec(15, 20, 100, 24, false),
+    'WinCard/Value': labelSpec(30, 34, 160, 36, true),
   },
   ControlBar: {
-    'BetPill/Caption': labelSpec(12, 16, 100, 16, false),
+    'BetPill/Caption': labelSpec(15, 16, 100, 16, false),
     'BetPill/Value': labelSpec(24, 28, 106, 28, true),
     'BetMinus/Label': labelSpec(30, 34, 52, 52, true),
     'BetPlus/Label': labelSpec(30, 34, 52, 52, true),
     'StartButton/Label': labelSpec(30, 34, 170, 56, true),
-    'AutoButton/Label': labelSpec(22, 26, 88, 52, true),
-    'SpeedButton/Label': labelSpec(19, 24, 114, 52, true),
-    'SoundButton/Label': labelSpec(19, 24, 114, 52, true),
-    'HelpButton/Label': labelSpec(22, 26, 84, 52, true),
+    'AutoButton/Label': labelSpec(24, 26, 88, 52, true),
+    'SpeedButton/Label': labelSpec(20, 24, 114, 52, true),
+    'SoundButton/Label': labelSpec(20, 24, 114, 52, true),
+    'HelpButton/Label': labelSpec(24, 26, 84, 52, true),
   },
   FreeGamePanel: {
     Title: labelSpec(20, 26, 224, 28, true),
-    RemainingName: labelSpec(16, 20, 120, 24, false),
+    RemainingName: labelSpec(15, 20, 120, 24, false),
     RemainingValue: labelSpec(20, 24, 90, 26, true),
-    MultiplierName: labelSpec(16, 20, 120, 24, false),
+    MultiplierName: labelSpec(15, 20, 120, 24, false),
     MultiplierValue: labelSpec(20, 24, 90, 26, true),
-    TotalWinName: labelSpec(16, 20, 120, 24, false),
+    TotalWinName: labelSpec(15, 20, 120, 24, false),
     TotalWinValue: labelSpec(20, 24, 90, 26, true),
-    ProgressLabel: labelSpec(14, 18, 224, 20, false),
-    Note: labelSpec(11, 14, 224, 30, false),
+    ProgressLabel: labelSpec(15, 18, 224, 20, false),
+    Note: labelSpec(13, 14, 224, 30, false),
   },
   HelpOverlay: {
-    'Panel/Title': labelSpec(28, 34, 400, 38, true),
+    'Panel/Title': labelSpec(30, 34, 400, 38, true),
     'Panel/CloseButton/Label': labelSpec(20, 24, 100, 32, true),
   },
 };
@@ -1025,10 +1025,19 @@ function collectPaths(doc, nodeId, base, map) {
   }
 }
 
-const MAX_LABEL_FONT_SIZE = 64; // 規格最大邏輯字級 32 × 2
+const MAX_LABEL_FONT_SIZE = 60; // 統一後最大邏輯字級 30 × 2
 const MAX_LABEL_LINE_HEIGHT = 76; // 規格最大邏輯行高 38 × 2
+// CHAR 字元圖集最佳化：統一邏輯字級與文字色票（與 tools/build-slot53-assets.mjs 一致）
+const ALLOWED_LABEL_LOGICAL_SIZES = new Set([13, 15, 16, 20, 24, 30]);
+const ALLOWED_LABEL_COLORS = new Set(['#F4F7FF', '#9FB2DB', '#6F82AD', '#FFD166', '#4FE09A', '#1F1500']);
+const observedLabelCombos = new Set();
 let observedMaxFontSize = 0;
 let observedMaxLineHeight = 0;
+
+function labelColorHex(c) {
+  const to = (n) => n.toString(16).padStart(2, '0');
+  return `#${to(c.r)}${to(c.g)}${to(c.b)}`.toUpperCase();
+}
 
 let labelsChecked = 0;
 function checkLabelScope(file, doc, rootId, specs) {
@@ -1074,6 +1083,10 @@ function checkLabelScope(file, doc, rootId, specs) {
     const expectedStyle = spec.bold ? 'Bold' : 'Regular';
     check(comp._font && comp._font.__uuid__ === expectedFontUuid, `${tag} 字型應為 NotoSansTC-${expectedStyle}`);
     check(comp._font && comp._font.__expectedType__ === 'cc.TTFFont', `${tag} 字型 expectedType 應為 cc.TTFFont`);
+    check(ALLOWED_LABEL_LOGICAL_SIZES.has(spec.fontSize), `${tag} 邏輯字級 ${spec.fontSize} 不在統一表 ${[...ALLOWED_LABEL_LOGICAL_SIZES].join('/')}`);
+    const colorHex = labelColorHex(comp._color);
+    check(ALLOWED_LABEL_COLORS.has(colorHex), `${tag} 顏色 ${colorHex} 不在統一文字色票 ${[...ALLOWED_LABEL_COLORS].join('/')}`);
+    observedLabelCombos.add(`${comp._fontSize}|${comp._font ? comp._font.__uuid__ : 'none'}|${colorHex}`);
 
     // 標籤視覺範圍不可超出父節點（所屬面板／按鈕／卡片）
     const parentId = node._parent ? node._parent.__id__ : null;
@@ -1165,9 +1178,12 @@ check(helpSrc.includes('node.addComponent(Sorting2D)'), 'HelpOverlay 動態 Labe
 check(helpSrc.includes('sortingOrder = 420') && helpSrc.includes('sortingOrder = 415'), 'HelpOverlay 動態排序需分層（文字 420、連線小圖 415）');
 check(!/fontSize\s*\*\s*4|lineHeight\s*\*\s*4|fontSize\s*\*\s*2\s*\*\s*2/.test(helpSrc), 'HelpOverlay 動態 Label 不可重複加倍（×4）');
 const dynamicFontSizes = [...helpSrc.matchAll(/fontSize:\s*(\d+)/g)].map((m) => Number(m[1]));
-check(dynamicFontSizes.length > 0 && Math.max(...dynamicFontSizes) <= 32, 'HelpOverlay 動態標籤邏輯字級不可超過 32（加倍後上限 64）');
+check(dynamicFontSizes.length > 0 && Math.max(...dynamicFontSizes) <= MAX_LABEL_FONT_SIZE / 2, `HelpOverlay 動態標籤邏輯字級不可超過 ${MAX_LABEL_FONT_SIZE / 2}（加倍後上限 ${MAX_LABEL_FONT_SIZE}）`);
+check(dynamicFontSizes.every((s) => ALLOWED_LABEL_LOGICAL_SIZES.has(s)), `HelpOverlay 動態標籤邏輯字級需在統一表 ${[...ALLOWED_LABEL_LOGICAL_SIZES].join('/')}（實際 ${[...new Set(dynamicFontSizes)].join('/')}）`);
 const dynamicLineHeights = [...helpSrc.matchAll(/lineHeight:\s*(\d+)/g)].map((m) => Number(m[1]));
 check(dynamicLineHeights.length > 0 && Math.max(...dynamicLineHeights) <= 38, 'HelpOverlay 動態標籤邏輯行高不可超過 38（加倍後上限 76）');
+const dynamicColors = [...helpSrc.matchAll(/color:\s*THEME\.(\w+)/g)].map((m) => m[1]);
+check(dynamicColors.length > 0 && dynamicColors.every((c) => ['textPrimary', 'textSecondary', 'textMuted', 'accent'].includes(c)), `HelpOverlay 動態標籤顏色需用統一文字色票（實際 ${[...new Set(dynamicColors)].join('/')}）`);
 
 // Sorting2D 覆蓋率與順序
 const PREFAB_SORTING = {
@@ -1444,7 +1460,7 @@ if (errors.length > 0) {
   console.log(`- __id__ refs: ${idRefCount}, __uuid__ refs: ${uuidRefCount}`);
   console.log(`- custom @property values checked: ${customPropCount}`);
   console.log(`- PNG metas: ${Object.keys(imageMetaByName).length} images, 9-slice borders verified for ${Object.keys(EXPECTED_BORDERS).length}`);
-  console.log(`- labels checked (scale 0.5 / fontSize×2 / CHAR / font / bold): ${labelsChecked}, max fontSize=${observedMaxFontSize}/${MAX_LABEL_FONT_SIZE}, max lineHeight=${observedMaxLineHeight}/${MAX_LABEL_LINE_HEIGHT}`);
+  console.log(`- labels checked (scale 0.5 / fontSize×2 / CHAR / font / bold): ${labelsChecked}, max fontSize=${observedMaxFontSize}/${MAX_LABEL_FONT_SIZE}, max lineHeight=${observedMaxLineHeight}/${MAX_LABEL_LINE_HEIGHT}, style combos=${observedLabelCombos.size}`);
   console.log(`- Sorting2D coverage: ${sortingComponentsTotal}/${sortingRenderersTotal} renderers`);
   console.log(`- engine module "sorting-2d": enabled in settings/v2/packages/engine.json (${engineModuleSource}), components=${sorting2DComponentsInDocs}`);
   console.log(`- atlas: packed frames ${packedFrames.size}, standalone ${standaloneFrames.join(', ') || '(none)'}`);

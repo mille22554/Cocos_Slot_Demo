@@ -18,8 +18,13 @@ const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
 // 文字清晰化：只在此處對邏輯值加倍一次（節點縮放 0.5，字級/行高/尺寸 ×2）
 const CLARITY_NODE_SCALE = 0.5;
 const CLARITY_MULTIPLIER = 2;
-const MAX_LOGICAL_FONT_SIZE = 32; // 最大邏輯字級（TopBar Title），輸出上限 64
+const MAX_LOGICAL_FONT_SIZE = 30; // 統一後最大邏輯字級（TopBar Title 等），輸出上限 60
 const MAX_LOGICAL_LINE_HEIGHT = 38; // 最大邏輯行高（TopBar Title），輸出上限 76
+
+// CHAR 字元圖集最佳化：統一邏輯字級（13 / 15 / 16 / 20 / 24 / 30）與文字色票，
+// 相近字級與相近金色合併，降低 (字元, 字級, 字型, 顏色) 快取項目數；視覺階層與設計意圖不變。
+const LABEL_TYPE_SCALE = Object.freeze([13, 15, 16, 20, 24, 30]);
+const LABEL_TEXT_COLORS = Object.freeze(['#F4F7FF', '#9FB2DB', '#6F82AD', '#FFD166', '#4FE09A', '#1F1500']);
 
 function toClaritySize(logicalValue, maxLogical, fieldName) {
   if (!Number.isFinite(logicalValue) || logicalValue <= 0 || logicalValue > maxLogical) {
@@ -341,6 +346,14 @@ function createLabelNode(b, parentId, spec) {
   const clearFontSize = toClaritySize(spec.fontSize, MAX_LOGICAL_FONT_SIZE, `${spec.name} fontSize`);
   const logicalLineHeight = spec.lineHeight ?? spec.fontSize;
   const clearLineHeight = toClaritySize(logicalLineHeight, MAX_LOGICAL_LINE_HEIGHT, `${spec.name} lineHeight`);
+  // 字級與文字顏色必須落在統一表內（避免新增快取組合）
+  if (!LABEL_TYPE_SCALE.includes(spec.fontSize)) {
+    throw new Error(`${spec.name} fontSize ${spec.fontSize} 不在統一邏輯字級 ${LABEL_TYPE_SCALE.join('/')}`);
+  }
+  const specColor = (spec.color ?? '#F4F7FF').toUpperCase();
+  if (!LABEL_TEXT_COLORS.includes(specColor)) {
+    throw new Error(`${spec.name} 顏色 ${specColor} 不在統一文字色票 ${LABEL_TEXT_COLORS.join('/')}`);
+  }
   const nodeId = b.createNode(parentId, {
     name: spec.name,
     x: spec.x ?? 0,
@@ -525,7 +538,7 @@ function buildSymbolContent(b, rootId) {
     text: '0',
     fontSize: 30,
     lineHeight: 34,
-    color: '#FFE88F',
+    color: '#FFD166', // 原 #FFE88F 與 accent 同為金色系，統一為 #FFD166
     align: 'center',
     valign: 'center',
     overflow: 2,
@@ -558,7 +571,7 @@ function createStatCard(b, parentId, name, title, value, x) {
     w: 100,
     h: 24,
     text: title,
-    fontSize: 16,
+    fontSize: 15,
     lineHeight: 20,
     color: '#9FB2DB',
     align: 'left',
@@ -571,7 +584,7 @@ function createStatCard(b, parentId, name, title, value, x) {
     w: 160,
     h: 36,
     text: value,
-    fontSize: 28,
+    fontSize: 30,
     lineHeight: 34,
     color: '#F4F7FF',
     align: 'right',
@@ -599,7 +612,7 @@ function buildTopBarContent(b, rootId) {
     w: 230,
     h: 40,
     text: '星礦工坊',
-    fontSize: 32,
+    fontSize: 30,
     lineHeight: 38,
     color: '#F4F7FF',
     bold: true,
@@ -612,7 +625,7 @@ function buildTopBarContent(b, rootId) {
     w: 230,
     h: 18,
     text: 'Star Ore Workshop',
-    fontSize: 13,
+    fontSize: 15,
     lineHeight: 16,
     color: '#9FB2DB',
     sortingOrder: 300,
@@ -669,7 +682,7 @@ function buildControlBarContent(b, rootId) {
     w: 100,
     h: 16,
     text: '下注',
-    fontSize: 12,
+    fontSize: 15,
     lineHeight: 16,
     color: '#9FB2DB',
     sortingOrder: 300,
@@ -723,7 +736,7 @@ function buildControlBarContent(b, rootId) {
     w: 100,
     h: 64,
     text: '自動',
-    fontSize: 22,
+    fontSize: 24,
     lineHeight: 26,
     labelW: 88,
     labelH: 52,
@@ -736,7 +749,7 @@ function buildControlBarContent(b, rootId) {
     w: 126,
     h: 64,
     text: '加速：關',
-    fontSize: 19,
+    fontSize: 20,
     lineHeight: 24,
     textColor: '#9FB2DB',
     labelW: 114,
@@ -750,7 +763,7 @@ function buildControlBarContent(b, rootId) {
     w: 126,
     h: 64,
     text: '音效：開',
-    fontSize: 19,
+    fontSize: 20,
     lineHeight: 24,
     textColor: '#4FE09A',
     labelW: 114,
@@ -764,7 +777,7 @@ function buildControlBarContent(b, rootId) {
     w: 96,
     h: 64,
     text: '說明',
-    fontSize: 22,
+    fontSize: 24,
     lineHeight: 26,
     labelW: 84,
     labelH: 52,
@@ -824,7 +837,7 @@ function buildFreeGamePanelContent(b, rootId) {
       w: 120,
       h: 24,
       text: nameText,
-      fontSize: 16,
+      fontSize: 15,
       lineHeight: 20,
       color: '#9FB2DB',
       align: 'left',
@@ -854,7 +867,7 @@ function buildFreeGamePanelContent(b, rootId) {
     w: 224,
     h: 20,
     text: '收集進度 0 / 6',
-    fontSize: 14,
+    fontSize: 15,
     lineHeight: 18,
     color: '#9FB2DB',
     align: 'left',
@@ -892,7 +905,7 @@ function buildFreeGamePanelContent(b, rootId) {
     w: 224,
     h: 30,
     text: '每收集 1 個星幣進度 +1，滿 6 升倍率（上限 ×10）',
-    fontSize: 11,
+    fontSize: 13,
     lineHeight: 14,
     color: '#6F82AD',
     align: 'left',
@@ -937,7 +950,7 @@ function buildHelpOverlayContent(b, rootId) {
     w: 400,
     h: 38,
     text: '玩法說明',
-    fontSize: 28,
+    fontSize: 30,
     lineHeight: 34,
     color: '#F4F7FF',
     bold: true,

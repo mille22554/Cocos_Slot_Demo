@@ -228,7 +228,7 @@ export class HelpOverlay extends Component {
   private createLineMiniBoard(root: Node, lineIndex: number, x: number, y: number): void {
     const item = createDynamicNode(`Line_${lineIndex + 1}`, root, 130, 40, x, y);
     this.addLabel(item, String(lineIndex + 1), {
-      fontSize: 16,
+      fontSize: 15,
       lineHeight: 20,
       color: THEME.textSecondary,
       width: 26,
@@ -292,9 +292,9 @@ export class HelpOverlay extends Component {
     const payX = [45, 85, 125];
     const headerY = 157;
     this.addLabel(root, '符號', {
-      fontSize: 15,
+      fontSize: 16,
       lineHeight: 20,
-      color: THEME.textSecondary,
+      color: THEME.textPrimary,
       width: 130,
       height: 22,
       x: nameX,
@@ -305,9 +305,9 @@ export class HelpOverlay extends Component {
     const headers = ['3連', '4連', '5連'];
     for (let i = 0; i < headers.length; i += 1) {
       this.addLabel(root, headers[i], {
-        fontSize: 15,
+        fontSize: 16,
         lineHeight: 20,
-        color: THEME.textSecondary,
+        color: THEME.textPrimary,
         width: 38,
         height: 22,
         x: payX[i],
@@ -349,7 +349,7 @@ export class HelpOverlay extends Component {
       root,
       'WILD 核心能源：代替一般符號，不代替 SCATTER／MONEY。整線 5 個 WILD 以星球 5 連計；同線同時可判時取金額高者。',
       {
-        fontSize: 13,
+        fontSize: 15,
         lineHeight: 17,
         color: THEME.textSecondary,
         width: 300,
@@ -366,7 +366,7 @@ export class HelpOverlay extends Component {
       root,
       'MONEY 星幣：金額 = 總下注 × 倍數。基本局需盤面有至少 1 個 WILD 才收集全部星幣（多個 WILD 不重複）；免費局自動收集。',
       {
-        fontSize: 13,
+        fontSize: 15,
         lineHeight: 17,
         color: THEME.textSecondary,
         width: 300,
@@ -389,7 +389,7 @@ export class HelpOverlay extends Component {
     const width = 440;
 
     this.addLabel(root, 'Scatter 與免費遊戲', {
-      fontSize: 18,
+      fontSize: 20,
       lineHeight: 24,
       color: THEME.accent,
       width,
@@ -407,7 +407,7 @@ export class HelpOverlay extends Component {
       '・免費局不扣款，下注沿用觸發當局（期間不可改下注）。',
     ].join('\n');
     this.addLabel(root, scatterText, {
-      fontSize: 14,
+      fontSize: 15,
       lineHeight: 18,
       color: THEME.textSecondary,
       width,
@@ -420,7 +420,7 @@ export class HelpOverlay extends Component {
     });
 
     this.addLabel(root, '星幣收集與倍率', {
-      fontSize: 18,
+      fontSize: 20,
       lineHeight: 24,
       color: THEME.accent,
       width,
@@ -440,7 +440,7 @@ export class HelpOverlay extends Component {
       '・基本局倍率固定 ×1，進度不累積。',
     ].join('\n');
     this.addLabel(root, moneyText, {
-      fontSize: 14,
+      fontSize: 15,
       lineHeight: 18,
       color: THEME.textSecondary,
       width,
@@ -453,7 +453,7 @@ export class HelpOverlay extends Component {
     });
 
     this.addLabel(root, '連線與 WILD', {
-      fontSize: 18,
+      fontSize: 20,
       lineHeight: 24,
       color: THEME.accent,
       width,
@@ -469,7 +469,7 @@ export class HelpOverlay extends Component {
       '・WILD 代替一般符號，不代替 SCATTER／MONEY；整線 5 個 WILD 以星球 5 連計，同線取金額高者。',
     ].join('\n');
     this.addLabel(root, lineText, {
-      fontSize: 14,
+      fontSize: 15,
       lineHeight: 18,
       color: THEME.textSecondary,
       width,
@@ -482,7 +482,7 @@ export class HelpOverlay extends Component {
     });
 
     this.addLabel(root, '大獎分級（演出用）', {
-      fontSize: 18,
+      fontSize: 20,
       lineHeight: 24,
       color: THEME.accent,
       width,
@@ -496,7 +496,7 @@ export class HelpOverlay extends Component {
       root,
       `・本局派彩 ÷ 總下注 ≥ ${BIG_WIN_THRESHOLD}：BIG WIN；≥ ${MEGA_WIN_THRESHOLD}：MEGA WIN。`,
       {
-        fontSize: 14,
+        fontSize: 15,
         lineHeight: 18,
         color: THEME.textSecondary,
         width,

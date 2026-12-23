@@ -28,7 +28,7 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
 視覺採全 prefab + PNG，腳本以 `@property` 參照節點／元件，靜態 UI 不在程式生成（ReelView 動態實例化 Symbol prefab、HelpOverlay 內容列動態生成除外）。
 5 個 prefab、主場景 `assets/scenes/Slot53.scene` 與全部 `.meta` 已依 `docs/EDITOR-ASSEMBLY.md` 規格產生（沿用既有 `.meta` UUID，PNG `.meta` 含 sprite-frame 與 9-slice border）。
 
-- 文字：全部 Label scale 0.5、fontSize／lineHeight／UITransform 加倍（視覺不變）、`cacheMode = CHAR`、Noto Sans TC Regular／Bold 子集 TTF（OFL 1.1，粗體用 Bold 字型檔不用 `isBold`）。CHAR 字元圖集容量調查（引擎固定 1024×1024）見 `docs/notes/CHAR-ATLAS-CAPACITY.md`。
+- 文字：全部 Label scale 0.5、fontSize／lineHeight／UITransform 加倍（視覺不變）、`cacheMode = CHAR`、Noto Sans TC Regular／Bold 子集 TTF（OFL 1.1，粗體用 Bold 字型檔不用 `isBold`）。字級統一為邏輯 13／15／16／20／24／30、文字色票統一為 6 色，以減少 CHAR 字元快取組合；CHAR 字元圖集容量調查與調整見 `docs/notes/CHAR-ATLAS-CAPACITY.md`。
 - 排序：全部 Sprite／Label 掛 `cc.Sorting2D`（default layer + sortingOrder 分層：背景 0、面板 100–131、符號 200／高亮 260、文字 300、彈窗 400–425）。
 - 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png` 設 `packable=false` 獨立。Cocos Auto Atlas 於建置時才合圖，編輯器預覽仍用碎圖。
 - 素材重新產生：`node tools/generate-assets.mjs`（全部由程式自製，來源與授權見 `assets/textures/ATTRIBUTION.md`）。
@@ -36,6 +36,13 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
 - 參照驗證：`node tools/verify-refs.mjs`（UUID／`__id__`、@property 指派、節點階層、Label scale/字級/CHAR/字型/不超框、Sorting2D 覆蓋與順序、Auto Atlas 覆蓋、9-slice border）。
 - 在 Cocos Creator 3.8.8 開啟 `assets/scenes/Slot53.scene` 點 Preview／Play 即可看到靜態畫面。
 - 免費遊戲面板與說明彈窗預設隱藏；可暫時於節點樹開啟 `FreeGamePanel` 的 active 檢視靜態樣式，或之後由 `Slot53App.setFreeGameInfo(...)` 顯示。
+
+### 引擎修改
+
+- Stock Cocos Creator 3.8.8 引擎的 Label CHAR 模式字元圖集固定為 `LetterAtlas(1024, 1024)`（`cocos/2d/assembler/label/letter-font.ts`），且不受 `dynamicAtlasManager` 或專案設定控制。本專案文字清晰化（fontSize ×2、scale 0.5）在高 `view.getScaleX()` 預覽下會填滿圖集，出現 warning 12100 `The font size is too big to be fitted into texture atlas` 與 `Can't find letter definition`。
+- **本專案使用自訂引擎**（`<cocos-install>`），只把 `cocos/2d/assembler/label/letter-font.ts` 的 `_atlasWidth`／`_atlasHeight` 由 1024 改為 2048，其餘引擎邏輯不動。
+- 未改引擎（或未重編自訂引擎）時的症狀：高 viewScale 預覽下，渲染順序最後的 **控制列按鈕文字消失**（開始／自動／加速／音效／說明／下注／＋／－／數字），Console 出現 12100 警告；開啟說明彈窗時動態文字也會缺字。
+- 修改引擎 TypeScript 後，在 Cocos Creator 選單 **開發者 → 編譯引擎** 重編（或於引擎目錄執行 `npm run build:dev`），再重新 Preview。詳細調查與估算見 `docs/notes/CHAR-ATLAS-CAPACITY.md`。
 
 ### 設定檔（單一來源）
 

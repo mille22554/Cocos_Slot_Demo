@@ -3,7 +3,7 @@
 本文件是 `docs/SPEC-slot53.md` v1.2 步驟 2.5～2.6 的**節點與數值規格依據**，不再是使用者的手動組裝清單。
 
 **步驟 2.6 序列化補充（本文件表格的尺寸／字級為邏輯視覺值，產生器會換算）**：
-- 所有 Label：節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸 = 表格值的 2 倍（位置不變）、`cacheMode = CHAR(2)`、`overflow = SHRINK(2)`；字型檔用 `NotoSansTC-Regular.ttf` 或 `NotoSansTC-Bold.ttf`（粗體標籤：所有按鈕文字、TopBar 標題與數值、卡片/面板標題、FreeGamePanel 數值、HelpOverlay 標題與關閉按鈕、下注資訊數值、Symbol 名稱與金額），`isBold = false`、`isSystemFontUsed = false`。HelpOverlay 動態標籤走同一規則。
+- 所有 Label：節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸 = 表格值的 2 倍（位置不變）、`cacheMode = CHAR(2)`、`overflow = SHRINK(2)`；字型檔用 `NotoSansTC-Regular.ttf` 或 `NotoSansTC-Bold.ttf`（粗體標籤：所有按鈕文字、TopBar 標題與數值、卡片/面板標題、FreeGamePanel 數值、HelpOverlay 標題與關閉按鈕、下注資訊數值、Symbol 名稱與金額），`isBold = false`、`isSystemFontUsed = false`。HelpOverlay 動態標籤走同一規則。邏輯字級統一為 13／15／16／20／24／30、文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#FFD166`／`#4FE09A`／`#1F1500`（CHAR 圖集最佳化，見 `docs/notes/CHAR-ATLAS-CAPACITY.md`）。
 - 全部 Sprite 與 Label 節點加 `cc.Sorting2D`（default layer 0）：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130、填充 131；符號 Icon 200、Highlight 260；文字 300；彈窗 Mask 400、Panel 410、關閉按鈕 415、彈窗文字 420、關閉按鈕文字 425（動態連線小圖 Graphics 415）。
 - 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png` packable=false 獨立。
 - Symbol `NameLabel` 邏輯寬度縮為 120（格寬 150 減兩側各 15 邊距）、高度 22，`Overflow = SHRINK`，確保 `WILD／核心能源`、`SCATTER／傳送門` 等 11 種名稱不超出格子。
@@ -75,7 +75,7 @@
 | `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`；Type SIMPLE、Size Mode CUSTOM |
 | `Highlight` | `Symbol` | `Sprite` | 158×158 / (0.5,0.5) | (0,0) | `highlight_frame.png`；Type SIMPLE、Size Mode CUSTOM；**Active 取消勾選** |
 | `NameLabel` | `Symbol` | `Label` | 120×22 / (0.5,0.5) | (0,-50) | 文字 `星球`；字級 16、Line Height 20、顏色 `#F4F7FF`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體 |
-| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-18) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFE88F`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體；Active 保持勾選（程式會依是否 MONEY 開關） |
+| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-18) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFD166`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體；Active 保持勾選（程式會依是否 MONEY 開關） |
 
 `Symbol` 根節點的 `SymbolView` @property 指派：
 
@@ -98,11 +98,11 @@
 |---|---|---|---|---|---|
 | `TopBar`（根） | — | `TopBar` | 1280×76 | (0,0) | 見 @property |
 | `Bg` | `TopBar` | `Sprite` | 1256×76 | (0,0) | `panel_panel.png`；SLICED、CUSTOM |
-| `Title` | `TopBar` | `Label` | 230×40 | (-500, 4) | `星礦工坊`；字級 32、Line Height 38、顏色 `#F4F7FF`、CENTER/CENTER、Overflow SHRINK |
-| `TitleEn` | `TopBar` | `Label` | 230×18 | (-500, -24) | `Star Ore Workshop`；字級 13、Line Height 16、顏色 `#9FB2DB`、CENTER/CENTER、SHRINK |
+| `Title` | `TopBar` | `Label` | 230×40 | (-500, 4) | `星礦工坊`；字級 30、Line Height 38、顏色 `#F4F7FF`、CENTER/CENTER、Overflow SHRINK |
+| `TitleEn` | `TopBar` | `Label` | 230×18 | (-500, -24) | `Star Ore Workshop`；字級 15、Line Height 16、顏色 `#9FB2DB`、CENTER/CENTER、SHRINK |
 | `BalanceCard` | `TopBar` | `Sprite` | 280×58 | (-215, 0) | `panel_alt.png`；SLICED、CUSTOM |
-| `BalanceCard/Name` | `BalanceCard` | `Label` | 100×24 | (-80, 0) | `餘額`；字級 16、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER、SHRINK |
-| `BalanceCard/Value` | `BalanceCard` | `Label` | 160×36 | (48, 0) | `10,000`；字級 28、Line Height 34、顏色 `#F4F7FF`、RIGHT/CENTER、SHRINK |
+| `BalanceCard/Name` | `BalanceCard` | `Label` | 100×24 | (-80, 0) | `餘額`；字級 15、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER、SHRINK |
+| `BalanceCard/Value` | `BalanceCard` | `Label` | 160×36 | (48, 0) | `10,000`；字級 30、Line Height 34、顏色 `#F4F7FF`、RIGHT/CENTER、SHRINK |
 | `BetCard` | `TopBar` | `Sprite` | 280×58 | (85, 0) | `panel_alt.png`；SLICED、CUSTOM |
 | `BetCard/Name` | `BetCard` | `Label` | 100×24 | (-80, 0) | `下注`；其餘同 BalanceCard/Name |
 | `BetCard/Value` | `BetCard` | `Label` | 160×36 | (48, 0) | `50`；其餘同 BalanceCard/Value |
@@ -141,20 +141,20 @@
 | `BetMinus` | `ControlBar` | `Sprite` + `Button` | 64×64 | (-463, 0) | 按鈕圖組：`button_normal` / `button_pressed` / `button_disabled` |
 | `BetMinus/Label` | `BetMinus` | `Label` | 52×52 | (0,0) | `-`；字級 30、Line Height 34、顏色 `#F4F7FF` |
 | `BetPill` | `ControlBar` | `Sprite` | 118×64 | (-364, 0) | `panel_alt.png`；SLICED、CUSTOM |
-| `BetPill/Caption` | `BetPill` | `Label` | 100×16 | (0, 16) | `下注`；字級 12、Line Height 16、顏色 `#9FB2DB`、CENTER |
+| `BetPill/Caption` | `BetPill` | `Label` | 100×16 | (0, 16) | `下注`；字級 15、Line Height 16、顏色 `#9FB2DB`、CENTER |
 | `BetPill/Value` | `BetPill` | `Label` | 106×28 | (0, -8) | `50`；字級 24、Line Height 28、顏色 `#F4F7FF`、CENTER |
 | `BetPlus` | `ControlBar` | `Sprite` + `Button` | 64×64 | (-273, 0) | 按鈕圖組一般；見上 |
 | `BetPlus/Label` | `BetPlus` | `Label` | 52×52 | (0,0) | `+`；字級 30、顏色 `#F4F7FF` |
 | `StartButton` | `ControlBar` | `Sprite` + `Button` | 190×66 | (-122, 0) | 按鈕圖組 primary：`button_primary_normal` / `button_primary_pressed` / `button_primary_disabled`（Border 28） |
 | `StartButton/Label` | `StartButton` | `Label` | 170×56 | (0,0) | `開始`；字級 30、Line Height 34、顏色 `#1F1500` |
 | `AutoButton` | `ControlBar` | `Sprite` + `Button` | 100×64 | (47, 0) | 按鈕圖組一般 |
-| `AutoButton/Label` | `AutoButton` | `Label` | 88×52 | (0,0) | `自動`；字級 22、Line Height 26、顏色 `#F4F7FF` |
+| `AutoButton/Label` | `AutoButton` | `Label` | 88×52 | (0,0) | `自動`；字級 24、Line Height 26、顏色 `#F4F7FF` |
 | `SpeedButton` | `ControlBar` | `Sprite` + `Button` | 126×64 | (174, 0) | 按鈕圖組一般 |
-| `SpeedButton/Label` | `SpeedButton` | `Label` | 114×52 | (0,0) | `加速：關`；字級 19、Line Height 24、顏色 `#9FB2DB` |
+| `SpeedButton/Label` | `SpeedButton` | `Label` | 114×52 | (0,0) | `加速：關`；字級 20、Line Height 24、顏色 `#9FB2DB` |
 | `SoundButton` | `ControlBar` | `Sprite` + `Button` | 126×64 | (314, 0) | 按鈕圖組一般 |
-| `SoundButton/Label` | `SoundButton` | `Label` | 114×52 | (0,0) | `音效：開`；字級 19、Line Height 24、顏色 `#4FE09A` |
+| `SoundButton/Label` | `SoundButton` | `Label` | 114×52 | (0,0) | `音效：開`；字級 20、Line Height 24、顏色 `#4FE09A` |
 | `HelpButton` | `ControlBar` | `Sprite` + `Button` | 96×64 | (439, 0) | 按鈕圖組一般 |
-| `HelpButton/Label` | `HelpButton` | `Label` | 84×52 | (0,0) | `說明`；字級 22、Line Height 26、顏色 `#F4F7FF` |
+| `HelpButton/Label` | `HelpButton` | `Label` | 84×52 | (0,0) | `說明`；字級 24、Line Height 26、顏色 `#F4F7FF` |
 
 `ControlBar` 根節點 @property 指派：
 
@@ -184,16 +184,16 @@
 | `FreeGamePanel`（根） | — | `FreeGamePanel` | 260×224 | (0,0) | 見 @property |
 | `Bg` | `FreeGamePanel` | `Sprite` | 260×224 | (0,0) | `panel_alt.png`；SLICED、CUSTOM |
 | `Title` | `FreeGamePanel` | `Label` | 224×28 | (0, 88) | `免費遊戲`；字級 20、Line Height 26、顏色 `#FFD166`、LEFT/CENTER、SHRINK |
-| `RemainingName` | `FreeGamePanel` | `Label` | 120×24 | (-56, 52) | `剩餘次數`；字級 16、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER |
+| `RemainingName` | `FreeGamePanel` | `Label` | 120×24 | (-56, 52) | `剩餘次數`；字級 15、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER |
 | `RemainingValue` | `FreeGamePanel` | `Label` | 90×26 | (70, 52) | `0`；字級 20、Line Height 24、顏色 `#F4F7FF`、RIGHT/CENTER |
 | `MultiplierName` | `FreeGamePanel` | `Label` | 120×24 | (-56, 20) | `倍率`；同 RemainingName 樣式 |
 | `MultiplierValue` | `FreeGamePanel` | `Label` | 90×26 | (70, 20) | `×1`；同 RemainingValue 樣式 |
 | `TotalWinName` | `FreeGamePanel` | `Label` | 120×24 | (-56, -12) | `累積贏分`；同 RemainingName 樣式 |
 | `TotalWinValue` | `FreeGamePanel` | `Label` | 90×26 | (70, -12) | `0`；同 RemainingValue 樣式 |
-| `ProgressLabel` | `FreeGamePanel` | `Label` | 224×20 | (0, -48) | `收集進度 0 / 6`；字級 14、Line Height 18、顏色 `#9FB2DB`、LEFT/CENTER |
+| `ProgressLabel` | `FreeGamePanel` | `Label` | 224×20 | (0, -48) | `收集進度 0 / 6`；字級 15、Line Height 18、顏色 `#9FB2DB`、LEFT/CENTER |
 | `ProgressBar` | `FreeGamePanel` | `Sprite` | 196×16 | (0, -72) | `progress_bar_bg.png`；SLICED、CUSTOM |
 | `ProgressBar/ProgressFill` | `ProgressBar` | `Sprite` | 196×16，**anchor (0, 0.5)** | (-98, 0) | `progress_fill.png`；SLICED、CUSTOM；**Active 取消勾選** |
-| `Note` | `FreeGamePanel` | `Label` | 224×30 | (0, -94) | `每收集 1 個星幣進度 +1，滿 6 升倍率（上限 ×10）`；字級 11、Line Height 14、顏色 `#6F82AD`、LEFT/CENTER、Wrap 勾選、SHRINK |
+| `Note` | `FreeGamePanel` | `Label` | 224×30 | (0, -94) | `每收集 1 個星幣進度 +1，滿 6 升倍率（上限 ×10）`；字級 13、Line Height 14、顏色 `#6F82AD`、LEFT/CENTER、Wrap 勾選、SHRINK |
 
 > `ProgressFill` 的 anchor 必須是 **(0, 0.5)**、position **(-98, 0)**，程式會用它從左往右調整寬度（基準寬 196）。
 
@@ -222,7 +222,7 @@
 | `HelpOverlay`（根） | — | `BlockInputEvents` + `HelpOverlay` | 1280×720 | (0,0) | 見 @property |
 | `Mask` | `HelpOverlay` | `Sprite` | 1280×720 | (0,0) | `mask.png`；SIMPLE、CUSTOM、顏色白色（PNG 本身已是半透明黑） |
 | `Panel` | `HelpOverlay` | `Sprite` | 1120×640 | (0,0) | `panel_overlay.png`；SLICED、CUSTOM |
-| `Panel/Title` | `Panel` | `Label` | 400×38 | (0, 288) | `玩法說明`；字級 28、Line Height 34、顏色 `#F4F7FF`、CENTER/CENTER、SHRINK |
+| `Panel/Title` | `Panel` | `Label` | 400×38 | (0, 288) | `玩法說明`；字級 30、Line Height 34、顏色 `#F4F7FF`、CENTER/CENTER、SHRINK |
 | `Panel/LineContent` | `Panel` | （空 Node） | 290×360 | (-405, 85) | 連線小圖動態內容容器 |
 | `Panel/PaytableContent` | `Panel` | （空 Node） | 300×440 | (-80, 55) | 賠付表動態內容容器 |
 | `Panel/RulesContent` | `Panel` | （空 Node） | 440×520 | (322, 15) | 規則文字動態內容容器 |
