@@ -108,4 +108,11 @@ npm run simulate -- 20261224    # 指定種子
 - 步驟 2（已由步驟 2.5 取代）：原本的程式生成靜態 UI 方向作廢
 - 步驟 2.5：PNG 素材、腳本改 prefab 友善（@property）、prefab／scene／.meta 序列化檔由 `tools/build-slot53-assets.mjs` 產生並通過 `tools/verify-refs.mjs`
 - 步驟 2.6：修跑版、文字清晰化（scale 0.5、CHAR）、Noto Sans TC 子集字型、Sorting2D 分層、Auto Atlas，改產生腳本並擴充 `verify-refs`；待預覽確認畫面／Console／Stats DC
-- 步驟 3 起：轉輪演出、免費遊戲流程、音效與 debug 面板、Web 建置與 README 完整化
+- 步驟 3：符號無文字化、串假後端（Promise＋150–400ms 延遲）、轉輪滾動／依序停輪／回彈、Scatter 期待演出、中獎線輪播、星幣收集飛行、BIG/MEGA WIN、免費遊戲自動連續轉動／再觸發／倍率升級／結算、加速、快速停輪、餘額不足提示；改產生腳本重新產生 prefab/scene 並擴充 `verify-refs`
+- 步驟 4 起：音效、自動模式跨免費遊戲、debug 面板、Web 建置與 README 完整化
+
+### 操作與測試
+
+- 點「開始」或按空白鍵：開始轉動；轉動中再按可快速停輪；演出中可跳過輪播／BIG WIN／免費提示與結算。
+- 加速開關：轉動、停輪與演出時長減半；狀態存 `localStorage`。
+- 測試用 URL 參數（不影響一般遊玩）：`?scenario=trigger-free`、`?scenario=big-win`、`?scenario=wild-collect`、`?scenario=retrigger`（可逗號串接，依序套用，例如 `?scenario=trigger-free,retrigger`）；`?seed=123` 固定種子；`?balance=10` 指定初始餘額（測試餘額不足）。

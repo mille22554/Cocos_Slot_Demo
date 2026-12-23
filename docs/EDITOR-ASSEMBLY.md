@@ -3,10 +3,10 @@
 本文件是 `docs/SPEC-slot53.md` v1.2 步驟 2.5～2.6 的**節點與數值規格依據**，不再是使用者的手動組裝清單。
 
 **步驟 2.6 序列化補充（本文件表格的尺寸／字級為邏輯視覺值，產生器會換算）**：
-- 所有 Label：節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸 = 表格值的 2 倍（位置不變）、`cacheMode = CHAR(2)`、`overflow = SHRINK(2)`；字型檔用 `NotoSansTC-Regular.ttf` 或 `NotoSansTC-Bold.ttf`（粗體標籤：所有按鈕文字、TopBar 標題與數值、卡片/面板標題、FreeGamePanel 數值、HelpOverlay 標題與關閉按鈕、下注資訊數值、Symbol 名稱與金額），`isBold = false`、`isSystemFontUsed = false`。HelpOverlay 動態標籤走同一規則。邏輯字級統一為 13／15／16／20／24／30、文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#FFD166`／`#4FE09A`／`#1F1500`（CHAR 圖集最佳化，見 `docs/notes/CHAR-ATLAS-CAPACITY.md`）。
+- 所有 Label：節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸 = 表格值的 2 倍（位置不變）、`cacheMode = CHAR(2)`、`overflow = SHRINK(2)`；字型檔用 `NotoSansTC-Regular.ttf` 或 `NotoSansTC-Bold.ttf`（粗體標籤：所有按鈕文字、TopBar 標題與數值、卡片/面板標題、FreeGamePanel 數值、HelpOverlay 標題與關閉按鈕、下注資訊數值、Symbol 金額），`isBold = false`、`isSystemFontUsed = false`。HelpOverlay 動態標籤走同一規則。邏輯字級統一為 13／15／16／20／24／30、文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#FFD166`／`#4FE09A`／`#1F1500`（CHAR 圖集最佳化，見 `docs/notes/CHAR-ATLAS-CAPACITY.md`）。
 - 全部 Sprite 與 Label 節點加 `cc.Sorting2D`（default layer 0）：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130、填充 131；符號 Icon 200、Highlight 260；文字 300；彈窗 Mask 400、Panel 410、關閉按鈕 415、彈窗文字 420、關閉按鈕文字 425（動態連線小圖 Graphics 415）。
 - 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png` packable=false 獨立。
-- Symbol `NameLabel` 邏輯寬度縮為 120（格寬 150 減兩側各 15 邊距）、高度 22，`Overflow = SHRINK`，確保 `WILD／核心能源`、`SCATTER／傳送門` 等 11 種名稱不超出格子。
+- 步驟 3 符號無文字化：`Symbol.prefab` 移除 `NameLabel`（不再顯示星球／WILD／SCATTER 等名稱），`Icon` 150×150 填滿格子，只保留 `AmountLabel`（MONEY 金額）；說明彈窗賠付表的符號名稱仍保留。
 分工：**prefab／scene／.meta 序列化檔已由 opencode 依本文件以 `tools/build-slot53-assets.mjs` 產生**（以編輯器既有 `Slot53.scene` 與 `.meta` 為範本對照 3.8.8 序列化格式），並以 `tools/verify-refs.mjs` 驗證；使用者只需在 Cocos Creator 開啟主場景預覽驗證。下列路徑已存在：
 
 - `assets/prefabs/slot53/Symbol.prefab`
@@ -74,15 +74,13 @@
 | `Symbol`（根） | — | `SymbolView` | 150×150 / (0.5,0.5) | (0,0) | 見下方 @property |
 | `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`；Type SIMPLE、Size Mode CUSTOM |
 | `Highlight` | `Symbol` | `Sprite` | 158×158 / (0.5,0.5) | (0,0) | `highlight_frame.png`；Type SIMPLE、Size Mode CUSTOM；**Active 取消勾選** |
-| `NameLabel` | `Symbol` | `Label` | 120×22 / (0.5,0.5) | (0,-50) | 文字 `星球`；字級 16、Line Height 20、顏色 `#F4F7FF`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體 |
-| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-18) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFD166`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體；Active 保持勾選（程式會依是否 MONEY 開關） |
+| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-46) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFD166`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體；Active 保持勾選（程式會依是否 MONEY 開關） |
 
 `Symbol` 根節點的 `SymbolView` @property 指派：
 
 | @property | 指派對象 |
 |---|---|
 | `icon` | `Icon`（Sprite） |
-| `nameLabel` | `NameLabel`（Label） |
 | `amountLabel` | `AmountLabel`（Label） |
 | `highlight` | `Highlight`（Node） |
 
@@ -170,6 +168,7 @@
 | `betValueLabel` | `BetPill/Value`（Label） |
 | `speedLabel` | `SpeedButton/Label`（Label） |
 | `soundLabel` | `SoundButton/Label`（Label） |
+| `startLabel` | `StartButton/Label`（Label；轉動中改「停止」、演出中改「跳過」） |
 
 完成後拖到 `assets/prefabs/slot53/` 產生 `ControlBar.prefab`。
 
@@ -257,8 +256,9 @@
 | `Background` | 節點 + `Sprite` | Sprite | 1280×720 | (0, 0) | `bg_stars.png`；SIMPLE、CUSTOM（放在最前面、所有 UI 之下） |
 | `TopBar` | 節點（內容同 TopBar.prefab） | TopBar | 1280×76 | (0, 322) | 根節點位置 |
 | `ReelFrame` | 節點 + `Sprite` | Sprite | 818×502 | (-142, 17) | `panel_frame.png`；SLICED、CUSTOM（Border 44） |
-| `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary` |
-| `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態實例化 15 個 Symbol |
+| `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary`；`anticipationFrame` = `panel_frame.png` SpriteFrame |
+| `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態建立 5 欄符號帶（每欄 8 個 Symbol 物件池 + Mask 裁切）與 5 個期待框 |
+| `LineWinLabel` | `Label` | Label | 700×28 | (-142, -236) | 中獎線／本局贏分文字；字級 20、Line Height 24、顏色 `#FFD166`、粗體、**Active false（預設隱藏）** |
 | `Sidebar` | 空 Node | 無 | 260×502 | (486, 17) | 右側欄容器 |
 | `Sidebar/FreeGamePanel` | 節點（內容同 FreeGamePanel.prefab） | FreeGamePanel | 260×224 | (0, 139) | 相對 Sidebar；**Active false（預設隱藏）** |
 | `Sidebar/BetInfoCard` | 節點 + `Sprite` | Sprite | 260×220 | (0, -112) | `panel_alt.png`；SLICED、CUSTOM |
@@ -270,8 +270,16 @@
 | `Sidebar/BetInfoCard/LinesName` | `Label` | Label | 120×24 | (-58, -50) | `賠付線`；同 BetName 樣式 |
 | `Sidebar/BetInfoCard/LinesValue` | `Label` | Label | 90×26 | (72, -50) | `10 條`；字級 20、Line Height 24、顏色 `#F4F7FF`、RIGHT/CENTER |
 | `Sidebar/BetInfoCard/Note` | `Label` | Label | 220×38 | (0, -86) | `線注 = 總下注 ÷ 10` 換行 `左起連續 3 個以上相同符號派彩`；字級 13、Line Height 17、顏色 `#6F82AD`、LEFT/TOP、Wrap 勾選、SHRINK |
+| `SkipCatcher` | 空 Node | 無 | 1280×720 | (0, 0) | 演出期間全畫面點擊跳過層（無渲染元件；位於 ControlBar 之前）；**Active false（預設隱藏）** |
 | `ControlBar` | 節點（內容同 ControlBar.prefab） | ControlBar | 1280×104 | (0, -308) | 根節點位置 |
-| `HelpOverlay` | 節點（內容同 HelpOverlay.prefab） | HelpOverlay | 1280×720 | (0, 0) | 放在 Canvas 的最後一個子節點；**Active false（預設隱藏）** |
+| `Toast` | 節點 + `Sprite` | Sprite | 520×64 | (0, 0) | `panel_alt.png`；SLICED、CUSTOM；提示訊息底板；**Active false（預設隱藏）** |
+| `Toast/Label` | `Label` | Label | 480×40 | (0, 0) | 提示文字（餘額不足／再觸發／倍率升級）；字級 24、Line Height 28、顏色 `#FFD166`、粗體 |
+| `HelpOverlay` | 節點（內容同 HelpOverlay.prefab） | HelpOverlay | 1280×720 | (0, 0) | **Active false（預設隱藏）** |
+| `BannerOverlay` | 空 Node | 無 | 1280×720 | (0, 0) | 全屏演出橫幅（BIG WIN／MEGA WIN／免費遊戲觸發與結算）；**Active false（預設隱藏）** |
+| `BannerOverlay/Mask` | `Sprite` | Sprite | 1280×720 | (0, 0) | `mask.png`；SIMPLE、CUSTOM |
+| `BannerOverlay/Title` | `Label` | Label | 1000×70 | (0, 80) | 標題（`BIG WIN`／`MEGA WIN`／`免費遊戲`／`免費遊戲結束`）；字級 30、Line Height 38、顏色 `#FFD166`、粗體 |
+| `BannerOverlay/Amount` | `Label` | Label | 1000×70 | (0, -10) | 金額／次數文字；字級 30、Line Height 38、顏色 `#F4F7FF`、粗體 |
+| `BannerOverlay/Hint` | `Label` | Label | 800×30 | (0, -100) | `點擊或按空白鍵跳過`；字級 15、Line Height 20、顏色 `#9FB2DB` |
 
 > `Sidebar/BetInfoCard/Note` 的兩行文字可用 Label 的換行（Enter）輸入；`LinesValue` 的「10 條」依 `slot53Config.ts` 的 `LINE_COUNT`，目前為 10。
 
@@ -291,6 +299,14 @@
 | `symbolLibrary` | Canvas 自身的 `SymbolLibrary` 元件 |
 | `betInfoBetLabel` | `Sidebar/BetInfoCard/BetValue`（Label） |
 | `betInfoLineBetLabel` | `Sidebar/BetInfoCard/LineValue`（Label） |
+| `lineWinLabel` | `LineWinLabel`（Label） |
+| `toastNode` | `Toast`（Node） |
+| `toastLabel` | `Toast/Label`（Label） |
+| `bannerOverlay` | `BannerOverlay`（Node） |
+| `bannerTitle` | `BannerOverlay/Title`（Label） |
+| `bannerAmount` | `BannerOverlay/Amount`（Label） |
+| `bannerHint` | `BannerOverlay/Hint`（Label） |
+| `skipCatcher` | `SkipCatcher`（Node） |
 
 **Canvas 上的 SymbolLibrary**（11 個 SpriteFrame 欄位；直接拖 `assets/textures/slot53/symbols/` 的 PNG SpriteFrame）：
 
@@ -315,6 +331,7 @@
 | `symbolPrefab` | `Symbol.prefab` |
 | `columnsRoot` | `ReelView/ColumnsRoot`（Node） |
 | `symbolLibrary` | Canvas 的 `SymbolLibrary` 元件（未指派時 Slot53App 也會在 onLoad 自動補上） |
+| `anticipationFrame` | `assets/textures/slot53/ui/panel_frame.png` 的 SpriteFrame（Scatter 期待框） |
 
 6. `Ctrl+S` 儲存場景。專案設定的起始場景可設為 `assets/scenes/Slot53.scene`（或直接開此場景點 Play）。
 

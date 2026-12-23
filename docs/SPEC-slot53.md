@@ -1,7 +1,7 @@
 # 5×3 老虎機 Demo — 實作規格 v1.2
 
 日期：2026-12-23（v1.1 數值調整；v1.2 視覺改為全 prefab + PNG）
-狀態：步驟 0、1、1.5、2.5 完成；步驟 2.6（修跑版、文字清晰化、字型、Sorting2D 與圖集最佳化）完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽與量測 Stats。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
+狀態：步驟 0、1、1.5、2.5、2.6 完成；步驟 3（符號無文字化、串假後端、轉輪與贏分演出、免費遊戲功能流程）完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽實測。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
 分工：**opencode 產生 prefab／scene／.meta 序列化檔；使用者只負責預覽驗證**，不需手動組裝（`docs/EDITOR-ASSEMBLY.md` 保留作為節點與數值規格依據）。
 
 ## 預設值（未另外指定就照這個）
@@ -180,16 +180,16 @@ interface SpinResult {
 - 例外（保留動態生成）：ReelView 以 Symbol prefab 動態 `instantiate` 5×3 格；HelpOverlay 的賠付表／連線小圖／規則內容列依 `slot53Config.ts` 動態生成，框架與標題為 prefab 靜態節點。
 - 11 種符號圖示放 `assets/textures/slot53/symbols/`，透明底 256×256，風格一致。
 
-### 符號視覺（v1.2：PNG + Symbol prefab）
+### 符號視覺（v1.2：PNG + Symbol prefab；步驟 3 無文字化）
 
-- `Symbol.prefab`：`SymbolView` 以 `@property` 參照 icon（Sprite）、nameLabel、amountLabel、highlight（Node）；`setSymbol(cell, spriteFrame, bet?)`、`setHighlight(on/off)` 介面固定。
+- `Symbol.prefab`：`SymbolView` 以 `@property` 參照 icon（Sprite）、amountLabel（Label）、highlight（Node）；`setSymbol(cell, spriteFrame, bet?)`、`setHighlight(on/off)` 介面固定。**步驟 3 移除 `NameLabel`**：符號改為無文字圖示，`Icon` 150×150 填滿格子，只保留 MONEY 的 `AmountLabel`（金額）。
 - `SymbolLibrary` 元件集中 11 個符號 SpriteFrame（欄位名對應符號），提供 `getFrame(symbol)`；ReelView 的 `setGrid` 向 SymbolLibrary 取圖。
-- WILD 顯示「WILD／核心能源」、SCATTER 顯示「SCATTER／傳送門」，邊框醒目；MONEY 顯示「星幣」與金額數字（amountLabel），其他符號顯示中文名稱。
+- 符號本身不顯示名稱（星球／WILD／SCATTER 等全部拿掉）；說明彈窗賠付表的符號名稱仍保留（文字說明用）。
 - 所有素材來源與授權寫在 `assets/textures/ATTRIBUTION.md`；11 符號與 UI 圖檔皆由 `tools/generate-assets.mjs` 程式自製，可重跑，不使用授權不明素材。
 
 ### 文字清晰化、字型與 2D 排序最佳化（v1.3／步驟 2.6）
 
-- 跑版修正：符號名稱標籤寬度上限 120（格寬 150 減兩側各 15 邊距）＋ Overflow SHRINK；11 種符號名稱（含 `WILD／核心能源`、`SCATTER／傳送門`）不超出格子；全畫面靜態 Label 視覺範圍不得超出父面板／按鈕。
+- 跑版修正：全畫面靜態 Label 視覺範圍不得超出父面板／按鈕（步驟 3 已移除 Symbol 名稱標籤，改為無文字圖示）。
 - 文字清晰化：全部 Label（含 HelpOverlay 動態生成）節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸加倍，視覺大小與位置不變；動態標籤走同一 helper。
 - 字級與色票統一（CHAR 圖集最佳化）：邏輯字級統一為 13／15／16／20／24／30（輸出 26／30／32／40／48／60），文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#FFD166`／`#4FE09A`／`#1F1500`（Symbol 金額 `#FFE88F` 併入 `#FFD166`）；相近字級與相近金色合併，不改變視覺設計意圖。`tools/build-slot53-assets.mjs` 與 `tools/verify-refs.mjs` 皆檢查統一表。
 - CacheMode：全部 Label `cacheMode = CHAR`（引擎 `Label.CacheMode.CHAR = 2`）。
@@ -199,6 +199,17 @@ interface SpinResult {
 - 模組啟用：Feature Cropping 的 2D Rendering Sorting 模組 key 為 `"sorting-2d"`（引擎 `editor/engine-features/render-config.json`／`cc.config.json`），必須列在 `settings/v2/packages/engine.json` 的 `modules.includeModules`（依賴 `"2d"`）；否則 runtime 會找不到 `cc.Sorting2D` 並移除元件。`tools/verify-refs.mjs` 會檢查模組啟用狀態與 Sorting2D 元件一致，未啟用即失敗。
 - Auto Atlas：`symbols/slot53-symbols.pac`（11 符號）與 `ui/slot53-ui.pac`（14 UI 圖，不含背景），max 1024×1024、padding 2、MaxRects、不允許旋轉；`bg_stars.png` 設 `packable=false` 獨立不進圖集。9-slice border 保存在 PNG 的 SpriteFrame userData，Auto Atlas 打包後保留。`tools/build-atlas.mjs` 可重跑。
 - 注意：Cocos Creator 3.8 Auto Atlas 於**建置**時才實際合圖，編輯器預覽仍使用碎圖（官方文件）；預覽 Stats 的 DC 量測以 Sorting2D 分層後同材質合批為準，圖集合批效果需建置後觀察。
+
+### 步驟 3：串假後端與演出流程
+
+- 前端 `Slot53App` 建立 `Slot53Server`（`server/` 不 import cc），所有盤面、`lineWins`、`scatterWin`、`collectedMoney`、`totalWin`、`balanceAfter`、免費遊戲狀態一律以 `spin()` 回應與 `getSnapshot()` 為準；前端不自行計算結果或改餘額。
+- 基本局按開始／空白鍵：先扣注顯示（`balance - bet`）、轉輪立即開始轉，送出 `spin()`；收到回應且達到最短轉動時間後依序停輪。餘額不足時只顯示提示「餘額不足」，不送出請求。
+- 轉動中鎖定下注與其他按鈕（開始鍵文字改「停止」／演出中改「跳過」）；點擊畫面、開始鍵或空白鍵可快速停輪／跳過演出。
+- 演出時序（一般／加速模式減半）：最短轉動 700ms、停輪間隔 150ms、單欄停輪 300ms（小幅回彈）、Scatter 期待每欄延長 300ms、每線贏分 600ms＋80ms、星幣飛行 260ms（間隔 90ms）、Scatter 贏分 450ms、BIG/MEGA WIN count-up 1200ms＋停留 800ms、免費局間隔 500ms、免費觸發提示 1500ms、免費結算 1800ms。
+- 轉輪：每欄 8 個 Symbol prefab 物件池（Mask 裁切），向下滾動、依序停輪；停輪前至少再轉 4 格，最終盤面與後端 `grid` 完全一致。前兩欄已停且各有 SCATTER 時，後續欄顯示閃爍期待框並延長轉動。
+- 贏分：依序輪播每條中獎線（高亮該線格子＋顯示「第 N 線 符號 ×數量 +金額」），多線輪播完後全高亮；星幣收集時星幣飛向贏分區並累加顯示；贏分數字 count-up；`totalWin / bet ≥ 15` 顯示 BIG WIN、`≥ 40` 顯示 MEGA WIN 全屏字樣＋count-up，可點擊／空白鍵跳過。
+- 免費遊戲：Scatter 觸發顯示全屏提示（獲得次數）；自動連續免費轉動、不扣餘額、下注鎖定觸發金額；右側面板顯示剩餘次數／目前倍率／收集進度／免費總贏分（全部來自後端回應）；再觸發以 toast 提示並累加次數；倍率升級下一轉生效且面板即時更新；最後一局顯示結算（免費總贏分）後回基本局並更新餘額。
+- 測試用 URL 參數（不影響一般遊玩）：`?scenario=trigger-free`、`?scenario=big-win`、`?scenario=wild-collect`、`?scenario=retrigger`（可逗號串接，依序套用於接下來的基本局／免費局，例如 `?scenario=trigger-free,retrigger`）；`?seed=123` 固定種子；`?balance=10` 指定初始餘額（測試餘額不足）。
 
 ### 轉輪演出
 
@@ -239,13 +250,15 @@ interface SpinResult {
 
 ## 狀態機
 
-前端流程狀態：`IDLE → REQUESTING → SPINNING → PRESENTING_WIN → (FREE_GAME_INTRO / FREE_GAME_OUTRO) → IDLE`
+前端流程狀態（`Slot53App` 使用 `StateMachine`）：`IDLE → REQUESTING → SPINNING → PRESENTING_WIN → (BANNER / FREE_GAME_WAIT) → IDLE`
 
-- REQUESTING：等假後端回傳，操作鎖定。
-- SPINNING：轉輪演出，可加速停輪。
-- PRESENTING_WIN：連線／收集／大獎演出，可跳過。
-- 免費遊戲期間自動連續進行，局與局間隔約 0.5 秒。
-- 任何狀態下重複按開始不得重複送請求；自動模式由狀態機驅動，不用計時器亂送。
+- IDLE：可下注、開說明、按開始；餘額不足只提示不送請求。
+- REQUESTING：已扣注顯示、轉輪已開始轉，等假後端回傳；操作鎖定（開始鍵為停止）。
+- SPINNING：收到回應後等待最短轉動時間並依序停輪；可快速停輪跳到結果。
+- PRESENTING_WIN：連線輪播／星幣收集／Scatter／BIG WIN／MEGA WIN 演出，可跳過；結束後餘額更新為後端 `balanceAfter`。
+- BANNER：免費遊戲觸發提示／免費遊戲結算全屏橫幅，可點擊或空白鍵跳過。
+- FREE_GAME_WAIT：免費局間隔約 0.5 秒（加速減半），之後自動送下一局免費轉動。
+- 免費遊戲期間自動連續進行，下注鎖定觸發金額、不扣餘額；任何狀態下重複按開始不得重複送請求。
 
 ## 測試
 
@@ -293,7 +306,7 @@ interface SpinResult {
   - 驗證：使用者在 Cocos Creator 開啟 `Slot53.scene` 預覽，確認 Console 無錯誤、主畫面／符號／下注切換／開關保存／說明彈窗正常。
   - 範圍：只做靜態畫面與既有 UI 互動（下注切換、開關保存、說明彈窗），不串假後端、不做轉輪演出。
 - **步驟 2.6**：修跑版＋文字清晰化＋字型＋DC 最佳化。符號名稱寬度上限＋SHRINK、全 Label scale 0.5 與尺寸/字級加倍、CacheMode CHAR、Noto Sans TC OFL 子集 Regular/Bold TTF、全部 Sprite/Label 掛 Sorting2D 分層、Auto Atlas `.pac`（符號與 UI，背景獨立）；改 `tools/build-slot53-assets.mjs` 重新產生 prefab/scene、`tools/verify-refs.mjs` 同步新增檢查；使用者預覽確認畫面、說明彈窗、Console 與 Stats DC。
-- **步驟 3**：轉輪演出與基本流程。串假後端、停輪、期待演出、連線高亮、贏分跳字、收集演出、大獎分級。
+- **步驟 3**：符號無文字化、串假後端、轉輪與贏分演出、免費遊戲功能流程（下注、轉動、停輪、贏分輪播、星幣收集、BIG/MEGA WIN、免費遊戲自動連續轉動／再觸發／倍率升級／結算、加速、快速停輪、餘額不足提示）。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
 - **步驟 6**：模擬複驗（用最終種子重跑並核對目標區間）、Web 建置、README（架構說明、玩法、測試指令、模擬結果、截圖）、公開前檢查。

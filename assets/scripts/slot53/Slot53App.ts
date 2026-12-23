@@ -1,19 +1,40 @@
-// 5×3 老虎機入口元件（prefab 參照）：onLoad 只做綁定與初始顯示，不建立靜態 UI 節點
-import { _decorator, Component, Label, ResolutionPolicy, view } from 'cc';
+// 5×3 老虎機入口元件：串假後端、轉輪演出、贏分輪播、免費遊戲流程
+import {
+  _decorator,
+  Component,
+  EventKeyboard,
+  input,
+  Input,
+  KeyCode,
+  Label,
+  Layers,
+  Node,
+  ResolutionPolicy,
+  Sorting2D,
+  Sprite,
+  tween,
+  UITransform,
+  Vec3,
+  view,
+} from 'cc';
 import {
   BET_LEVELS,
+  BIG_WIN_THRESHOLD,
   BOARD_COLUMNS,
   BOARD_ROWS,
   DEFAULT_BET,
   INITIAL_BALANCE,
   LINE_BET_DIVISOR,
+  MEGA_WIN_THRESHOLD,
+  SYMBOL_LABELS,
 } from '../common/slot53Config';
 import type { SymbolId } from '../common/slot53Config';
 import { formatAmount } from '../common/uiKit';
-import type { Cell } from '../server/types';
+import { StateMachine } from '../common/stateMachine';
+import { Slot53Server } from '../server/slot53Server';
+import type { Cell, DebugScenario, SpinResult } from '../server/types';
 import { ControlBar } from './ControlBar';
 import { FreeGamePanel } from './FreeGamePanel';
-import type { FreeGameDisplayInfo } from './FreeGamePanel';
 import { HelpOverlay } from './HelpOverlay';
 import { ReelView } from './ReelView';
 import { SymbolLibrary } from './SymbolLibrary';
@@ -23,6 +44,27 @@ const { ccclass, property } = _decorator;
 
 export const DESIGN_WIDTH = 1280;
 export const DESIGN_HEIGHT = 720;
+
+type AppState = 'IDLE' | 'REQUESTING' | 'SPINNING' | 'PRESENTING_WIN' | 'BANNER' | 'FREE_GAME_WAIT';
+
+interface TimedTask {
+  elapsed: number;
+  duration: number;
+  onProgress: (p: number) => void;
+  resolve: () => void;
+  skippable: boolean;
+}
+
+const STATE_TRANSITIONS: Partial<Record<AppState, readonly AppState[]>> = {
+  IDLE: ['REQUESTING'],
+  REQUESTING: ['SPINNING', 'IDLE'],
+  SPINNING: ['PRESENTING_WIN'],
+  PRESENTING_WIN: ['BANNER', 'FREE_GAME_WAIT', 'IDLE'],
+  BANNER: ['FREE_GAME_WAIT', 'IDLE'],
+  FREE_GAME_WAIT: ['REQUESTING'],
+};
+
+const DEBUG_SCENARIOS: readonly DebugScenario[] = ['trigger-free', 'big-win', 'wild-collect', 'retrigger'];
 
 @ccclass('Slot53App')
 export class Slot53App extends Component {
@@ -35,18 +77,67 @@ export class Slot53App extends Component {
   // 右側「下注資訊」卡上的兩個數值標籤（Main scene 指派）
   @property(Label) betInfoBetLabel: Label | null = null;
   @property(Label) betInfoLineBetLabel: Label | null = null;
+  // 演出用 UI（Main scene 指派）
+  @property(Label) lineWinLabel: Label | null = null;
+  @property(Node) toastNode: Node | null = null;
+  @property(Label) toastLabel: Label | null = null;
+  @property(Node) bannerOverlay: Node | null = null;
+  @property(Label) bannerTitle: Label | null = null;
+  @property(Label) bannerAmount: Label | null = null;
+  @property(Label) bannerHint: Label | null = null;
+  @property(Node) skipCatcher: Node | null = null;
 
+  private server!: Slot53Server;
+  private stateMachine!: StateMachine<AppState>;
   private betIndex = 0;
   private currentBet = DEFAULT_BET;
+  private displayBet = DEFAULT_BET;
+  private lockedBet = 0;
+  private knownBalance = INITIAL_BALANCE;
+  private speedOn = false;
+  private freeGameActive = false;
+  private lastMultiplierShown = 1;
+  private lastGrid: Cell[][] = [];
+  private debugScenarios: DebugScenario[] = [];
+
+  private spinStartTime = 0;
+  private pendingResult: SpinResult | null = null;
+  private pendingBet = 0;
+  private quickStopRequested = false;
+  private skipRequested = false;
+  private activeTimed: TimedTask | null = null;
+  private toastHideAt = 0;
+  private bannerMask: Node | null = null;
 
   onLoad(): void {
     view.setDesignResolutionSize(DESIGN_WIDTH, DESIGN_HEIGHT, ResolutionPolicy.SHOW_ALL);
 
+    const params = this.readQueryParams();
+    const seed = params.seed !== undefined ? Number(params.seed) : undefined;
+    const initialBalance = params.balance !== undefined ? Number(params.balance) : undefined;
+    const scenarioRaw = params.scenario ? params.scenario.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    this.debugScenarios = scenarioRaw.filter((s): s is DebugScenario => (DEBUG_SCENARIOS as readonly string[]).includes(s));
+
+    this.server = new Slot53Server({
+      seed: typeof seed === 'number' && Number.isFinite(seed) ? seed : undefined,
+      initialBalance: typeof initialBalance === 'number' && Number.isFinite(initialBalance) ? initialBalance : undefined,
+      debugMode: this.debugScenarios.length > 0,
+    });
+    const snapshot = this.server.getSnapshot();
+    this.knownBalance = snapshot.balance;
+
     const defaultIndex = BET_LEVELS.indexOf(DEFAULT_BET);
     this.betIndex = defaultIndex >= 0 ? defaultIndex : 0;
     this.currentBet = BET_LEVELS[this.betIndex];
+    this.displayBet = this.currentBet;
 
-    this.topBar?.setBalance(INITIAL_BALANCE);
+    this.stateMachine = new StateMachine<AppState>({
+      initial: 'IDLE',
+      transitions: STATE_TRANSITIONS,
+    });
+    this.stateMachine.onChange((next) => this.applyStateUi(next));
+
+    this.topBar?.setBalance(this.knownBalance);
     this.topBar?.setWin(0);
 
     this.controlBar?.setHandlers({
@@ -55,7 +146,11 @@ export class Slot53App extends Component {
       onHelp: () => this.openHelp(),
       onStart: () => this.handleStartPress(),
       onAuto: () => this.handleAutoPress(),
+      onSpeedChange: (on) => {
+        this.speedOn = on;
+      },
     });
+    this.speedOn = this.controlBar?.isSpeedOn() ?? false;
 
     this.helpOverlay?.setup(() => {
       this.controlBar?.setInteractionLocked(false);
@@ -63,19 +158,50 @@ export class Slot53App extends Component {
 
     this.freeGamePanel?.setInfo(null);
 
-    // 步驟 2.5 仍顯示一組固定示範盤面（尚未串假後端）
     if (this.reelView) {
       if (!this.reelView.symbolLibrary) {
         this.reelView.symbolLibrary = this.symbolLibrary;
       }
-      this.reelView.setGrid(buildDemoGrid(), this.currentBet);
+      this.reelView.ensureBuilt();
+      this.lastGrid = buildDemoGrid();
+      this.reelView.setGrid(this.lastGrid, this.currentBet);
     }
 
+    this.skipCatcher?.on(Node.EventType.TOUCH_END, this.onSkipTouch, this);
+    this.bannerOverlay?.on(Node.EventType.TOUCH_END, this.onSkipTouch, this);
+    this.bannerMask = this.bannerOverlay?.getChildByName('Mask') ?? null;
+    this.bannerMask?.on(Node.EventType.TOUCH_END, this.onSkipTouch, this);
+    input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+
+    this.applyStateUi('IDLE');
     this.syncBet();
   }
 
+  onDestroy(): void {
+    input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
+    this.skipCatcher?.off(Node.EventType.TOUCH_END, this.onSkipTouch, this);
+    this.bannerOverlay?.off(Node.EventType.TOUCH_END, this.onSkipTouch, this);
+    this.bannerMask?.off(Node.EventType.TOUCH_END, this.onSkipTouch, this);
+  }
+
+  update(dt: number): void {
+    if (this.activeTimed) {
+      const task = this.activeTimed;
+      task.elapsed += dt * 1000;
+      const p = Math.min(1, task.elapsed / task.duration);
+      task.onProgress(p);
+      if (p >= 1) {
+        this.activeTimed = null;
+        task.resolve();
+      }
+    }
+    if (this.toastNode && this.toastNode.active && Date.now() >= this.toastHideAt) {
+      this.toastNode.active = false;
+    }
+  }
+
   /** 供後續步驟更新右側免費遊戲資訊；傳 null 隱藏 */
-  setFreeGameInfo(info: FreeGameDisplayInfo | null): void {
+  setFreeGameInfo(info: Parameters<FreeGamePanel['setInfo']>[0]): void {
     this.freeGamePanel?.setInfo(info);
   }
 
@@ -83,8 +209,677 @@ export class Slot53App extends Component {
     return this.currentBet;
   }
 
+  private onSkipTouch(): void {
+    this.requestSkip();
+  }
+
+  private onKeyDown(event: EventKeyboard): void {
+    if (event.keyCode !== KeyCode.SPACE) {
+      return;
+    }
+    if (this.helpOverlay?.isOpen()) {
+      return;
+    }
+    this.handleStartPress();
+  }
+
+  private handleStartPress(): void {
+    if (this.helpOverlay?.isOpen()) {
+      return;
+    }
+    if (this.stateMachine.getState() === 'IDLE') {
+      void this.startBaseSpin();
+    } else {
+      this.requestSkip();
+    }
+  }
+
+  private requestSkip(): void {
+    if (this.helpOverlay?.isOpen()) {
+      return;
+    }
+    const state = this.stateMachine.getState();
+    if (state === 'IDLE') {
+      this.handleStartPress();
+      return;
+    }
+    if (state === 'REQUESTING' || state === 'SPINNING') {
+      this.quickStopRequested = true;
+      this.finishActiveTimed();
+      if (state === 'SPINNING' && this.pendingResult) {
+        this.reelView?.skipToResult(this.pendingResult.grid, this.pendingBet);
+      }
+      return;
+    }
+    this.skipRequested = true;
+    this.finishActiveTimed();
+  }
+
+  private async startBaseSpin(): Promise<void> {
+    if (this.stateMachine.getState() !== 'IDLE') {
+      return;
+    }
+    if (this.knownBalance < this.currentBet) {
+      this.showToast('餘額不足');
+      return;
+    }
+    await this.playBaseSpin();
+  }
+
+  private async playBaseSpin(): Promise<void> {
+    const result = await this.playSpin(false);
+    if (!result) {
+      return;
+    }
+    if (result.freeGame.triggered) {
+      this.skipRequested = false;
+      this.transition('BANNER');
+      await this.showBanner(
+        '免費遊戲',
+        `獲得 ${result.freeGame.remaining} 次免費遊戲`,
+        '點擊或按空白鍵繼續',
+        this.ms(1500),
+      );
+      this.transition('FREE_GAME_WAIT');
+      await this.playFreeGameLoop();
+      this.transition('IDLE');
+    } else {
+      this.transition('IDLE');
+    }
+  }
+
+  private async playFreeGameLoop(): Promise<void> {
+    this.freeGameActive = true;
+    const snap = this.server.getSnapshot();
+    this.lockedBet = snap.freeGame.bet > 0 ? snap.freeGame.bet : this.currentBet;
+    this.displayBet = this.lockedBet;
+    this.syncBet();
+    this.updateFreeGamePanel(null);
+    this.lastMultiplierShown = snap.freeGame.multiplier;
+
+    while (this.freeGameActive) {
+      await this.runTimed(this.ms(500), () => {}, true);
+      const result = await this.playSpin(true);
+      if (!result) {
+        this.freeGameActive = false;
+        break;
+      }
+      const after = this.server.getSnapshot();
+      if (result.freeGame.retriggered) {
+        this.showToast(`再觸發！剩餘 ${result.freeGame.remaining} 次`);
+      }
+      if (after.freeGame.active && after.freeGame.multiplier > this.lastMultiplierShown) {
+        this.lastMultiplierShown = after.freeGame.multiplier;
+        this.showToast(`倍率升級 ×${after.freeGame.multiplier}`);
+      }
+      if (result.freeGame.justEnded) {
+        this.skipRequested = false;
+        this.transition('BANNER');
+        await this.showBanner(
+          '免費遊戲結束',
+          `總贏分 ${formatAmount(result.freeGame.totalWin)}`,
+          '點擊或按空白鍵繼續',
+          this.ms(1800),
+        );
+        this.freeGameActive = false;
+        break;
+      }
+      if (!result.freeGame.active) {
+        this.freeGameActive = false;
+        break;
+      }
+      this.transition('FREE_GAME_WAIT');
+    }
+
+    this.freeGameActive = false;
+    this.lockedBet = 0;
+    this.displayBet = this.currentBet;
+    this.syncBet();
+    this.freeGamePanel?.setInfo(null);
+    this.hideLineWin();
+  }
+
+  private async playSpin(isFreeSpin: boolean): Promise<SpinResult | null> {
+    const betForRequest = isFreeSpin ? this.lockedBet : this.currentBet;
+    if (!isFreeSpin) {
+      // 先扣注顯示（前端不改後端餘額；最終以回應 balanceAfter 為準）
+      this.knownBalance -= this.currentBet;
+      this.topBar?.setBalance(this.knownBalance);
+    }
+    this.topBar?.setWin(0);
+    this.hideLineWin();
+    this.reelView?.clearHighlights();
+    this.reelView?.setAnticipation([], false);
+    this.quickStopRequested = false;
+    this.skipRequested = false;
+    this.pendingResult = null;
+    this.pendingBet = betForRequest;
+    this.reelView?.startSpin(betForRequest, this.speedOn);
+    this.spinStartTime = Date.now();
+    this.transition('REQUESTING');
+
+    let result: SpinResult;
+    try {
+      const scenario = this.takeDebugScenario();
+      result = await this.server.spin({ bet: betForRequest, debugScenario: scenario });
+    } catch (err) {
+      if (!isFreeSpin) {
+        this.knownBalance += this.currentBet;
+        this.topBar?.setBalance(this.knownBalance);
+      }
+      this.reelView?.setGrid(this.lastGrid, this.displayBet);
+      this.showToast(err instanceof Error ? err.message : '轉動失敗');
+      if (isFreeSpin) {
+        this.freeGameActive = false;
+        this.lockedBet = 0;
+        this.displayBet = this.currentBet;
+        this.syncBet();
+        this.freeGamePanel?.setInfo(null);
+      }
+      this.transition('IDLE');
+      return null;
+    }
+
+    this.pendingResult = result;
+    this.pendingBet = betForRequest;
+    this.updateFreeGamePanel(result);
+    if (result.freeGame.triggered || isFreeSpin) {
+      const snap = this.server.getSnapshot();
+      if (snap.freeGame.active && snap.freeGame.bet > 0) {
+        this.lockedBet = snap.freeGame.bet;
+        this.displayBet = this.lockedBet;
+        this.syncBet();
+      }
+    }
+
+    this.transition('SPINNING');
+    const elapsed = Date.now() - this.spinStartTime;
+    const minSpin = this.ms(700);
+    if (!this.quickStopRequested && elapsed < minSpin) {
+      await this.runTimed(minSpin - elapsed, () => {}, true);
+    }
+    if (this.quickStopRequested) {
+      this.reelView?.skipToResult(result.grid, betForRequest);
+    } else {
+      await this.stopColumnsSequentially(result.grid, betForRequest);
+    }
+    this.reelView?.setAnticipation([], false);
+    this.reelView?.setGrid(result.grid, betForRequest);
+    this.lastGrid = result.grid;
+
+    this.transition('PRESENTING_WIN');
+    this.skipRequested = false;
+    await this.presentSpinResult(result, betForRequest);
+
+    this.knownBalance = result.balanceAfter;
+    this.topBar?.setBalance(result.balanceAfter);
+    return result;
+  }
+
+  private async stopColumnsSequentially(grid: Cell[][], bet: number): Promise<void> {
+    const promises: Promise<void>[] = [];
+    let anticipation = false;
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      if (this.quickStopRequested) {
+        this.reelView?.skipToResult(grid, bet);
+        break;
+      }
+      if (anticipation) {
+        await this.runTimed(this.ms(300), () => {}, true);
+        if (this.quickStopRequested) {
+          this.reelView?.skipToResult(grid, bet);
+          break;
+        }
+      }
+      const stopPromise = this.reelView?.stopColumn(col, grid[col] ?? [], bet, this.ms(300));
+      if (stopPromise) {
+        promises.push(stopPromise);
+      }
+      if (col === 1) {
+        if (stopPromise) {
+          await stopPromise;
+        }
+        if (this.quickStopRequested) {
+          this.reelView?.skipToResult(grid, bet);
+          break;
+        }
+        const scatter0 = (grid[0] ?? []).some((cell) => cell.symbol === 'SCATTER');
+        const scatter1 = (grid[1] ?? []).some((cell) => cell.symbol === 'SCATTER');
+        if (scatter0 && scatter1) {
+          anticipation = true;
+          this.reelView?.setAnticipation([2, 3, 4], true);
+        }
+      }
+      if (col < BOARD_COLUMNS - 1) {
+        await this.runTimed(this.ms(150), () => {}, true);
+      }
+    }
+    if (this.quickStopRequested) {
+      this.reelView?.skipToResult(grid, bet);
+    }
+    await Promise.all(promises);
+  }
+
+  private async presentSpinResult(result: SpinResult, bet: number): Promise<void> {
+    let displayedWin = 0;
+    this.topBar?.setWin(0);
+    const lineWins = result.lineWins;
+    let lineSum = 0;
+    for (const win of lineWins) {
+      lineSum += win.amount;
+    }
+
+    if (lineWins.length > 0) {
+      for (let i = 0; i < lineWins.length; i += 1) {
+        if (this.skipRequested) {
+          break;
+        }
+        const win = lineWins[i];
+        this.reelView?.clearHighlights();
+        for (const [col, row] of win.cells) {
+          this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+        }
+        this.showLineWin(
+          `第 ${win.lineIndex + 1} 線 ${SYMBOL_LABELS[win.symbol]} ×${win.count}  +${formatAmount(win.amount)}`,
+        );
+        const from = displayedWin;
+        const to = displayedWin + win.amount;
+        await this.animateCount(from, to, this.ms(600), (value) => {
+          displayedWin = value;
+          this.topBar?.setWin(value);
+        });
+        if (this.skipRequested) {
+          displayedWin = to;
+          this.topBar?.setWin(displayedWin);
+          break;
+        }
+        await this.runTimed(this.ms(80), () => {}, true);
+      }
+      this.highlightCells(lineWins.flatMap((win) => win.cells));
+      this.showLineWin(`共 ${lineWins.length} 線中獎 +${formatAmount(lineSum)}`);
+    }
+
+    if (this.skipRequested) {
+      this.finishWinPresentation(result);
+      return;
+    }
+
+    if (result.collectedMoney > 0) {
+      const moneyCells = this.findCells(result.grid, 'MONEY');
+      for (const [col, row] of moneyCells) {
+        this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+      }
+      const from = displayedWin;
+      const target = displayedWin + result.collectedMoney;
+      const count = Math.max(1, moneyCells.length);
+      const flyMs = this.ms(260);
+      const staggerMs = this.ms(90);
+      const totalMs = flyMs + (count - 1) * staggerMs;
+      const spawned = new Array<boolean>(moneyCells.length).fill(false);
+      await this.runTimed(
+        totalMs,
+        (p) => {
+          const elapsed = p * totalMs;
+          for (let i = 0; i < moneyCells.length; i += 1) {
+            if (!spawned[i] && elapsed >= i * staggerMs) {
+              spawned[i] = true;
+              const [col, row] = moneyCells[i];
+              const view = this.reelView?.getSymbolView(col, row);
+              if (view) {
+                this.flyMoneyCoin(view.node, flyMs);
+              }
+            }
+          }
+          const eased = 1 - Math.pow(1 - p, 3);
+          displayedWin = from + (target - from) * eased;
+          this.topBar?.setWin(displayedWin);
+        },
+        true,
+      );
+      if (this.skipRequested) {
+        displayedWin = target;
+        this.topBar?.setWin(displayedWin);
+      }
+    }
+
+    if (this.skipRequested) {
+      this.finishWinPresentation(result);
+      return;
+    }
+
+    if (result.scatterCount >= 3) {
+      const scatterCells = this.findCells(result.grid, 'SCATTER');
+      for (const [col, row] of scatterCells) {
+        this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+      }
+      if (result.scatterWin > 0) {
+        this.showLineWin(`SCATTER ×${result.scatterCount}  +${formatAmount(result.scatterWin)}`);
+        const from = displayedWin;
+        const to = displayedWin + result.scatterWin;
+        await this.animateCount(from, to, this.ms(450), (value) => {
+          displayedWin = value;
+          this.topBar?.setWin(value);
+        });
+        if (this.skipRequested) {
+          displayedWin = to;
+          this.topBar?.setWin(displayedWin);
+        }
+      }
+    }
+
+    if (this.skipRequested) {
+      this.finishWinPresentation(result);
+      return;
+    }
+
+    this.finishWinPresentation(result);
+
+    if (bet > 0 && result.totalWin > 0) {
+      if (result.totalWin >= bet * MEGA_WIN_THRESHOLD) {
+        await this.showBigWinBanner('MEGA WIN', result.totalWin);
+      } else if (result.totalWin >= bet * BIG_WIN_THRESHOLD) {
+        await this.showBigWinBanner('BIG WIN', result.totalWin);
+      }
+    }
+  }
+
+  private finishWinPresentation(result: SpinResult): void {
+    this.topBar?.setWin(result.totalWin);
+    this.highlightAllWinning(result);
+    if (result.totalWin > 0) {
+      this.showLineWin(`本局贏分 +${formatAmount(result.totalWin)}`);
+    } else {
+      this.hideLineWin();
+    }
+  }
+
+  private highlightCells(cells: [number, number][]): void {
+    this.reelView?.clearHighlights();
+    for (const [col, row] of cells) {
+      this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+    }
+  }
+
+  private highlightAllWinning(result: SpinResult): void {
+    const cells = new Set<string>();
+    for (const win of result.lineWins) {
+      for (const [col, row] of win.cells) {
+        cells.add(`${col},${row}`);
+      }
+    }
+    if (result.scatterCount >= 3) {
+      for (const [col, row] of this.findCells(result.grid, 'SCATTER')) {
+        cells.add(`${col},${row}`);
+      }
+    }
+    if (result.collectedMoney > 0) {
+      for (const [col, row] of this.findCells(result.grid, 'MONEY')) {
+        cells.add(`${col},${row}`);
+      }
+    }
+    this.reelView?.clearHighlights();
+    for (const key of cells) {
+      const [col, row] = key.split(',').map(Number);
+      this.reelView?.getSymbolView(col, row)?.setHighlight(true);
+    }
+  }
+
+  private findCells(grid: Cell[][], symbol: SymbolId): [number, number][] {
+    const out: [number, number][] = [];
+    for (let col = 0; col < grid.length; col += 1) {
+      for (let row = 0; row < (grid[col]?.length ?? 0); row += 1) {
+        if (grid[col][row].symbol === symbol) {
+          out.push([col, row]);
+        }
+      }
+    }
+    return out;
+  }
+
+  private async showBigWinBanner(title: string, amount: number): Promise<void> {
+    if (this.bannerTitle) {
+      this.bannerTitle.string = title;
+    }
+    if (this.bannerHint) {
+      this.bannerHint.string = '點擊或按空白鍵跳過';
+    }
+    if (this.bannerAmount) {
+      this.bannerAmount.string = formatAmount(0);
+    }
+    if (this.bannerOverlay) {
+      this.bannerOverlay.active = true;
+    }
+    await this.animateCount(0, amount, this.ms(1200), (value) => {
+      if (this.bannerAmount) {
+        this.bannerAmount.string = formatAmount(value);
+      }
+    });
+    if (this.bannerAmount) {
+      this.bannerAmount.string = formatAmount(amount);
+    }
+    await this.runTimed(this.ms(800), () => {}, true);
+    this.hideBanner();
+  }
+
+  private async showBanner(title: string, amountText: string, hint: string, durationMs: number): Promise<void> {
+    if (this.bannerTitle) {
+      this.bannerTitle.string = title;
+    }
+    if (this.bannerAmount) {
+      this.bannerAmount.string = amountText;
+    }
+    if (this.bannerHint) {
+      this.bannerHint.string = hint;
+    }
+    if (this.bannerOverlay) {
+      this.bannerOverlay.active = true;
+    }
+    await this.runTimed(durationMs, () => {}, true);
+    this.hideBanner();
+  }
+
+  private hideBanner(): void {
+    if (this.bannerOverlay) {
+      this.bannerOverlay.active = false;
+    }
+  }
+
+  private animateCount(
+    from: number,
+    to: number,
+    durationMs: number,
+    setter: (value: number) => void,
+  ): Promise<void> {
+    if (durationMs <= 0 || from === to) {
+      setter(to);
+      return Promise.resolve();
+    }
+    return this.runTimed(
+      durationMs,
+      (p) => {
+        const eased = 1 - Math.pow(1 - p, 3);
+        setter(from + (to - from) * eased);
+      },
+      true,
+    );
+  }
+
+  private runTimed(durationMs: number, onProgress: (p: number) => void, skippable = true): Promise<void> {
+    if (durationMs <= 0 || (skippable && (this.skipRequested || this.quickStopRequested))) {
+      onProgress(1);
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.activeTimed = {
+        elapsed: 0,
+        duration: durationMs,
+        onProgress,
+        resolve,
+        skippable,
+      };
+    });
+  }
+
+  private finishActiveTimed(): void {
+    const task = this.activeTimed;
+    if (!task) {
+      return;
+    }
+    this.activeTimed = null;
+    task.onProgress(1);
+    task.resolve();
+  }
+
+  private flyMoneyCoin(fromNode: Node, durationMs: number): void {
+    const frame = this.symbolLibrary?.money ?? null;
+    const canvasUi = this.node.getComponent(UITransform);
+    const winNode = this.topBar?.winLabel?.node ?? null;
+    if (!frame || !canvasUi || !winNode) {
+      return;
+    }
+    const fromLocal = canvasUi.convertToNodeSpaceAR(fromNode.worldPosition);
+    const toLocal = canvasUi.convertToNodeSpaceAR(winNode.worldPosition);
+    const coin = new Node('FlyCoin');
+    coin.layer = Layers.Enum.UI_2D;
+    const ui = coin.addComponent(UITransform);
+    ui.setContentSize(72, 72);
+    const sprite = coin.addComponent(Sprite);
+    sprite.spriteFrame = frame;
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    const sorting = coin.addComponent(Sorting2D);
+    sorting.sortingLayer = 0;
+    sorting.sortingOrder = 350;
+    this.node.addChild(coin);
+    coin.setPosition(fromLocal.x, fromLocal.y, 0);
+    tween(coin)
+      .to(
+        durationMs / 1000,
+        { position: new Vec3(toLocal.x, toLocal.y, 0), scale: new Vec3(0.45, 0.45, 1) },
+        { easing: 'quadIn' },
+      )
+      .call(() => {
+        if (coin.isValid) {
+          coin.destroy();
+        }
+      })
+      .start();
+  }
+
+  private updateFreeGamePanel(result: SpinResult | null): void {
+    const snap = this.server.getSnapshot();
+    if (result && result.freeGame.justEnded) {
+      this.freeGamePanel?.setInfo({
+        remaining: result.freeGame.remaining,
+        multiplier: result.multiplier,
+        progress: result.freeGame.progress,
+        totalWin: result.freeGame.totalWin,
+        active: true,
+      });
+      return;
+    }
+    if (snap.freeGame.active) {
+      this.freeGamePanel?.setInfo({
+        remaining: snap.freeGame.remaining,
+        multiplier: snap.freeGame.multiplier,
+        progress: snap.freeGame.progress,
+        totalWin: snap.freeGame.totalWin,
+        active: true,
+      });
+      return;
+    }
+    if (result && result.freeGame.triggered) {
+      this.freeGamePanel?.setInfo({
+        remaining: result.freeGame.remaining,
+        multiplier: 1,
+        progress: 0,
+        totalWin: 0,
+        active: true,
+      });
+      return;
+    }
+    this.freeGamePanel?.setInfo(null);
+  }
+
+  private showLineWin(text: string): void {
+    if (this.lineWinLabel) {
+      this.lineWinLabel.string = text;
+      this.lineWinLabel.node.active = true;
+    }
+  }
+
+  private hideLineWin(): void {
+    if (this.lineWinLabel) {
+      this.lineWinLabel.node.active = false;
+      this.lineWinLabel.string = '';
+    }
+  }
+
+  private showToast(text: string): void {
+    if (this.toastLabel) {
+      this.toastLabel.string = text;
+    }
+    if (this.toastNode) {
+      this.toastNode.active = true;
+    }
+    this.toastHideAt = Date.now() + (this.speedOn ? 700 : 1400);
+  }
+
+  private applyStateUi(state: AppState): void {
+    const busy = state !== 'IDLE';
+    const startText = state === 'REQUESTING' || state === 'SPINNING' ? '停止' : busy ? '跳過' : '開始';
+    this.controlBar?.setBusy(busy, startText);
+    if (this.skipCatcher) {
+      this.skipCatcher.active = busy;
+    }
+  }
+
+  private transition(next: AppState): void {
+    const ok = this.stateMachine.transition(next);
+    if (!ok) {
+      console.warn(`[Slot53App] 狀態轉移不允許 ${this.stateMachine.getState()} -> ${next}`);
+    }
+  }
+
+  private ms(base: number): number {
+    return this.speedOn ? Math.max(1, Math.round(base / 2)) : base;
+  }
+
+  private takeDebugScenario(): DebugScenario | undefined {
+    if (this.debugScenarios.length === 0) {
+      return undefined;
+    }
+    return this.debugScenarios.shift();
+  }
+
+  private readQueryParams(): Record<string, string> {
+    const loc = (globalThis as { location?: { search?: string } }).location;
+    const search = loc && loc.search ? loc.search : '';
+    const out: Record<string, string> = {};
+    if (!search) {
+      return out;
+    }
+    const query = search.startsWith('?') ? search.slice(1) : search;
+    for (const pair of query.split('&')) {
+      if (!pair) {
+        continue;
+      }
+      const idx = pair.indexOf('=');
+      const key = idx >= 0 ? pair.slice(0, idx) : pair;
+      const raw = idx >= 0 ? pair.slice(idx + 1) : '';
+      try {
+        out[decodeURIComponent(key)] = decodeURIComponent(raw);
+      } catch {
+        out[key] = raw;
+      }
+    }
+    return out;
+  }
+
   private openHelp(): void {
     if (!this.helpOverlay || this.helpOverlay.isOpen()) {
+      return;
+    }
+    if (this.stateMachine.getState() !== 'IDLE') {
       return;
     }
     this.controlBar?.setInteractionLocked(true);
@@ -95,34 +890,34 @@ export class Slot53App extends Component {
     if (this.helpOverlay?.isOpen()) {
       return;
     }
+    if (this.stateMachine.getState() !== 'IDLE' || this.freeGameActive) {
+      return;
+    }
     const nextIndex = this.betIndex + delta;
     if (nextIndex < 0 || nextIndex >= BET_LEVELS.length) {
       return;
     }
     this.betIndex = nextIndex;
     this.currentBet = BET_LEVELS[nextIndex];
+    this.displayBet = this.currentBet;
     this.syncBet();
   }
 
   private syncBet(): void {
     const atMin = this.betIndex <= 0;
     const atMax = this.betIndex >= BET_LEVELS.length - 1;
-    this.topBar?.setBet(this.currentBet);
+    this.topBar?.setBet(this.displayBet);
     if (this.betInfoBetLabel) {
-      this.betInfoBetLabel.string = formatAmount(this.currentBet);
+      this.betInfoBetLabel.string = formatAmount(this.displayBet);
     }
     if (this.betInfoLineBetLabel) {
-      this.betInfoLineBetLabel.string = formatAmount(this.currentBet / LINE_BET_DIVISOR);
+      this.betInfoLineBetLabel.string = formatAmount(this.displayBet / LINE_BET_DIVISOR);
     }
-    this.controlBar?.setBetDisplay(this.currentBet, atMin, atMax);
-  }
-
-  private handleStartPress(): void {
-    // 步驟 2.5 尚未串假後端、不做轉輪演出（步驟 3 才接上）
+    this.controlBar?.setBetDisplay(this.displayBet, atMin, atMax);
   }
 
   private handleAutoPress(): void {
-    // 同上
+    this.showToast('自動模式尚未開放');
   }
 }
 

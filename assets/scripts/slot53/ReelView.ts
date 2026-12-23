@@ -1,7 +1,23 @@
-// 轉輪區：用 Symbol prefab 動態實例化 5 欄 × 3 列 SymbolView
-import { _decorator, Component, instantiate, Node, Prefab } from 'cc';
+// 轉輪區：每欄一條符號帶（Symbol prefab 物件池），向下滾動、依序停輪、小幅回彈
+import {
+  _decorator,
+  Color,
+  Component,
+  instantiate,
+  Layers,
+  Mask,
+  Node,
+  Prefab,
+  Sorting2D,
+  Sprite,
+  SpriteFrame,
+  tween,
+  UITransform,
+  Vec3,
+} from 'cc';
+import type { Tween } from 'cc';
 import type { Cell } from '../server/types';
-import { BOARD_COLUMNS, BOARD_ROWS, DEFAULT_BET } from '../common/slot53Config';
+import { BOARD_COLUMNS, BOARD_ROWS, DEFAULT_BET, SYMBOL_IDS } from '../common/slot53Config';
 import { SymbolLibrary } from './SymbolLibrary';
 import { SymbolView } from './SymbolView';
 
@@ -9,6 +25,10 @@ const { ccclass, property } = _decorator;
 
 export const REEL_CELL_SIZE = 150;
 export const REEL_CELL_GAP = 8;
+export const REEL_PITCH = REEL_CELL_SIZE + REEL_CELL_GAP;
+const STRIP_LENGTH = 8; // 3 可見列 + 上下緩衝，物件池重用
+const OFFSCREEN_LIMIT = reelGridHeight() / 2 + REEL_CELL_SIZE / 2; // 308：格子中心超出即完全在可視區外
+const STOP_EXTRA_TURNS = 4; // 停輪前至少再轉 4 格，確保最終符號在可視區上方（delta > 3*pitch）
 
 export function reelGridWidth(): number {
   return BOARD_COLUMNS * REEL_CELL_SIZE + (BOARD_COLUMNS - 1) * REEL_CELL_GAP;
@@ -18,16 +38,42 @@ export function reelGridHeight(): number {
   return BOARD_ROWS * REEL_CELL_SIZE + (BOARD_ROWS - 1) * REEL_CELL_GAP;
 }
 
+interface StopAnim {
+  from: number;
+  to: number;
+  elapsed: number;
+  duration: number;
+  finalCells: Cell[];
+  bet: number;
+  finalRows: number[];
+  resolve: () => void;
+}
+
+interface ColumnState {
+  container: Node;
+  symbols: SymbolView[];
+  indices: number[];
+  scroll: number;
+  spinning: boolean;
+  stop: StopAnim | null;
+}
+
 @ccclass('ReelView')
 export class ReelView extends Component {
   @property(Prefab) symbolPrefab: Prefab | null = null;
   @property(Node) columnsRoot: Node | null = null;
   @property(SymbolLibrary) symbolLibrary: SymbolLibrary | null = null;
+  @property(SpriteFrame) anticipationFrame: SpriteFrame | null = null;
 
-  private symbols: SymbolView[][] = [];
+  private columns: ColumnState[] = [];
+  private rowViews: SymbolView[][] = [];
+  private anticipationFrames: Node[] = [];
+  private anticipationTweens: (Tween<Node> | null)[] = [];
   private built = false;
+  private spinSpeed = 1600;
+  private currentBet = DEFAULT_BET;
 
-  /** 動態實例化 5×3 Symbol prefab（editor 不預先放格子） */
+  /** 動態實例化 5 欄符號帶（editor 不預先放格子） */
   ensureBuilt(): boolean {
     if (this.built) {
       return true;
@@ -37,28 +83,70 @@ export class ReelView extends Component {
       return false;
     }
     const root = this.columnsRoot ?? this.node;
-    const pitch = REEL_CELL_SIZE + REEL_CELL_GAP;
-    const nextSymbols: SymbolView[][] = [];
+    const pitch = REEL_PITCH;
+    const nextColumns: ColumnState[] = [];
+    const nextRowViews: SymbolView[][] = [];
 
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
-      const column: SymbolView[] = [];
-      for (let row = 0; row < BOARD_ROWS; row += 1) {
+      const container = new Node(`Column_${col}`);
+      container.layer = Layers.Enum.UI_2D;
+      const ui = container.addComponent(UITransform);
+      ui.setContentSize(REEL_CELL_SIZE, reelGridHeight());
+      ui.setAnchorPoint(0.5, 0.5);
+      container.setPosition((col - (BOARD_COLUMNS - 1) / 2) * pitch, 0, 0);
+      root.addChild(container);
+      const mask = container.addComponent(Mask);
+      mask.type = Mask.Type.GRAPHICS_RECT;
+      const containerSorting = container.addComponent(Sorting2D);
+      containerSorting.sortingLayer = 0;
+      containerSorting.sortingOrder = 190;
+
+      const symbols: SymbolView[] = [];
+      for (let i = 0; i < STRIP_LENGTH; i += 1) {
         const node = instantiate(this.symbolPrefab);
-        root.addChild(node);
-        const x = (col - (BOARD_COLUMNS - 1) / 2) * pitch;
-        const y = ((BOARD_ROWS - 1) / 2 - row) * pitch;
-        node.setPosition(x, y, 0);
+        container.addChild(node);
         const view = node.getComponent(SymbolView);
         if (!view) {
           console.warn('[ReelView] symbolPrefab 根節點缺少 SymbolView 元件');
           return false;
         }
-        column.push(view);
+        node.setPosition(0, (1 - i) * pitch, 0);
+        node.active = i < BOARD_ROWS;
+        symbols.push(view);
       }
-      nextSymbols.push(column);
+      nextColumns.push({
+        container,
+        symbols,
+        indices: symbols.map((_, i) => i),
+        scroll: 0,
+        spinning: false,
+        stop: null,
+      });
+      nextRowViews.push([symbols[0], symbols[1], symbols[2]]);
     }
 
-    this.symbols = nextSymbols;
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      const frame = new Node(`Anticipation_${col}`);
+      frame.layer = Layers.Enum.UI_2D;
+      const ui = frame.addComponent(UITransform);
+      ui.setContentSize(REEL_CELL_SIZE + 8, reelGridHeight() + 8);
+      frame.setPosition((col - (BOARD_COLUMNS - 1) / 2) * pitch, 0, 0);
+      const sprite = frame.addComponent(Sprite);
+      sprite.spriteFrame = this.anticipationFrame;
+      sprite.type = Sprite.Type.SLICED;
+      sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+      sprite.color = new Color(255, 209, 102, 255);
+      const sorting = frame.addComponent(Sorting2D);
+      sorting.sortingLayer = 0;
+      sorting.sortingOrder = 270;
+      frame.active = false;
+      root.addChild(frame);
+      this.anticipationFrames.push(frame);
+      this.anticipationTweens.push(null);
+    }
+
+    this.columns = nextColumns;
+    this.rowViews = nextRowViews;
     this.built = true;
     return true;
   }
@@ -68,14 +156,138 @@ export class ReelView extends Component {
     if (!this.ensureBuilt()) {
       return;
     }
+    this.setAnticipation([], false);
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
-      for (let row = 0; row < BOARD_ROWS; row += 1) {
-        const cell = grid[col]?.[row];
-        if (!cell) {
-          continue;
+      this.snapColumn(col, grid[col] ?? [], bet);
+    }
+  }
+
+  /** 開始轉動（五欄同時向下滾動） */
+  startSpin(bet: number = DEFAULT_BET, fast = false): void {
+    if (!this.ensureBuilt()) {
+      return;
+    }
+    this.currentBet = bet;
+    this.spinSpeed = fast ? 2400 : 1600;
+    this.clearHighlights();
+    this.setAnticipation([], false);
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      const c = this.columns[col];
+      if (c.stop) {
+        c.stop.resolve();
+        c.stop = null;
+      }
+      c.spinning = true;
+      c.scroll = 0;
+      for (let i = 0; i < STRIP_LENGTH; i += 1) {
+        c.indices[i] = i;
+        c.symbols[i].node.active = true;
+        this.setSymbolAt(c.symbols[i], this.randomCell(), bet);
+        c.symbols[i].node.setPosition(0, (1 - i) * REEL_PITCH, 0);
+      }
+      this.rowViews[col] = [c.symbols[0], c.symbols[1], c.symbols[2]];
+    }
+  }
+
+  /** 指定欄停輪：最終三格必須等於後端回應的 cells（row 0 上、row 2 下） */
+  stopColumn(col: number, cells: Cell[], bet: number, durationMs: number): Promise<void> {
+    if (!this.ensureBuilt()) {
+      return Promise.resolve();
+    }
+    const c = this.columns[col];
+    if (!c) {
+      return Promise.resolve();
+    }
+    if (c.stop) {
+      c.stop.resolve();
+      c.stop = null;
+    }
+    if (!c.spinning) {
+      this.snapColumn(col, cells, bet);
+      return Promise.resolve();
+    }
+    const pitch = REEL_PITCH;
+    const m = Math.floor(c.scroll / pitch) + STOP_EXTRA_TURNS;
+    const targetScroll = m * pitch;
+    const finalRows = new Array<number>(STRIP_LENGTH).fill(-1);
+
+    // 挑 3 個目前完全在可視區外的符號當最終列（改內容不會被看到）
+    const offscreen: { index: number; score: number }[] = [];
+    for (let i = 0; i < STRIP_LENGTH; i += 1) {
+      const y = (1 - c.indices[i]) * pitch - c.scroll;
+      if (y >= OFFSCREEN_LIMIT || y <= -OFFSCREEN_LIMIT) {
+        offscreen.push({ index: i, score: Math.abs(y) });
+      }
+    }
+    offscreen.sort((a, b) => b.score - a.score);
+    while (offscreen.length < BOARD_ROWS) {
+      for (let i = 0; i < STRIP_LENGTH && offscreen.length < BOARD_ROWS; i += 1) {
+        if (!offscreen.some((item) => item.index === i)) {
+          offscreen.push({ index: i, score: 0 });
         }
-        const frame = this.symbolLibrary ? this.symbolLibrary.getFrame(cell.symbol) : null;
-        this.symbols[col][row].setSymbol(cell, frame, bet);
+      }
+    }
+    for (let row = 0; row < BOARD_ROWS; row += 1) {
+      const symbolIndex = offscreen[row].index;
+      const cell = cells[row] ?? this.randomCell();
+      finalRows[symbolIndex] = row;
+      c.indices[symbolIndex] = row - m;
+      this.setSymbolAt(c.symbols[symbolIndex], cell, bet);
+      const y = (1 - row) * pitch + (targetScroll - c.scroll);
+      c.symbols[symbolIndex].node.active = true;
+      c.symbols[symbolIndex].node.setPosition(0, y, 0);
+    }
+
+    return new Promise((resolve) => {
+      c.stop = {
+        from: c.scroll,
+        to: targetScroll,
+        elapsed: 0,
+        duration: Math.max(1, durationMs),
+        finalCells: cells,
+        bet,
+        finalRows,
+        resolve,
+      };
+    });
+  }
+
+  /** 快速停輪：所有欄立即對齊最終盤面（跳過動畫） */
+  skipToResult(grid: Cell[][], bet: number = DEFAULT_BET): void {
+    if (!this.ensureBuilt()) {
+      return;
+    }
+    this.setAnticipation([], false);
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      this.snapColumn(col, grid[col] ?? [], bet);
+    }
+  }
+
+  /** Scatter 期待演出：指定欄顯示閃爍框 */
+  setAnticipation(cols: number[], on: boolean): void {
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      const frame = this.anticipationFrames[col];
+      if (!frame) {
+        continue;
+      }
+      const show = on && cols.includes(col);
+      if (show) {
+        frame.active = true;
+        frame.setScale(1, 1, 1);
+        if (!this.anticipationTweens[col]) {
+          this.anticipationTweens[col] = tween(frame)
+            .repeatForever(
+              tween()
+                .to(0.25, { scale: new Vec3(1.04, 1.02, 1) })
+                .to(0.25, { scale: new Vec3(1, 1, 1) }),
+            )
+            .start();
+        }
+      } else {
+        frame.active = false;
+        this.anticipationTweens[col]?.stop();
+        this.anticipationTweens[col] = null;
+        frame.setScale(1, 1, 1);
       }
     }
   }
@@ -84,14 +296,117 @@ export class ReelView extends Component {
     if (!this.built || col < 0 || col >= BOARD_COLUMNS || row < 0 || row >= BOARD_ROWS) {
       return null;
     }
-    return this.symbols[col][row];
+    return this.rowViews[col]?.[row] ?? null;
   }
 
   clearHighlights(): void {
-    for (const column of this.symbols) {
-      for (const view of column) {
+    for (const column of this.columns) {
+      for (const view of column.symbols) {
         view.setHighlight(false);
       }
     }
   }
+
+  update(dt: number): void {
+    if (!this.built) {
+      return;
+    }
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      const c = this.columns[col];
+      if (c.stop) {
+        const st = c.stop;
+        st.elapsed += dt * 1000;
+        const p = Math.min(1, st.elapsed / st.duration);
+        c.scroll = st.from + (st.to - st.from) * easeOutBack(p, 0.8);
+        this.updatePositions(c, false);
+        if (p >= 1) {
+          this.finishStop(col);
+        }
+      } else if (c.spinning) {
+        c.scroll += this.spinSpeed * dt;
+        this.updatePositions(c, true);
+      }
+    }
+  }
+
+  private updatePositions(c: ColumnState, recycle: boolean): void {
+    const pitch = REEL_PITCH;
+    for (let i = 0; i < STRIP_LENGTH; i += 1) {
+      let y = (1 - c.indices[i]) * pitch - c.scroll;
+      while (recycle && y < -OFFSCREEN_LIMIT) {
+        c.indices[i] -= STRIP_LENGTH;
+        y += STRIP_LENGTH * pitch;
+        this.setSymbolAt(c.symbols[i], this.randomCell(), this.currentBet);
+      }
+      c.symbols[i].node.setPosition(0, y, 0);
+    }
+  }
+
+  private finishStop(col: number): void {
+    const c = this.columns[col];
+    const st = c.stop;
+    if (!st) {
+      return;
+    }
+    c.scroll = st.to;
+    for (let i = 0; i < STRIP_LENGTH; i += 1) {
+      const row = st.finalRows[i];
+      if (row >= 0) {
+        const cell = st.finalCells[row] ?? this.randomCell();
+        c.symbols[i].node.active = true;
+        c.symbols[i].node.setPosition(0, (1 - row) * REEL_PITCH, 0);
+        this.setSymbolAt(c.symbols[i], cell, st.bet);
+        this.rowViews[col][row] = c.symbols[i];
+      } else {
+        c.symbols[i].node.active = false;
+      }
+    }
+    c.spinning = false;
+    c.stop = null;
+    st.resolve();
+  }
+
+  private snapColumn(col: number, cells: Cell[], bet: number): void {
+    const c = this.columns[col];
+    if (!c) {
+      return;
+    }
+    if (c.stop) {
+      c.stop.resolve();
+      c.stop = null;
+    }
+    c.spinning = false;
+    c.scroll = 0;
+    for (let i = 0; i < STRIP_LENGTH; i += 1) {
+      c.indices[i] = i;
+      if (i < BOARD_ROWS) {
+        const cell = cells[i] ?? this.randomCell();
+        c.symbols[i].node.active = true;
+        c.symbols[i].node.setPosition(0, (1 - i) * REEL_PITCH, 0);
+        this.setSymbolAt(c.symbols[i], cell, bet);
+        this.rowViews[col][i] = c.symbols[i];
+      } else {
+        c.symbols[i].node.active = false;
+        c.symbols[i].node.setPosition(0, (1 - i) * REEL_PITCH, 0);
+      }
+    }
+  }
+
+  private setSymbolAt(view: SymbolView, cell: Cell, bet: number): void {
+    const frame = this.symbolLibrary ? this.symbolLibrary.getFrame(cell.symbol) : null;
+    view.setSymbol(cell, frame, bet);
+  }
+
+  private randomCell(): Cell {
+    const symbol = SYMBOL_IDS[Math.floor(Math.random() * SYMBOL_IDS.length)];
+    if (symbol === 'MONEY') {
+      return { symbol: 'MONEY', moneyMultiplier: 1 };
+    }
+    return { symbol };
+  }
+}
+
+function easeOutBack(t: number, s: number): number {
+  const p = t - 1;
+  return 1 + (s + 1) * p * p * p + s * p * p;
 }

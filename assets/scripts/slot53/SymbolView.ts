@@ -1,8 +1,8 @@
-// 單一符號格視覺（prefab 參照）：icon、名稱、金額、高亮框
+// 單一符號格視覺（prefab 參照）：無文字圖示、MONEY 金額、高亮框
 import { _decorator, Component, Label, Node, Sprite, Vec3, tween } from 'cc';
 import type { SpriteFrame, Tween } from 'cc';
 import type { Cell } from '../server/types';
-import { DEFAULT_BET, SYMBOL_LABELS } from '../common/slot53Config';
+import { DEFAULT_BET } from '../common/slot53Config';
 import { formatAmount } from '../common/uiKit';
 
 const { ccclass, property } = _decorator;
@@ -10,7 +10,6 @@ const { ccclass, property } = _decorator;
 @ccclass('SymbolView')
 export class SymbolView extends Component {
   @property(Sprite) icon: Sprite | null = null;
-  @property(Label) nameLabel: Label | null = null;
   @property(Label) amountLabel: Label | null = null;
   @property(Node) highlight: Node | null = null;
 
@@ -31,16 +30,6 @@ export class SymbolView extends Component {
       this.icon.spriteFrame = spriteFrame;
     }
 
-    if (this.nameLabel) {
-      if (cell.symbol === 'WILD') {
-        this.nameLabel.string = `WILD／${SYMBOL_LABELS.WILD}`;
-      } else if (cell.symbol === 'SCATTER') {
-        this.nameLabel.string = `SCATTER／${SYMBOL_LABELS.SCATTER}`;
-      } else {
-        this.nameLabel.string = SYMBOL_LABELS[cell.symbol];
-      }
-    }
-
     if (this.amountLabel) {
       if (cell.symbol === 'MONEY') {
         this.amountLabel.node.active = true;
@@ -52,7 +41,7 @@ export class SymbolView extends Component {
     }
   }
 
-  /** 高亮相關（放大 + 發光邊框；步驟 3 演出沿用） */
+  /** 高亮相關（放大 + 發光邊框） */
   setHighlight(on: boolean): void {
     if (this.highlighted === on) {
       return;

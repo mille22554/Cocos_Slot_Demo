@@ -451,7 +451,6 @@ const SUBTREES = {
   Symbol: {
     Icon: {},
     Highlight: {},
-    NameLabel: {},
     AmountLabel: {},
   },
   TopBar: {
@@ -518,7 +517,7 @@ for (const name of PREFAB_NAMES) {
 
 if (sceneDoc) {
   const canvasId = findChildByName(sceneDoc, 1, 'Canvas');
-  const expectedScene = `${sceneDoc[1]._name}(Canvas(Camera, Background, TopBar(Bg, Title, TitleEn, BalanceCard(Name, Value), BetCard(Name, Value), WinCard(Name, Value)), ReelFrame, ReelView(ColumnsRoot), Sidebar(FreeGamePanel(Bg, Title, RemainingName, RemainingValue, MultiplierName, MultiplierValue, TotalWinName, TotalWinValue, ProgressLabel, ProgressBar(ProgressFill), Note), BetInfoCard(Title, BetName, BetValue, LineName, LineValue, LinesName, LinesValue, Note)), ControlBar(Bg, BetMinus(Label), BetPill(Caption, Value), BetPlus(Label), StartButton(Label), AutoButton(Label), SpeedButton(Label), SoundButton(Label), HelpButton(Label)), HelpOverlay(Mask, Panel(Title, LineContent, PaytableContent, RulesContent, CloseButton(Label)))))`;
+  const expectedScene = `${sceneDoc[1]._name}(Canvas(Camera, Background, TopBar(Bg, Title, TitleEn, BalanceCard(Name, Value), BetCard(Name, Value), WinCard(Name, Value)), ReelFrame, ReelView(ColumnsRoot), LineWinLabel, Sidebar(FreeGamePanel(Bg, Title, RemainingName, RemainingValue, MultiplierName, MultiplierValue, TotalWinName, TotalWinValue, ProgressLabel, ProgressBar(ProgressFill), Note), BetInfoCard(Title, BetName, BetValue, LineName, LineValue, LinesName, LinesValue, Note)), SkipCatcher, ControlBar(Bg, BetMinus(Label), BetPill(Caption, Value), BetPlus(Label), StartButton(Label), AutoButton(Label), SpeedButton(Label), SoundButton(Label), HelpButton(Label)), Toast(Label), HelpOverlay(Mask, Panel(Title, LineContent, PaytableContent, RulesContent, CloseButton(Label))), BannerOverlay(Mask, Title, Amount, Hint)))`;
   const actualScene = treeNames(sceneDoc, 1);
   check(actualScene === expectedScene, `Slot53.scene 節點階層不符\n  預期: ${expectedScene}\n  實際: ${actualScene}`);
   void canvasId;
@@ -570,8 +569,7 @@ for (const name of PREFAB_NAMES) {
     expectNode(doc, 1, label, [], { w: 150, h: 150, active: true });
     expectNode(doc, 1, label, ['Icon'], { w: 150, h: 150, x: 0, y: 0 });
     expectNode(doc, 1, label, ['Highlight'], { w: 158, h: 158, x: 0, y: 0, active: false });
-    expectNode(doc, 1, label, ['NameLabel'], { w: 120, h: 22, x: 0, y: -50 });
-    expectNode(doc, 1, label, ['AmountLabel'], { w: 120, h: 34, x: 0, y: -18 });
+    expectNode(doc, 1, label, ['AmountLabel'], { w: 120, h: 34, x: 0, y: -46 });
   } else if (name === 'TopBar') {
     expectNode(doc, 1, label, [], { w: 1280, h: 76 });
   } else if (name === 'ControlBar') {
@@ -612,11 +610,19 @@ if (sceneDoc) {
     expectNode(sceneDoc, 1, label, ['Canvas', 'ReelFrame'], { w: 818, h: 502, x: -142, y: 17 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'ReelView'], { w: 782, h: 466, x: -142, y: 17 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'ReelView', 'ColumnsRoot'], { w: 782, h: 466, x: 0, y: 0 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'LineWinLabel'], { w: 700, h: 28, x: -142, y: -236, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar'], { w: 260, h: 502, x: 486, y: 17 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar', 'FreeGamePanel'], { w: 260, h: 224, x: 0, y: 139, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar', 'BetInfoCard'], { w: 260, h: 220, x: 0, y: -112 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'SkipCatcher'], { w: 1280, h: 720, x: 0, y: 0, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'ControlBar'], { w: 1280, h: 104, x: 0, y: -308, active: true });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'Toast'], { w: 520, h: 64, x: 0, y: 0, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'HelpOverlay'], { w: 1280, h: 720, x: 0, y: 0, active: false });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'BannerOverlay'], { w: 1280, h: 720, x: 0, y: 0, active: false });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'BannerOverlay', 'Mask'], { w: 1280, h: 720, x: 0, y: 0 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'BannerOverlay', 'Title'], { w: 1000, h: 70, x: 0, y: 80 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'BannerOverlay', 'Amount'], { w: 1000, h: 70, x: 0, y: -10 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'BannerOverlay', 'Hint'], { w: 800, h: 30, x: 0, y: -100 });
   }
 }
 
@@ -653,7 +659,20 @@ const SCHEMAS = {
       helpOverlay: 'HelpOverlay',
       symbolLibrary: 'SymbolLibrary',
     },
-    labelRefs: ['betInfoBetLabel', 'betInfoLineBetLabel'],
+    labelRefs: [
+      'betInfoBetLabel',
+      'betInfoLineBetLabel',
+      'lineWinLabel',
+      'toastLabel',
+      'bannerTitle',
+      'bannerAmount',
+      'bannerHint',
+    ],
+    nodeRefs: {
+      toastNode: 'Toast',
+      bannerOverlay: 'BannerOverlay',
+      skipCatcher: 'SkipCatcher',
+    },
   },
   SymbolLibrary: {
     spriteFrameRefs: Object.keys(SYMBOL_IMAGES),
@@ -662,9 +681,10 @@ const SCHEMAS = {
     prefabRefs: { symbolPrefab: 'Symbol' },
     nodeRefs: { columnsRoot: 'ColumnsRoot' },
     componentRefs: { symbolLibrary: 'SymbolLibrary' },
+    spriteFrameRefs: { anticipationFrame: 'panel_frame' },
   },
   SymbolView: {
-    componentRefs: { icon: 'cc.Sprite', nameLabel: 'cc.Label', amountLabel: 'cc.Label' },
+    componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label' },
     nodeRefs: { highlight: 'Highlight' },
   },
   TopBar: {
@@ -672,7 +692,7 @@ const SCHEMAS = {
   },
   ControlBar: {
     buttonRefs: ['betMinusButton', 'betPlusButton', 'startButton', 'autoButton', 'speedButton', 'soundButton', 'helpButton'],
-    labelRefs: ['betValueLabel', 'speedLabel', 'soundLabel'],
+    labelRefs: ['betValueLabel', 'speedLabel', 'soundLabel', 'startLabel'],
   },
   FreeGamePanel: {
     labelRefs: ['remainingLabel', 'multiplierLabel', 'totalWinLabel', 'progressLabel'],
@@ -693,13 +713,16 @@ const SCHEMAS = {
 const BASE_COMPONENT_KEYS = new Set(['__type__', '_name', '_objFlags', 'node', '_enabled', '__prefab', '_id']);
 
 function expectedPropNames(schema) {
+  const spriteFrameKeys = Array.isArray(schema.spriteFrameRefs)
+    ? schema.spriteFrameRefs
+    : Object.keys(schema.spriteFrameRefs || {});
   return [
     ...Object.keys(schema.componentRefs || {}),
     ...(schema.labelRefs || []),
     ...(schema.buttonRefs || []),
     ...Object.keys(schema.nodeRefs || {}),
     ...Object.keys(schema.prefabRefs || {}),
-    ...(schema.spriteFrameRefs || []),
+    ...spriteFrameKeys,
     ...Object.keys(schema.fontRefs || {}),
   ];
 }
@@ -753,12 +776,16 @@ function checkScriptComponent(fileLabel, doc, compId) {
       check(!!resolved && resolved.entry.meta.importer === 'prefab', `${fileLabel}: ${scriptName}.${prop} 應參照 prefab 資產`);
       check(value.__uuid__ === expectedUuid, `${fileLabel}: ${scriptName}.${prop} 應參照 ${schema.prefabRefs[prop]}.prefab（uuid ${expectedUuid}）`);
     }
-    if (schema.spriteFrameRefs && schema.spriteFrameRefs.includes(prop)) {
+    const sfMap = schema.spriteFrameRefs;
+    const sfExpected = Array.isArray(sfMap)
+      ? (sfMap.includes(prop) ? SYMBOL_IMAGES[prop] : null)
+      : (sfMap && sfMap[prop]);
+    if (sfExpected) {
       const resolved = value.__uuid__ ? resolveUuid(value.__uuid__) : null;
       check(!!resolved && resolved.sub && resolved.sub.importer === 'sprite-frame', `${fileLabel}: ${scriptName}.${prop} 應參照 SpriteFrame`);
       if (resolved) {
         const metaName = resolved.entry.path.replace(/\\/g, '/').split('/').pop().replace(/\.png\.meta$/, '');
-        check(metaName === SYMBOL_IMAGES[prop], `${fileLabel}: ${scriptName}.${prop} 應指向 ${SYMBOL_IMAGES[prop]}（實際 ${metaName}）`);
+        check(metaName === sfExpected, `${fileLabel}: ${scriptName}.${prop} 應指向 ${sfExpected}（實際 ${metaName}）`);
       }
     }
     if (schema.fontRefs && schema.fontRefs[prop]) {
@@ -940,6 +967,13 @@ if (sceneDoc) {
     [['LinesValue'], '10 條'],
     [['Note'], '線注 = 總下注 ÷ 10\n左起連續 3 個以上相同符號派彩'],
   ]);
+  checkLabelTexts(SCENE_PATH, getPath(sceneDoc, 1, ['Canvas']), [
+    [['LineWinLabel'], ''],
+    [['Toast', 'Label'], ''],
+    [['BannerOverlay', 'Title'], 'BIG WIN'],
+    [['BannerOverlay', 'Amount'], '0'],
+    [['BannerOverlay', 'Hint'], '點擊或按空白鍵跳過'],
+  ]);
 }
 
 // ── 10. 文字清晰化 / CacheMode / 字型 / 粗體 / 溢出 / Sorting2D / 圖集 ──
@@ -964,7 +998,6 @@ const labelSpec = (fontSize, lineHeight, w, h, bold) => ({ fontSize, lineHeight,
 
 const PREFAB_LABEL_SPECS = {
   Symbol: {
-    NameLabel: labelSpec(16, 20, 120, 22, true),
     AmountLabel: labelSpec(30, 34, 120, 34, true),
   },
   TopBar: {
@@ -1014,6 +1047,11 @@ const SCENE_EXTRA_LABEL_SPECS = {
   'Sidebar/BetInfoCard/LinesName': labelSpec(15, 20, 120, 24, false),
   'Sidebar/BetInfoCard/LinesValue': labelSpec(20, 24, 90, 26, true),
   'Sidebar/BetInfoCard/Note': labelSpec(13, 17, 220, 38, false),
+  LineWinLabel: labelSpec(20, 24, 700, 28, true),
+  'Toast/Label': labelSpec(24, 28, 480, 40, true),
+  'BannerOverlay/Title': labelSpec(30, 38, 1000, 70, true),
+  'BannerOverlay/Amount': labelSpec(30, 38, 1000, 70, true),
+  'BannerOverlay/Hint': labelSpec(15, 20, 800, 30, false),
 };
 
 function collectPaths(doc, nodeId, base, map) {
@@ -1145,26 +1183,22 @@ if (sceneDoc) {
   }
 }
 
-// 符號名稱標籤寬度不超格（格寬 150，左右至少留 15 邊距；Symbol 由 ReelView 動態實例化）
+// 符號無文字化：Symbol 不應有名稱標籤，保留金額標籤；SymbolView 不再有名稱相關程式
 {
   const symbolDoc = docs[join(PREFAB_DIR, 'Symbol.prefab')];
   if (symbolDoc) {
-    const nameNode = getPath(symbolDoc, 1, ['NameLabel']);
-    if (nameNode !== null) {
-      const ui = symbolDoc[componentOfType(symbolDoc, nameNode, 'cc.UITransform')];
-      const node = symbolDoc[nameNode];
-      const label = symbolDoc[componentOfType(symbolDoc, nameNode, 'cc.Label')];
-      const visualW = ui._contentSize.width * node._lscale.x;
-      check(visualW <= 150 - 2 * 15, `Symbol.prefab NameLabel 視覺寬度 ${visualW} 應 ≤ 120（格寬 150 減兩側 15 邊距）`);
-      check(label._overflow === 2, 'Symbol.prefab NameLabel Overflow 應為 SHRINK');
-    }
+    check(getPath(symbolDoc, 1, ['NameLabel']) === null, 'Symbol.prefab 不應有 NameLabel（符號無文字化）');
     const amountNode = getPath(symbolDoc, 1, ['AmountLabel']);
+    check(amountNode !== null, 'Symbol.prefab 應保留 AmountLabel');
     if (amountNode !== null) {
       const ui = symbolDoc[componentOfType(symbolDoc, amountNode, 'cc.UITransform')];
       const node = symbolDoc[amountNode];
       check(ui._contentSize.width * node._lscale.x <= 150 - 2 * 15, 'Symbol.prefab AmountLabel 視覺寬度應 ≤ 120');
     }
   }
+  const symbolSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
+  check(!symbolSrc.includes('nameLabel'), 'SymbolView 不應再有 nameLabel @property');
+  check(!symbolSrc.includes('SYMBOL_LABELS'), 'SymbolView 不應再引用 SYMBOL_LABELS');
 }
 
 // HelpOverlay 動態生成標籤原始碼檢查（統一 helper、scale 0.5、CHAR、字型、Sorting2D）
@@ -1185,9 +1219,59 @@ check(dynamicLineHeights.length > 0 && Math.max(...dynamicLineHeights) <= 38, 'H
 const dynamicColors = [...helpSrc.matchAll(/color:\s*THEME\.(\w+)/g)].map((m) => m[1]);
 check(dynamicColors.length > 0 && dynamicColors.every((c) => ['textPrimary', 'textSecondary', 'textMuted', 'accent'].includes(c)), `HelpOverlay 動態標籤顏色需用統一文字色票（實際 ${[...new Set(dynamicColors)].join('/')}）`);
 
+// 步驟 3：串假後端、狀態機、符號無文字化與字型子集缺字檢查
+const appSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'Slot53App.ts'), 'utf8');
+check(appSrc.includes('new Slot53Server'), 'Slot53App 需建立 Slot53Server 假後端');
+check(appSrc.includes('.spin('), 'Slot53App 需呼叫後端 spin');
+check(appSrc.includes('balanceAfter') && appSrc.includes('lineWins') && appSrc.includes('collectedMoney') && appSrc.includes('scatterWin') && appSrc.includes('totalWin') && appSrc.includes('freeGame'), 'Slot53App 需以後端回應欄位為準');
+check(appSrc.includes('getSnapshot'), 'Slot53App 需以 getSnapshot 取得免費遊戲狀態');
+check(appSrc.includes('StateMachine'), 'Slot53App 需使用狀態機');
+check(appSrc.includes('KeyCode.SPACE'), 'Slot53App 需支援空白鍵開始／跳過');
+check(appSrc.includes('skipToResult') && appSrc.includes('setAnticipation'), 'Slot53App 需支援快速停輪與 Scatter 期待演出');
+for (const name of readdirSync(join(ASSETS, 'scripts', 'server'))) {
+  if (!name.endsWith('.ts')) {
+    continue;
+  }
+  const src = readFileSync(join(ASSETS, 'scripts', 'server', name), 'utf8');
+  check(!/from\s+['"]cc['"]/.test(src), `server/${name} 不可 import cc`);
+}
+
+const charsetPath = join(ROOT, 'tools', 'font-charset.txt');
+if (check(existsSync(charsetPath), '缺少 tools/font-charset.txt')) {
+  const charset = new Set(readFileSync(charsetPath, 'utf8').trim());
+  const missing = new Set();
+  for (const file of filesToCheck) {
+    const doc = docs[file];
+    if (!doc) {
+      continue;
+    }
+    for (const obj of doc) {
+      if (obj && obj.__type__ === 'cc.Label' && typeof obj._string === 'string') {
+        for (const ch of obj._string) {
+          if (!/\s/.test(ch) && !charset.has(ch)) {
+            missing.add(ch);
+          }
+        }
+      }
+    }
+  }
+  for (const name of readdirSync(join(ASSETS, 'scripts', 'slot53'))) {
+    if (!name.endsWith('.ts')) {
+      continue;
+    }
+    const text = readFileSync(join(ASSETS, 'scripts', 'slot53', name), 'utf8');
+    for (const ch of text) {
+      if (!/\s/.test(ch) && !charset.has(ch)) {
+        missing.add(ch);
+      }
+    }
+  }
+  check(missing.size === 0, `字型子集缺字: ${[...missing].join('')}（請擴充 tools/font-charset.txt 並重跑 node tools/build-fonts.mjs）`);
+}
+
 // Sorting2D 覆蓋率與順序
 const PREFAB_SORTING = {
-  Symbol: { Icon: 200, Highlight: 260, NameLabel: 300, AmountLabel: 300 },
+  Symbol: { Icon: 200, Highlight: 260, AmountLabel: 300 },
   TopBar: {
     Bg: 100,
     Title: 300,
@@ -1300,6 +1384,7 @@ if (sceneDoc) {
   const sceneSorting = {
     Background: 0,
     ReelFrame: 100,
+    LineWinLabel: 350,
     'Sidebar/BetInfoCard': 110,
     'Sidebar/BetInfoCard/Title': 300,
     'Sidebar/BetInfoCard/BetName': 300,
@@ -1309,6 +1394,12 @@ if (sceneDoc) {
     'Sidebar/BetInfoCard/LinesName': 300,
     'Sidebar/BetInfoCard/LinesValue': 300,
     'Sidebar/BetInfoCard/Note': 300,
+    Toast: 355,
+    'Toast/Label': 360,
+    'BannerOverlay/Mask': 430,
+    'BannerOverlay/Title': 440,
+    'BannerOverlay/Amount': 441,
+    'BannerOverlay/Hint': 442,
   };
   for (const [prefabName, prefix] of [
     ['TopBar', 'TopBar'],

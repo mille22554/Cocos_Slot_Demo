@@ -31,11 +31,13 @@ export class ControlBar extends Component {
   @property(Label) betValueLabel: Label | null = null;
   @property(Label) speedLabel: Label | null = null;
   @property(Label) soundLabel: Label | null = null;
+  @property(Label) startLabel: Label | null = null;
 
   private handlers: ControlBarHandlers | null = null;
   private speedOn = false;
   private soundOn = true;
   private locked = false;
+  private busy = false;
   private atMin = false;
   private atMax = false;
   private initialized = false;
@@ -68,6 +70,16 @@ export class ControlBar extends Component {
     this.refreshInteractivity();
   }
 
+  /** 轉動／演出期間鎖定下注與其他按鈕；開始鍵保留可點（文字改為停止／跳過） */
+  setBusy(busy: boolean, startText?: string): void {
+    this.ensureInitialized();
+    this.busy = busy;
+    if (startText !== undefined && this.startLabel) {
+      this.startLabel.string = startText;
+    }
+    this.refreshInteractivity();
+  }
+
   isSpeedOn(): boolean {
     return this.speedOn;
   }
@@ -91,12 +103,12 @@ export class ControlBar extends Component {
 
   private bindButtonEvents(): void {
     this.bindClick(this.betMinusButton, () => {
-      if (!this.locked) {
+      if (!this.locked && !this.busy) {
         this.handlers?.onBetMinus();
       }
     });
     this.bindClick(this.betPlusButton, () => {
-      if (!this.locked) {
+      if (!this.locked && !this.busy) {
         this.handlers?.onBetPlus();
       }
     });
@@ -106,14 +118,14 @@ export class ControlBar extends Component {
       }
     });
     this.bindClick(this.autoButton, () => {
-      if (!this.locked) {
+      if (!this.locked && !this.busy) {
         this.handlers?.onAuto?.();
       }
     });
     this.bindClick(this.speedButton, () => this.toggleSpeed());
     this.bindClick(this.soundButton, () => this.toggleSound());
     this.bindClick(this.helpButton, () => {
-      if (!this.locked) {
+      if (!this.locked && !this.busy) {
         this.handlers?.onHelp();
       }
     });
@@ -127,10 +139,11 @@ export class ControlBar extends Component {
   }
 
   private refreshInteractivity(): void {
-    const base = !this.locked;
+    const base = !this.locked && !this.busy;
     this.setButtonInteractable(this.betMinusButton, base && !this.atMin);
     this.setButtonInteractable(this.betPlusButton, base && !this.atMax);
-    this.setButtonInteractable(this.startButton, base);
+    // 開始鍵在 busy 時仍可點（作為停止／跳過）；說明彈窗開啟時才鎖定
+    this.setButtonInteractable(this.startButton, !this.locked);
     this.setButtonInteractable(this.autoButton, base);
     this.setButtonInteractable(this.speedButton, base);
     this.setButtonInteractable(this.soundButton, base);
@@ -144,7 +157,7 @@ export class ControlBar extends Component {
   }
 
   private toggleSpeed(): void {
-    if (this.locked) {
+    if (this.locked || this.busy) {
       return;
     }
     this.speedOn = !this.speedOn;
@@ -154,7 +167,7 @@ export class ControlBar extends Component {
   }
 
   private toggleSound(): void {
-    if (this.locked) {
+    if (this.locked || this.busy) {
       return;
     }
     this.soundOn = !this.soundOn;

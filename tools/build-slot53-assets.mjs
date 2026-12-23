@@ -513,26 +513,11 @@ function buildSymbolContent(b, rootId) {
     sortingOrder: 260,
   });
   // 符號名稱寬度上限 = 格寬 150 - 左右各 15 邊距 = 120，Overflow SHRINK 確保 11 種名稱不超出格子
-  const nameLabel = createLabelNode(b, rootId, {
-    name: 'NameLabel',
-    x: 0,
-    y: -50,
-    w: 120,
-    h: 22,
-    text: '星球',
-    fontSize: 16,
-    lineHeight: 20,
-    color: '#F4F7FF',
-    align: 'center',
-    valign: 'center',
-    overflow: 2,
-    bold: true,
-    sortingOrder: 300,
-  });
+  // 符號無文字化：不建名稱標籤，圖示 150×150 填滿格子；僅保留 MONEY 金額標籤
   const amountLabel = createLabelNode(b, rootId, {
     name: 'AmountLabel',
     x: 0,
-    y: -18,
+    y: -46,
     w: 120,
     h: 34,
     text: '0',
@@ -547,7 +532,6 @@ function buildSymbolContent(b, rootId) {
   });
   b.addComponent(rootId, SCRIPT_TYPES.SymbolView, {
     icon: ref(icon.compId),
-    nameLabel: ref(nameLabel.compId),
     amountLabel: ref(amountLabel.compId),
     highlight: ref(highlight.nodeId),
   });
@@ -794,6 +778,7 @@ function buildControlBarContent(b, rootId) {
     betValueLabel: ref(betValueLabel.compId),
     speedLabel: ref(speedButton.labelCompId),
     soundLabel: ref(soundButton.labelCompId),
+    startLabel: ref(startButton.labelCompId),
   });
 }
 
@@ -1210,6 +1195,25 @@ function buildScene() {
     symbolPrefab: { __uuid__: PREFAB_UUIDS.Symbol, __expectedType__: 'cc.Prefab' },
     columnsRoot: ref(columnsRoot),
     symbolLibrary: null,
+    anticipationFrame: spriteFrameRef('panel_frame'),
+  });
+
+  // 中獎線文字（停輪後輪播每線贏分；預設隱藏）
+  const lineWinLabel = createLabelNode(b, canvasId, {
+    name: 'LineWinLabel',
+    x: -142,
+    y: -236,
+    w: 700,
+    h: 28,
+    text: '',
+    fontSize: 20,
+    lineHeight: 24,
+    color: '#FFD166',
+    align: 'center',
+    valign: 'center',
+    bold: true,
+    active: false,
+    sortingOrder: 350,
   });
 
   // Sidebar
@@ -1346,9 +1350,47 @@ function buildScene() {
     sortingOrder: 300,
   });
 
+  // 演出期間的全畫面點擊跳過層（無渲染元件；位於 ControlBar 之前，ControlBar 按鈕優先）
+  const skipCatcherId = b.createNode(canvasId, {
+    name: 'SkipCatcher',
+    x: 0,
+    y: 0,
+    w: 1280,
+    h: 720,
+    active: false,
+  });
+
   // ControlBar
   const controlBarNode = b.createNode(canvasId, { name: 'ControlBar', x: 0, y: -308, w: 1280, h: 104 });
   const controlBarCompId = buildControlBarContent(b, controlBarNode);
+
+  // 提示訊息（餘額不足／再觸發／倍率升級；預設隱藏）
+  const toast = createSpriteNode(b, canvasId, {
+    name: 'Toast',
+    x: 0,
+    y: 0,
+    w: 520,
+    h: 64,
+    frame: 'panel_alt',
+    sliced: true,
+    active: false,
+    sortingOrder: 355,
+  });
+  const toastLabel = createLabelNode(b, toast.nodeId, {
+    name: 'Label',
+    x: 0,
+    y: 0,
+    w: 480,
+    h: 40,
+    text: '',
+    fontSize: 24,
+    lineHeight: 28,
+    color: '#FFD166',
+    align: 'center',
+    valign: 'center',
+    bold: true,
+    sortingOrder: 360,
+  });
 
   // HelpOverlay（預設隱藏）
   const helpOverlayNode = b.createNode(canvasId, {
@@ -1361,6 +1403,70 @@ function buildScene() {
   });
   const helpOverlayCompId = buildHelpOverlayContent(b, helpOverlayNode);
 
+  // 全屏演出橫幅（BIG WIN／MEGA WIN／免費遊戲觸發與結算；預設隱藏）
+  const bannerNode = b.createNode(canvasId, {
+    name: 'BannerOverlay',
+    x: 0,
+    y: 0,
+    w: 1280,
+    h: 720,
+    active: false,
+  });
+  createSpriteNode(b, bannerNode, {
+    name: 'Mask',
+    x: 0,
+    y: 0,
+    w: 1280,
+    h: 720,
+    frame: 'mask',
+    sliced: false,
+    sortingOrder: 430,
+  });
+  const bannerTitle = createLabelNode(b, bannerNode, {
+    name: 'Title',
+    x: 0,
+    y: 80,
+    w: 1000,
+    h: 70,
+    text: 'BIG WIN',
+    fontSize: 30,
+    lineHeight: 38,
+    color: '#FFD166',
+    align: 'center',
+    valign: 'center',
+    bold: true,
+    sortingOrder: 440,
+  });
+  const bannerAmount = createLabelNode(b, bannerNode, {
+    name: 'Amount',
+    x: 0,
+    y: -10,
+    w: 1000,
+    h: 70,
+    text: '0',
+    fontSize: 30,
+    lineHeight: 38,
+    color: '#F4F7FF',
+    align: 'center',
+    valign: 'center',
+    bold: true,
+    sortingOrder: 441,
+  });
+  const bannerHint = createLabelNode(b, bannerNode, {
+    name: 'Hint',
+    x: 0,
+    y: -100,
+    w: 800,
+    h: 30,
+    text: '點擊或按空白鍵跳過',
+    fontSize: 15,
+    lineHeight: 20,
+    color: '#9FB2DB',
+    align: 'center',
+    valign: 'center',
+    sortingOrder: 442,
+  });
+
   // Canvas：Slot53App + SymbolLibrary
   const appCompId = b.addComponent(canvasId, SCRIPT_TYPES.Slot53App, {
     topBar: ref(topBarCompId),
@@ -1371,6 +1477,14 @@ function buildScene() {
     symbolLibrary: null,
     betInfoBetLabel: ref(betValue.compId),
     betInfoLineBetLabel: ref(lineValue.compId),
+    lineWinLabel: ref(lineWinLabel.compId),
+    toastNode: ref(toast.nodeId),
+    toastLabel: ref(toastLabel.compId),
+    bannerOverlay: ref(bannerNode),
+    bannerTitle: ref(bannerTitle.compId),
+    bannerAmount: ref(bannerAmount.compId),
+    bannerHint: ref(bannerHint.compId),
+    skipCatcher: ref(skipCatcherId),
   });
   const symbolLibraryCompId = b.addComponent(canvasId, SCRIPT_TYPES.SymbolLibrary, {
     planet: spriteFrameRef('symbol_planet'),
