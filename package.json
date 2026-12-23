@@ -1,0 +1,13 @@
+{
+  "name": "cocos-slot-demo",
+  "uuid": "245757a2-61ac-4134-bb27-46c2ea472268",
+  "version": "3.4.2",
+  "creator": {
+    "version": "3.8.8"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --import ./tests/setup.mjs --test tests/paytable.test.ts tests/server.test.ts",
+    "simulate": "node --import ./tests/setup.mjs tests/simulate.ts"
+  }
+}
