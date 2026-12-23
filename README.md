@@ -8,25 +8,27 @@ Cocos Creator 3.8.8 + TypeScript 的 5 欄 × 3 列老虎機 Demo（太空採礦
 ## 目錄結構
 
 ```
-assets/scripts/
-  common/    共用：設定檔（slot53Config.ts）、配色（theme.ts）、UI 小工具（uiKit.ts）、狀態機基底、事件
-  server/    假後端：RNG、盤面生成、判定、錢包、免費遊戲狀態（禁止 import cc，不依賴 slot53/）
-  slot53/    本款前端：Slot53App、ReelView、SymbolView、TopBar、ControlBar、HelpOverlay、FreeGamePanel
-tests/       純邏輯與假後端測試（Node 執行，不依賴 Cocos）
-docs/        規格文件（實作以 docs/SPEC-slot53.md 為準）
+assets/
+  scripts/
+    common/    共用：設定檔（slot53Config.ts）、配色（theme.ts）、純工具（uiKit.ts）、狀態機基底、事件
+    server/    假後端：RNG、盤面生成、判定、錢包、免費遊戲狀態（禁止 import cc，不依賴 slot53/）
+    slot53/    本款前端：Slot53App、ReelView、SymbolView、SymbolLibrary、TopBar、ControlBar、HelpOverlay、FreeGamePanel
+  prefabs/slot53/  prefab（由使用者在 Cocos Creator 編輯器組裝）
+  scenes/     主場景 Slot53.scene（由使用者在編輯器組裝）
+  textures/slot53/ PNG 素材（symbols/、ui/）與 ATTRIBUTION.md
+tools/        素材產生腳本（generate-assets.mjs，可重跑）
+tests/        純邏輯與假後端測試（Node 執行，不依賴 Cocos）
+docs/         規格（SPEC-slot53.md）與編輯器組裝清單（EDITOR-ASSEMBLY.md）
 ```
 
-### 手動建立場景（Cocos Creator 3.8.8）
+### 視覺與 prefab 組裝（Cocos Creator 3.8.8）
 
-repo 內沒有 `.scene` 檔（不手寫場景 JSON），請在 Cocos Creator 開啟專案後照下列步驟建立一次：
+視覺採全 prefab + PNG，腳本以 `@property` 參照 prefab 節點／元件，靜態 UI 不在程式生成（ReelView 動態實例化 Symbol prefab、HelpOverlay 內容列動態生成除外）。
+repo 內不手寫 `.prefab` / `.scene` 序列化檔；完整組裝步驟、9-slice border、節點階層與 @property 指派清單見 **`docs/EDITOR-ASSEMBLY.md`**。
 
-1. 用 Cocos Creator 3.8.8 開啟本專案目錄。
-2. 在 Assets 面板對 `assets` 右鍵 → Create → Folder，命名 `scenes`。
-3. 對 `assets/scenes` 右鍵 → Create → Scene，命名 `Slot53`（存成 `assets/scenes/Slot53.scene`）。
-4. Hierarchy 右鍵 → Create → 2D Object → Canvas（若建立的場景已自帶 Canvas 可略過）。
-5. 選取 `Canvas` 節點 → Inspector 的 Add Component → 搜尋並加入 `Slot53App`。
-6. `Ctrl+S` 儲存場景，之後開啟 `Slot53.scene` 點 Preview／Play 即可看到畫面。
-7. `Slot53App.onLoad` 會設定設計解析度 1280×720（SHOW_ALL）並用程式建立全部 UI；免費遊戲面板預設隱藏，可暫時於節點樹開啟 `Sidebar/FreeGamePanel` 的 active 檢視靜態樣式，或之後由 `Slot53App.setFreeGameInfo(...)` 顯示。
+- 素材重新產生：`node tools/generate-assets.mjs`（全部由程式自製，來源與授權見 `assets/textures/ATTRIBUTION.md`）。
+- 在 Cocos Creator 照 `docs/EDITOR-ASSEMBLY.md` 組裝 5 個 prefab（Symbol、TopBar、ControlBar、FreeGamePanel、HelpOverlay）與 `assets/scenes/Slot53.scene` 後，開場景 Preview／Play 即可看到靜態畫面。
+- 免費遊戲面板與說明彈窗預設隱藏；可暫時於節點樹開啟 `FreeGamePanel` 的 active 檢視靜態樣式，或之後由 `Slot53App.setFreeGameInfo(...)` 顯示。
 
 ### 設定檔（單一來源）
 
@@ -89,5 +91,6 @@ npm run simulate -- 20261224    # 指定種子
 - 步驟 0：Cocos Creator 3.8.8 專案環境確認、`.gitignore`、規格文件
 - 步驟 1：骨架與純邏輯
 - 步驟 1.5：數值調整（v1.1 最終數值，模擬達標，無畫面）
-- 步驟 2：靜態畫面（程式生成星空背景、轉輪區、操作列、說明彈窗、符號視覺；尚未串假後端）
+- 步驟 2（已由步驟 2.5 取代）：原本的程式生成靜態 UI 方向作廢
+- 步驟 2.5 前半：PNG 素材、腳本改 prefab 友善（@property）、編輯器組裝清單（prefab/scene 待使用者在編輯器組裝）
 - 步驟 3 起：轉輪演出、免費遊戲流程、音效與 debug 面板、Web 建置與 README 完整化

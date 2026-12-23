@@ -1,11 +1,11 @@
-// 轉輪區：5 欄 × 3 列 SymbolView，提供 setGrid 顯示假後端回傳的盤面
-import { _decorator, Component } from 'cc';
+// 轉輪區：用 Symbol prefab 動態實例化 5 欄 × 3 列 SymbolView
+import { _decorator, Component, instantiate, Node, Prefab } from 'cc';
 import type { Cell } from '../server/types';
 import { BOARD_COLUMNS, BOARD_ROWS, DEFAULT_BET } from '../common/slot53Config';
-import { createUiNode } from '../common/uiKit';
+import { SymbolLibrary } from './SymbolLibrary';
 import { SymbolView } from './SymbolView';
 
-const { ccclass } = _decorator;
+const { ccclass, property } = _decorator;
 
 export const REEL_CELL_SIZE = 150;
 export const REEL_CELL_GAP = 8;
@@ -20,34 +20,53 @@ export function reelGridHeight(): number {
 
 @ccclass('ReelView')
 export class ReelView extends Component {
+  @property(Prefab) symbolPrefab: Prefab | null = null;
+  @property(Node) columnsRoot: Node | null = null;
+  @property(SymbolLibrary) symbolLibrary: SymbolLibrary | null = null;
+
   private symbols: SymbolView[][] = [];
   private built = false;
 
-  build(): void {
+  /** 動態實例化 5×3 Symbol prefab（editor 不預先放格子） */
+  ensureBuilt(): boolean {
     if (this.built) {
-      return;
+      return true;
     }
-    this.built = true;
+    if (!this.symbolPrefab) {
+      console.warn('[ReelView] symbolPrefab 尚未指派');
+      return false;
+    }
+    const root = this.columnsRoot ?? this.node;
     const pitch = REEL_CELL_SIZE + REEL_CELL_GAP;
-    this.symbols = [];
+    const nextSymbols: SymbolView[][] = [];
+
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       const column: SymbolView[] = [];
       for (let row = 0; row < BOARD_ROWS; row += 1) {
+        const node = instantiate(this.symbolPrefab);
+        root.addChild(node);
         const x = (col - (BOARD_COLUMNS - 1) / 2) * pitch;
         const y = ((BOARD_ROWS - 1) / 2 - row) * pitch;
-        const node = createUiNode(`Symbol_${col}_${row}`, this.node, REEL_CELL_SIZE, REEL_CELL_SIZE, x, y);
-        const view = node.addComponent(SymbolView);
-        view.build(REEL_CELL_SIZE);
+        node.setPosition(x, y, 0);
+        const view = node.getComponent(SymbolView);
+        if (!view) {
+          console.warn('[ReelView] symbolPrefab 根節點缺少 SymbolView 元件');
+          return false;
+        }
         column.push(view);
       }
-      this.symbols.push(column);
+      nextSymbols.push(column);
     }
+
+    this.symbols = nextSymbols;
+    this.built = true;
+    return true;
   }
 
-  /** 設定盤面（grid[欄][列]）；bet 用於 MONEY 顯示金額 */
+  /** 設定盤面（grid[欄][列]）；圖示向 SymbolLibrary 取；bet 用於 MONEY 顯示金額 */
   setGrid(grid: Cell[][], bet: number = DEFAULT_BET): void {
-    if (!this.built) {
-      this.build();
+    if (!this.ensureBuilt()) {
+      return;
     }
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       for (let row = 0; row < BOARD_ROWS; row += 1) {
@@ -55,7 +74,8 @@ export class ReelView extends Component {
         if (!cell) {
           continue;
         }
-        this.symbols[col][row].setSymbol(cell, bet);
+        const frame = this.symbolLibrary ? this.symbolLibrary.getFrame(cell.symbol) : null;
+        this.symbols[col][row].setSymbol(cell, frame, bet);
       }
     }
   }

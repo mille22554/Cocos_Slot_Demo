@@ -1,0 +1,633 @@
+// 重新產生《星礦工坊》全部 PNG 素材（全部程式自製，無外部授權素材）
+// 執行：node tools/generate-assets.mjs
+import { deflateSync } from 'node:zlib';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SYMBOL_DIR = join(ROOT, 'assets', 'textures', 'slot53', 'symbols');
+const UI_DIR = join(ROOT, 'assets', 'textures', 'slot53', 'ui');
+mkdirSync(SYMBOL_DIR, { recursive: true });
+mkdirSync(UI_DIR, { recursive: true });
+
+// ── 基本色彩與畫布 ────────────────────────────────────────
+function createCanvas(w, h) {
+  return { w, h, data: new Uint8ClampedArray(w * h * 4) };
+}
+
+function hex(value, alpha = 1) {
+  let h = value.startsWith('#') ? value.slice(1) : value;
+  if (h.length === 8) {
+    const a = parseInt(h.slice(6, 8), 16) / 255;
+    h = h.slice(0, 6);
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), alpha * a];
+  }
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), alpha];
+}
+
+function mixColor(a, b, t) {
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * t),
+    Math.round(a[1] + (b[1] - a[1]) * t),
+    Math.round(a[2] + (b[2] - a[2]) * t),
+    a[3] + (b[3] - a[3]) * t,
+  ];
+}
+
+function clamp01(v) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function blendPixel(canvas, x, y, color, coverage) {
+  if (x < 0 || y < 0 || x >= canvas.w || y >= canvas.h || coverage <= 0) {
+    return;
+  }
+  const a = clamp01(color[3]) * coverage;
+  if (a <= 0) {
+    return;
+  }
+  const idx = (y * canvas.w + x) * 4;
+  const data = canvas.data;
+  const dstA = data[idx + 3] / 255;
+  const outA = a + dstA * (1 - a);
+  if (outA <= 0) {
+    return;
+  }
+  for (let i = 0; i < 3; i += 1) {
+    const src = color[i] / 255;
+    const dst = data[idx + i] / 255;
+    data[idx + i] = Math.round(((src * a + dst * dstA * (1 - a)) / outA) * 255);
+  }
+  data[idx + 3] = Math.round(outA * 255);
+}
+
+// ── SDF 圖形 ──────────────────────────────────────────────
+function sdRoundRect(px, py, x, y, w, h, r) {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const rr = Math.min(r, w / 2, h / 2);
+  const qx = Math.abs(px - cx) - (w / 2 - rr);
+  const qy = Math.abs(py - cy) - (h / 2 - rr);
+  const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
+  return outside + Math.min(Math.max(qx, qy), 0) - rr;
+}
+
+function sdCircle(px, py, cx, cy, radius) {
+  return Math.hypot(px - cx, py - cy) - radius;
+}
+
+function sdEllipse(px, py, cx, cy, rx, ry, rot) {
+  const cos = Math.cos(-rot);
+  const sin = Math.sin(-rot);
+  const dx = px - cx;
+  const dy = py - cy;
+  const lx = dx * cos - dy * sin;
+  const ly = dx * sin + dy * cos;
+  const k = Math.hypot(lx / rx, ly / ry);
+  return (k - 1) * Math.min(rx, ry);
+}
+
+function fillSdf(canvas, bbox, sdfFn, color) {
+  const x0 = Math.max(0, Math.floor(bbox.minX));
+  const y0 = Math.max(0, Math.floor(bbox.minY));
+  const x1 = Math.min(canvas.w - 1, Math.ceil(bbox.maxX));
+  const y1 = Math.min(canvas.h - 1, Math.ceil(bbox.maxY));
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = x0; x <= x1; x += 1) {
+      const d = sdfFn(x + 0.5, y + 0.5);
+      const coverage = clamp01(0.5 - d);
+      if (coverage > 0) {
+        blendPixel(canvas, x, y, color, coverage);
+      }
+    }
+  }
+}
+
+function strokeSdf(canvas, bbox, sdfFn, width, color) {
+  const half = width / 2;
+  fillSdf(canvas, bbox, (px, py) => Math.abs(sdfFn(px, py)) - half, color);
+}
+
+function fillRoundRect(canvas, x, y, w, h, r, color) {
+  fillSdf(
+    canvas,
+    { minX: x - 2, minY: y - 2, maxX: x + w + 2, maxY: y + h + 2 },
+    (px, py) => sdRoundRect(px, py, x, y, w, h, r),
+    color,
+  );
+}
+
+function strokeRoundRect(canvas, x, y, w, h, r, width, color) {
+  strokeSdf(
+    canvas,
+    { minX: x - width - 2, minY: y - width - 2, maxX: x + w + width + 2, maxY: y + h + width + 2 },
+    (px, py) => sdRoundRect(px, py, x, y, w, h, r),
+    width,
+    color,
+  );
+}
+
+function fillRoundRectGradient(canvas, x, y, w, h, r, topColor, bottomColor) {
+  const x0 = Math.max(0, Math.floor(x - 2));
+  const y0 = Math.max(0, Math.floor(y - 2));
+  const x1 = Math.min(canvas.w - 1, Math.ceil(x + w + 2));
+  const y1 = Math.min(canvas.h - 1, Math.ceil(y + h + 2));
+  for (let py = y0; py <= y1; py += 1) {
+    const t = clamp01((py + 0.5 - y) / h);
+    const color = mixColor(topColor, bottomColor, t);
+    for (let px = x0; px <= x1; px += 1) {
+      const d = sdRoundRect(px + 0.5, py + 0.5, x, y, w, h, r);
+      const coverage = clamp01(0.5 - d);
+      if (coverage > 0) {
+        blendPixel(canvas, px, py, color, coverage);
+      }
+    }
+  }
+}
+
+function fillCircle(canvas, cx, cy, radius, color) {
+  fillSdf(
+    canvas,
+    { minX: cx - radius - 2, minY: cy - radius - 2, maxX: cx + radius + 2, maxY: cy + radius + 2 },
+    (px, py) => sdCircle(px, py, cx, cy, radius),
+    color,
+  );
+}
+
+function strokeCircle(canvas, cx, cy, radius, width, color) {
+  strokeSdf(
+    canvas,
+    { minX: cx - radius - width - 2, minY: cy - radius - width - 2, maxX: cx + radius + width + 2, maxY: cy + radius + width + 2 },
+    (px, py) => sdCircle(px, py, cx, cy, radius),
+    width,
+    color,
+  );
+}
+
+function drawEllipse(canvas, cx, cy, rx, ry, rot, color, strokeWidth = 0) {
+  const bound = Math.max(rx, ry) + strokeWidth + 2;
+  const bbox = { minX: cx - bound, minY: cy - bound, maxX: cx + bound, maxY: cy + bound };
+  if (strokeWidth > 0) {
+    strokeSdf(canvas, bbox, (px, py) => sdEllipse(px, py, cx, cy, rx, ry, rot), strokeWidth, color);
+  } else {
+    fillSdf(canvas, bbox, (px, py) => sdEllipse(px, py, cx, cy, rx, ry, rot), color);
+  }
+}
+
+function pointInPolygon(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+    const xi = pts[i][0];
+    const yi = pts[i][1];
+    const xj = pts[j][0];
+    const yj = pts[j][1];
+    const intersect = yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi;
+    if (intersect) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function fillPolygon(canvas, points, color, samples = 3) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of points) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  }
+  const x0 = Math.max(0, Math.floor(minX));
+  const y0 = Math.max(0, Math.floor(minY));
+  const x1 = Math.min(canvas.w - 1, Math.ceil(maxX));
+  const y1 = Math.min(canvas.h - 1, Math.ceil(maxY));
+  const total = samples * samples;
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = x0; x <= x1; x += 1) {
+      let hits = 0;
+      for (let sy = 0; sy < samples; sy += 1) {
+        for (let sx = 0; sx < samples; sx += 1) {
+          const px = x + (sx + 0.5) / samples;
+          const py = y + (sy + 0.5) / samples;
+          if (pointInPolygon(px, py, points)) {
+            hits += 1;
+          }
+        }
+      }
+      if (hits > 0) {
+        blendPixel(canvas, x, y, color, hits / total);
+      }
+    }
+  }
+}
+
+function strokeLine(canvas, x1, y1, x2, y2, width, color) {
+  const half = width / 2;
+  const minX = Math.min(x1, x2) - half - 2;
+  const minY = Math.min(y1, y2) - half - 2;
+  const maxX = Math.max(x1, x2) + half + 2;
+  const maxY = Math.max(y1, y2) + half + 2;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy || 1;
+  fillSdf(
+    canvas,
+    { minX, minY, maxX, maxY },
+    (px, py) => {
+      const t = clamp01(((px - x1) * dx + (py - y1) * dy) / lenSq);
+      return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t)) - half;
+    },
+    color,
+  );
+}
+
+function fillStar(canvas, cx, cy, outer, inner, points, rotation, color) {
+  const pts = [];
+  for (let i = 0; i < points * 2; i += 1) {
+    const r = i % 2 === 0 ? outer : inner;
+    const a = rotation + (Math.PI * i) / points;
+    pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+  }
+  fillPolygon(canvas, pts, color);
+}
+
+function sparkle(canvas, cx, cy, size, color) {
+  fillPolygon(
+    canvas,
+    [
+      [cx, cy - size],
+      [cx + size * 0.24, cy - size * 0.24],
+      [cx + size, cy],
+      [cx + size * 0.24, cy + size * 0.24],
+      [cx, cy + size],
+      [cx - size * 0.24, cy + size * 0.24],
+      [cx - size, cy],
+      [cx - size * 0.24, cy - size * 0.24],
+    ],
+    color,
+  );
+}
+
+// ── PNG 編碼 ──────────────────────────────────────────────
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buffer.length; i += 1) {
+    crc = CRC_TABLE[(crc ^ buffer[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const typeBuf = Buffer.from(type, 'ascii');
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
+  return Buffer.concat([length, typeBuf, data, crcBuf]);
+}
+
+function encodePng(canvas) {
+  const { w, h, data } = canvas;
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y += 1) {
+    const rowStart = y * (w * 4 + 1);
+    raw[rowStart] = 0;
+    for (let x = 0; x < w * 4; x += 1) {
+      raw[rowStart + 1 + x] = data[y * w * 4 + x];
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw, { level: 9 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+function savePng(canvas, filePath) {
+  writeFileSync(filePath, encodePng(canvas));
+  console.log(`wrote ${filePath.slice(ROOT.length + 1)} (${canvas.w}x${canvas.h})`);
+}
+
+// ── 符號圖示共同底座 ──────────────────────────────────────
+function drawSymbolCard(canvas, palette) {
+  fillRoundRectGradient(canvas, 8, 8, 240, 240, 48, hex(palette.top), hex(palette.bottom));
+  strokeRoundRect(canvas, 8, 8, 240, 240, 48, palette.borderWidth ?? 8, hex(palette.border));
+  // 內側細框與上方反光
+  strokeRoundRect(canvas, 20, 20, 216, 216, 36, 2, hex('#FFFFFF', 0.22));
+  fillRoundRect(canvas, 30, 24, 196, 34, 17, hex('#FFFFFF', 0.10));
+  // 下方文字底板（nameLabel / amountLabel 疊在這塊深色底板上）
+  fillRoundRect(canvas, 26, 158, 204, 72, 24, hex('#050818', 0.58));
+  strokeRoundRect(canvas, 26, 158, 204, 72, 24, 2, hex('#FFFFFF', 0.14));
+}
+
+const SYMBOL_PALETTES = {
+  PLANET: { top: '#8B6BFF', bottom: '#4E33B8', border: '#B6A4FF' },
+  SHIP: { top: '#3F7AE8', bottom: '#1E3F9E', border: '#8FC0FF' },
+  ROVER: { top: '#18A67F', bottom: '#0A6650', border: '#6FE8C8' },
+  DRILL: { top: '#F08A2C', bottom: '#A84C08', border: '#FFC287' },
+  CRYSTAL: { top: '#2CC6E8', bottom: '#0B7E9B', border: '#9BECFF' },
+  GOLD: { top: '#E8B626', bottom: '#9C6E00', border: '#FFE88F' },
+  SILVER: { top: '#A7B6C9', bottom: '#66758B', border: '#E2ECF7' },
+  COPPER: { top: '#B87548', bottom: '#6E3E22', border: '#E6B18A' },
+  WILD: { top: '#E02B78', bottom: '#8E0E45', border: '#FFE066', borderWidth: 12 },
+  SCATTER: { top: '#5446D8', bottom: '#281F8A', border: '#5CE1FF', borderWidth: 12 },
+  MONEY: { top: '#2DA052', bottom: '#14612E', border: '#F5D34C', borderWidth: 10 },
+};
+
+function drawPlanet(canvas) {
+  drawEllipse(canvas, 128, 102, 86, 27, -0.36, hex('#FFE08A'), 11);
+  fillCircle(canvas, 128, 86, 48, hex('#B9A8FF'));
+  fillCircle(canvas, 112, 68, 19, hex('#E4DCFF', 0.7));
+  fillCircle(canvas, 148, 98, 8, hex('#7C62D8', 0.75));
+  fillCircle(canvas, 118, 108, 6, hex('#7C62D8', 0.7));
+  fillCircle(canvas, 136, 74, 4, hex('#7C62D8', 0.6));
+  sparkle(canvas, 190, 46, 13, hex('#FFFFFF', 0.95));
+  sparkle(canvas, 66, 58, 8, hex('#FFE88F', 0.9));
+}
+
+function drawShip(canvas) {
+  fillPolygon(canvas, [[128, 34], [158, 94], [150, 140], [106, 140], [98, 94]], hex('#EAF4FF'));
+  fillPolygon(canvas, [[128, 34], [142, 78], [114, 78]], hex('#9FD4FF'));
+  fillPolygon(canvas, [[104, 100], [58, 142], [98, 144]], hex('#7FB0FF'));
+  fillPolygon(canvas, [[152, 100], [198, 142], [158, 144]], hex('#7FB0FF'));
+  fillRoundRect(canvas, 104, 138, 48, 14, 6, hex('#2B4C8F'));
+  fillPolygon(canvas, [[110, 152], [146, 152], [128, 194]], hex('#FFB067'));
+  fillPolygon(canvas, [[119, 152], [137, 152], [128, 176]], hex('#FFE88F'));
+  fillCircle(canvas, 128, 82, 17, hex('#0B2A66'));
+  fillCircle(canvas, 128, 82, 13, hex('#5CE1FF'));
+  fillCircle(canvas, 123, 77, 5, hex('#FFFFFF', 0.85));
+  fillCircle(canvas, 96, 124, 4, hex('#FFFFFF', 0.6));
+  fillCircle(canvas, 160, 124, 4, hex('#FFFFFF', 0.6));
+}
+
+function drawRover(canvas) {
+  // 天線
+  strokeLine(canvas, 160, 82, 182, 44, 5, hex('#C9D4E3'));
+  fillCircle(canvas, 182, 44, 8, hex('#FFE066'));
+  // 車體
+  fillRoundRect(canvas, 68, 80, 120, 56, 14, hex('#EAF4FF'));
+  fillRoundRect(canvas, 78, 88, 100, 10, 5, hex('#12B88A'));
+  fillRoundRect(canvas, 88, 62, 44, 26, 8, hex('#B9CFE0'));
+  fillCircle(canvas, 128, 108, 13, hex('#2D3E58'));
+  fillCircle(canvas, 128, 108, 6, hex('#5CE1FF'));
+  fillRoundRect(canvas, 70, 126, 116, 10, 4, hex('#4E6A78'));
+  // 輪子
+  fillCircle(canvas, 88, 140, 25, hex('#1B2438'));
+  fillCircle(canvas, 88, 140, 12, hex('#8FA3B8'));
+  fillCircle(canvas, 168, 140, 25, hex('#1B2438'));
+  fillCircle(canvas, 168, 140, 12, hex('#8FA3B8'));
+  sparkle(canvas, 190, 70, 9, hex('#FFFFFF', 0.85));
+}
+
+function drawDrill(canvas) {
+  fillRoundRect(canvas, 86, 40, 84, 36, 12, hex('#E2ECF7'));
+  fillCircle(canvas, 106, 58, 6, hex('#7B8AA0'));
+  fillCircle(canvas, 150, 58, 6, hex('#7B8AA0'));
+  fillRoundRect(canvas, 112, 74, 32, 20, 4, hex('#B8C7D9'));
+  fillPolygon(canvas, [[94, 92], [162, 92], [144, 168], [128, 198], [112, 168]], hex('#FFC287'));
+  fillPolygon(canvas, [[98, 106], [158, 106], [153, 122], [101, 122]], hex('#C96A16'));
+  fillPolygon(canvas, [[104, 130], [153, 130], [146, 148], [109, 148]], hex('#C96A16'));
+  fillPolygon(canvas, [[112, 154], [144, 154], [136, 172], [120, 172]], hex('#C96A16'));
+  strokeLine(canvas, 110, 102, 122, 178, 4, hex('#FFFFFF', 0.4));
+  sparkle(canvas, 182, 56, 12, hex('#FFE88F', 0.95));
+  sparkle(canvas, 74, 82, 8, hex('#FFFFFF', 0.85));
+}
+
+function drawCrystal(canvas) {
+  fillPolygon(canvas, [[82, 64], [104, 96], [98, 152], [66, 152], [60, 98]], hex('#5ED3F0'));
+  fillPolygon(canvas, [[82, 64], [92, 96], [88, 152], [76, 152], [72, 96]], hex('#C9F6FF', 0.8));
+  fillPolygon(canvas, [[174, 64], [196, 98], [190, 152], [158, 152], [152, 96]], hex('#5ED3F0'));
+  fillPolygon(canvas, [[174, 64], [184, 98], [180, 152], [168, 152], [164, 96]], hex('#C9F6FF', 0.8));
+  fillPolygon(canvas, [[128, 32], [154, 82], [148, 152], [108, 152], [102, 82]], hex('#9BECFF'));
+  fillPolygon(canvas, [[128, 32], [102, 82], [108, 152], [128, 152]], hex('#E8FBFF', 0.55));
+  fillPolygon(canvas, [[128, 32], [154, 82], [148, 152], [128, 152]], hex('#5ED3F0', 0.55));
+  sparkle(canvas, 188, 44, 11, hex('#FFFFFF', 0.95));
+  sparkle(canvas, 66, 52, 8, hex('#C9F6FF', 0.9));
+}
+
+function drawOre(canvas, main, light, dark) {
+  fillPolygon(canvas, [[70, 128], [84, 86], [124, 64], [166, 78], [184, 116], [164, 150], [104, 152], [78, 142]], hex(main));
+  fillPolygon(canvas, [[84, 86], [124, 64], [166, 78], [144, 106], [106, 108]], hex(light));
+  fillPolygon(canvas, [[166, 78], [184, 116], [164, 150], [144, 106]], hex(dark, 0.85));
+  fillPolygon(canvas, [[78, 142], [106, 108], [144, 106], [164, 150], [104, 152]], hex(dark, 0.35));
+  fillCircle(canvas, 188, 136, 22, hex(light));
+  fillCircle(canvas, 190, 140, 14, hex(dark, 0.45));
+  fillCircle(canvas, 70, 146, 15, hex(dark));
+  strokeLine(canvas, 104, 84, 128, 76, 5, hex('#FFFFFF', 0.5));
+  sparkle(canvas, 66, 62, 12, hex('#FFFFFF', 0.95));
+  sparkle(canvas, 186, 56, 10, hex('#FFE88F', 0.9));
+  sparkle(canvas, 204, 92, 6, hex('#FFFFFF', 0.8));
+}
+
+function drawWild(canvas) {
+  fillStar(canvas, 128, 92, 70, 30, 8, Math.PI / 8, hex('#FFE066', 0.9));
+  strokeCircle(canvas, 128, 92, 54, 7, hex('#FFE066'));
+  fillCircle(canvas, 128, 92, 42, hex('#FF4D94'));
+  fillCircle(canvas, 128, 92, 28, hex('#FFC1DC'));
+  fillCircle(canvas, 128, 92, 14, hex('#FFFFFF'));
+  sparkle(canvas, 188, 44, 12, hex('#FFE066', 0.95));
+  sparkle(canvas, 66, 52, 9, hex('#FFFFFF', 0.9));
+  sparkle(canvas, 196, 132, 8, hex('#FFE066', 0.85));
+}
+
+function drawScatter(canvas) {
+  fillCircle(canvas, 128, 92, 46, hex('#1A1466'));
+  strokeCircle(canvas, 128, 92, 64, 10, hex('#5CE1FF'));
+  strokeCircle(canvas, 128, 92, 48, 5, hex('#B7F4FF'));
+  drawEllipse(canvas, 128, 92, 36, 23, 0.5, hex('#8B7BFF'), 6);
+  drawEllipse(canvas, 132, 94, 25, 15, -0.6, hex('#5CE1FF'), 6);
+  fillCircle(canvas, 128, 92, 13, hex('#E6FEFF'));
+  sparkle(canvas, 188, 42, 12, hex('#5CE1FF', 0.95));
+  sparkle(canvas, 64, 54, 9, hex('#B7F4FF', 0.9));
+  sparkle(canvas, 198, 136, 8, hex('#FFFFFF', 0.85));
+}
+
+function drawMoney(canvas) {
+  fillCircle(canvas, 128, 88, 56, hex('#F5C531'));
+  strokeCircle(canvas, 128, 88, 56, 7, hex('#B98500'));
+  strokeCircle(canvas, 128, 88, 46, 4, hex('#FFE88F'));
+  fillStar(canvas, 128, 88, 31, 13, 5, -Math.PI / 2, hex('#A66E00'));
+  fillCircle(canvas, 108, 64, 10, hex('#FFFFFF', 0.4));
+  sparkle(canvas, 190, 44, 12, hex('#FFFFFF', 0.95));
+  sparkle(canvas, 66, 58, 8, hex('#FFE88F', 0.9));
+  sparkle(canvas, 196, 134, 8, hex('#FFE88F', 0.85));
+}
+
+// ── 符號圖示輸出 ──────────────────────────────────────────
+const SYMBOL_BUILDERS = {
+  PLANET: drawPlanet,
+  SHIP: drawShip,
+  ROVER: drawRover,
+  DRILL: drawDrill,
+  CRYSTAL: drawCrystal,
+  GOLD: (c) => drawOre(c, '#F2C230', '#FFE88F', '#B98500'),
+  SILVER: (c) => drawOre(c, '#C9D4E3', '#F4F8FF', '#8796AB'),
+  COPPER: (c) => drawOre(c, '#D98A55', '#F2BE98', '#9A5C33'),
+  WILD: drawWild,
+  SCATTER: drawScatter,
+  MONEY: drawMoney,
+};
+
+for (const [symbol, builder] of Object.entries(SYMBOL_BUILDERS)) {
+  const canvas = createCanvas(256, 256);
+  drawSymbolCard(canvas, SYMBOL_PALETTES[symbol]);
+  builder(canvas);
+  savePng(canvas, join(SYMBOL_DIR, `symbol_${symbol.toLowerCase()}.png`));
+}
+
+// ── UI：背景星空 1280×720 ─────────────────────────────────
+function buildBackground() {
+  const width = 1280;
+  const height = 720;
+  const canvas = createCanvas(width, height);
+  const top = hex('#050917');
+  const bottom = hex('#0B1634');
+  for (let y = 0; y < height; y += 1) {
+    const t = y / (height - 1);
+    const base = mixColor(top, bottom, t);
+    for (let x = 0; x < width; x += 1) {
+      // 淡淡的星雲色偏（左上藍紫、右下深藍）
+      const glow1 = Math.exp(-(((x - 240) ** 2) / (2 * 260 ** 2) + ((y - 180) ** 2) / (2 * 170 ** 2)));
+      const glow2 = Math.exp(-(((x - 1040) ** 2) / (2 * 300 ** 2) + ((y - 560) ** 2) / (2 * 190 ** 2)));
+      const r = Math.min(255, base[0] + glow1 * 18 + glow2 * 6);
+      const g = Math.min(255, base[1] + glow1 * 14 + glow2 * 12);
+      const b = Math.min(255, base[2] + glow1 * 46 + glow2 * 34);
+      const idx = (y * width + x) * 4;
+      canvas.data[idx] = r;
+      canvas.data[idx + 1] = g;
+      canvas.data[idx + 2] = b;
+      canvas.data[idx + 3] = 255;
+    }
+  }
+  let state = 0x5f3759df;
+  const rand = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  const colors = ['#FFFFFF', '#CFE0FF', '#FFE9B0', '#A9C2FF'];
+  for (let i = 0; i < 260; i += 1) {
+    const x = rand() * width;
+    const y = rand() * height;
+    const radius = 0.6 + rand() * 2.1;
+    const alpha = 0.28 + rand() * 0.62;
+    const color = hex(colors[Math.floor(rand() * colors.length)], alpha);
+    fillCircle(canvas, x, y, radius, color);
+  }
+  // 幾顆較亮的星星加十字閃光
+  for (let i = 0; i < 7; i += 1) {
+    const x = 60 + rand() * (width - 120);
+    const y = 40 + rand() * (height - 80);
+    sparkle(canvas, x, y, 5 + rand() * 4, hex('#FFFFFF', 0.85));
+  }
+  return canvas;
+}
+savePng(buildBackground(), join(UI_DIR, 'bg_stars.png'));
+
+// ── UI：9-slice 面板與按鈕 ────────────────────────────────
+function makePanel(fileName, size, radius, fillTop, fillBottom, border, borderWidth) {
+  const canvas = createCanvas(size, size);
+  const inset = borderWidth / 2 + 1;
+  fillRoundRectGradient(canvas, inset, inset, size - inset * 2, size - inset * 2, radius, hex(fillTop), hex(fillBottom));
+  strokeRoundRect(canvas, inset, inset, size - inset * 2, size - inset * 2, radius, borderWidth, hex(border));
+  savePng(canvas, join(UI_DIR, fileName));
+}
+
+makePanel('panel_panel.png', 96, 20, '#141F45', '#0C1430', '#2A3A6B', 3);
+makePanel('panel_alt.png', 96, 20, '#17244D', '#101A3A', '#2A3A6B', 3);
+makePanel('panel_frame.png', 128, 34, '#0E1838', '#080E24', '#E0B64A', 8);
+makePanel('panel_overlay.png', 96, 22, '#101A3C', '#0A1128', '#455CA0', 3);
+
+function makeButton(fileName, radius, fillTop, fillBottom, border, borderWidth) {
+  const size = 96;
+  const canvas = createCanvas(size, size);
+  const inset = borderWidth / 2 + 1;
+  fillRoundRectGradient(canvas, inset, inset, size - inset * 2, size - inset * 2, radius, hex(fillTop), hex(fillBottom));
+  strokeRoundRect(canvas, inset, inset, size - inset * 2, size - inset * 2, radius, borderWidth, hex(border));
+  fillRoundRect(canvas, 14, 8, size - 28, 18, 9, hex('#FFFFFF', 0.09));
+  savePng(canvas, join(UI_DIR, fileName));
+}
+
+makeButton('button_normal.png', 18, '#22356E', '#16244F', '#3E58A8', 3);
+makeButton('button_pressed.png', 18, '#141F45', '#0D1633', '#6B86D9', 3);
+makeButton('button_disabled.png', 18, '#1A2238', '#131A2C', '#262F48', 2);
+makeButton('button_primary_normal.png', 20, '#F2C452', '#D9A01F', '#FFE08A', 4);
+makeButton('button_primary_pressed.png', 20, '#D9A01F', '#B88212', '#FFF0B8', 4);
+makeButton('button_primary_disabled.png', 20, '#3B3220', '#2A2316', '#5A4C2A', 2);
+
+// ── UI：高亮框 256×256（透明中心）─────────────────────────
+function buildHighlight() {
+  const size = 256;
+  const canvas = createCanvas(size, size);
+  const cx = 128;
+  const cy = 128;
+  const half = 110;
+  const radius = 42;
+  const sdf = (px, py) => sdRoundRect(px, py, cx - half, cy - half, half * 2, half * 2, radius);
+  // 外發光（由外往內疊加）
+  for (let i = 0; i < 6; i += 1) {
+    const spread = 16 - i * 2.5;
+    fillSdf(
+      canvas,
+      { minX: 0, minY: 0, maxX: size, maxY: size },
+      (px, py) => Math.abs(sdf(px, py) + spread * 0.4) - spread * 0.75,
+      hex('#FFE066', 0.08),
+    );
+  }
+  strokeSdf(canvas, { minX: 0, minY: 0, maxX: size, maxY: size }, sdf, 10, hex('#FFE066', 0.95));
+  strokeSdf(canvas, { minX: 0, minY: 0, maxX: size, maxY: size }, (px, py) => sdf(px, py) + 2, 2, hex('#FFFFFF', 0.85));
+  savePng(canvas, join(UI_DIR, 'highlight_frame.png'));
+}
+buildHighlight();
+
+// ── UI：進度條底與填充 48×16（9-slice border 8）──────────
+function buildProgress(fileName, top, bottom, border) {
+  const canvas = createCanvas(48, 16);
+  fillRoundRectGradient(canvas, 1, 1, 46, 14, 7, hex(top), hex(bottom));
+  strokeRoundRect(canvas, 1, 1, 46, 14, 7, 2, hex(border));
+  savePng(canvas, join(UI_DIR, fileName));
+}
+buildProgress('progress_bar_bg.png', '#1F2C55', '#172042', '#2A3A6B');
+buildProgress('progress_fill.png', '#6BF0AE', '#3BC985', '#8FF7C4');
+
+// ── UI：遮罩 64×64（半透明黑）────────────────────────────
+{
+  const canvas = createCanvas(64, 64);
+  for (let y = 0; y < 64; y += 1) {
+    for (let x = 0; x < 64; x += 1) {
+      const idx = (y * 64 + x) * 4;
+      canvas.data[idx] = 0;
+      canvas.data[idx + 1] = 0;
+      canvas.data[idx + 2] = 0;
+      canvas.data[idx + 3] = 195;
+    }
+  }
+  savePng(canvas, join(UI_DIR, 'mask.png'));
+}
+
+console.log('done.');

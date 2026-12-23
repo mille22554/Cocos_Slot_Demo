@@ -1,7 +1,7 @@
-# 5×3 老虎機 Demo — 實作規格 v1.1
+# 5×3 老虎機 Demo — 實作規格 v1.2
 
-日期：2026-12-23（v1.1 數值調整）
-狀態：步驟 0、1、1.5 完成。主題、音效、repo 名稱為預設值，開工前可改，開工後不中途換。
+日期：2026-12-23（v1.1 數值調整；v1.2 視覺改為全 prefab + PNG）
+狀態：步驟 0、1、1.5 完成；步驟 2 由 2.5 取代（2.5 前半素材／腳本／組裝清單完成，prefab 與主場景由使用者在編輯器組裝）。
 
 ## 預設值（未另外指定就照這個）
 
@@ -9,6 +9,7 @@
 - 音效：WebAudio 程序化合成，不用音檔。
 - Repo 名稱建議：`cocos-machine-demos`，第一款完成就公開。
 - 引擎：Cocos Creator 3.8.8 + TypeScript，Web 版優先，設計解析度 1280×720 橫向。
+- 視覺：全 prefab + PNG（正式專案做法）。PNG 素材由腳本程式生成、放 `assets/textures/slot53/`；靜態 UI 不程式生成，prefab / scene 由編輯器組裝，不手寫序列化檔；組裝清單見 `docs/EDITOR-ASSEMBLY.md`。
 
 ## 邊界（不可違反）
 
@@ -24,16 +25,22 @@
 ### 模組切分
 
 ```
-assets/scripts/
-  common/    共用：設定檔（slot53Config.ts）、狀態機基底、事件、音效合成、操作列 UI
-  server/    假後端：RNG、盤面生成、判定、錢包、免費遊戲狀態（禁止 import cc）
-  slot53/    本款前端：轉輪演出、中獎演出、畫面流程
-tests/       純邏輯測試（Node 執行，不依賴 Cocos）
-docs/        本規格與後續規格
+assets/
+  scripts/
+    common/    共用：設定檔（slot53Config.ts）、配色（theme.ts）、純工具（uiKit.ts）、狀態機基底、事件、音效合成、操作列 UI
+    server/    假後端：RNG、盤面生成、判定、錢包、免費遊戲狀態（禁止 import cc）
+    slot53/    本款前端：Slot53App、ReelView、SymbolView、SymbolLibrary、TopBar、ControlBar、HelpOverlay、FreeGamePanel
+  prefabs/slot53/  prefab：Symbol、TopBar、ControlBar、FreeGamePanel、HelpOverlay
+  scenes/     主場景：Slot53.scene
+  textures/slot53/ PNG 素材（symbols/、ui/）與 ATTRIBUTION.md
+tools/        素材產生腳本（generate-assets.mjs，可重跑）
+tests/        純邏輯測試（Node 執行，不依賴 Cocos）
+docs/         本規格、組裝清單與後續規格
 ```
 
 - 遊戲設定檔集中於 `assets/scripts/common/slot53Config.ts`，前端、假後端與測試共用同一份。
 - `server/` 不得依賴 `slot53/`（前端目錄），也不得 import `cc`，確保判定邏輯可獨立測試、之後可搬到真後端。
+- `slot53/` 腳本以 `@property` 參照 prefab 節點／元件，不再程式生成靜態 UI 節點；`common/uiKit.ts` 只留格式化等純工具。
 - 前端不得計算中獎、不得自行加減餘額；所有金額以假後端回傳為準。
 - 之後 5×5 與捕魚機沿用 `common/` 與 `server/` 的介面形狀，本款先把介面定好。
 
@@ -154,20 +161,28 @@ interface SpinResult {
 
 ## 畫面與演出
 
-### 版面（1280×720）
+### 版面（1280×720，v1.2 沿用步驟 2 配置）
 
 - 上方：遊戲名、餘額、下注、贏分。
-- 中央：5×3 轉輪區，格子約 150×150，間距一致，機台外框感。
+- 中央偏左：5×3 轉輪區，格子約 150×150（實際 150×150、間距 8），機台外框感。
 - 下方操作列：下注 -/+、開始大按鈕、自動、加速開關、音效開關、說明（賠付表）按鈕。
-- 右側或上方角落：免費遊戲資訊（剩餘次數、倍率、進度條、累積贏分），僅免費遊戲期間顯示。
-- 背景：深色星空（程式生成星點），不依賴圖片素材。
+- 右側欄（約 260 寬）：免費遊戲資訊（剩餘次數、倍率、進度條、累積贏分，預設隱藏）＋目前下注與線注說明小字。
+- 背景：深色星空 PNG（`ui/bg_stars.png`，固定星點，不依賴外部素材）。
 
-### 符號視覺（v1 程式生成）
+### 視覺原則（v1.2：全 prefab + PNG）
 
-- 每種符號：圓角矩形底色 + 簡單圖形或大字標籤 + 名稱小字，顏色彼此可辨識。
-- MONEY 符號顯示金額數字；WILD／SCATTER 用醒目邊框與標籤。
-- 符號做成可替換的 SymbolView 元件，之後換美術素材不動邏輯與演出流程。
-- 不下載來路不明素材；若之後用免費素材，repo 附來源與授權清單。
+- 靜態 UI 全部用 prefab + PNG 組裝，Cocos 腳本以 `@property` 參照節點／元件，不在程式生成靜態 UI 節點；prefab 與 scene 由編輯器產生，不手寫序列化檔（組裝步驟見 `docs/EDITOR-ASSEMBLY.md`）。
+- UI 圖檔放 `assets/textures/slot53/ui/`：背景星空、面板（9-slice）、按鈕 normal／pressed／disabled（9-slice，另含主要按鈕金色組）、高亮框、進度條底／填充、遮罩；配色集中於 `assets/scripts/common/theme.ts`。
+- 按鈕事件全部在程式碼綁定（`Button.EventType.CLICK`），不使用編輯器 Click Events；按鈕以 `Button` 的 SPRITE transition 切換 normal／pressed／disabled 圖。
+- 例外（保留動態生成）：ReelView 以 Symbol prefab 動態 `instantiate` 5×3 格；HelpOverlay 的賠付表／連線小圖／規則內容列依 `slot53Config.ts` 動態生成，框架與標題為 prefab 靜態節點。
+- 11 種符號圖示放 `assets/textures/slot53/symbols/`，透明底 256×256，風格一致。
+
+### 符號視覺（v1.2：PNG + Symbol prefab）
+
+- `Symbol.prefab`：`SymbolView` 以 `@property` 參照 icon（Sprite）、nameLabel、amountLabel、highlight（Node）；`setSymbol(cell, spriteFrame, bet?)`、`setHighlight(on/off)` 介面固定。
+- `SymbolLibrary` 元件集中 11 個符號 SpriteFrame（欄位名對應符號），提供 `getFrame(symbol)`；ReelView 的 `setGrid` 向 SymbolLibrary 取圖。
+- WILD 顯示「WILD／核心能源」、SCATTER 顯示「SCATTER／傳送門」，邊框醒目；MONEY 顯示「星幣」與金額數字（amountLabel），其他符號顯示中文名稱。
+- 所有素材來源與授權寫在 `assets/textures/ATTRIBUTION.md`；11 符號與 UI 圖檔皆由 `tools/generate-assets.mjs` 程式自製，可重跑，不使用授權不明素材。
 
 ### 轉輪演出
 
@@ -197,6 +212,7 @@ interface SpinResult {
 ### 說明／賠付表
 
 - 彈窗顯示：連線圖（10 線）、符號賠付表、SCATTER／免費遊戲規則、收集與倍率規則。內容從設定檔讀，不寫死兩份。
+- v1.2：`HelpOverlay.prefab` 提供框架、標題、遮罩與關閉按鈕（prefab 靜態節點）；連線小圖、賠付表與規則文字由 `HelpOverlay` 依 `slot53Config.ts` 動態生成到三個內容容器。開啟時底層按鈕不可點。
 
 ### Debug 模式
 
@@ -250,7 +266,11 @@ interface SpinResult {
 - **步驟 0**：確認專案環境。需要一個 Cocos Creator 3.8.8 空白專案；若目前目錄不是，先停下來回報，由使用者建立專案後再繼續。確認 git 已初始化。
 - **步驟 1**：骨架與純邏輯。目錄結構、設定檔（符號／賠付／權重／連線）、RNG、判定、假後端、錢包、免費遊戲狀態、邏輯測試全綠。不做畫面。
 - **步驟 1.5**：數值調整。依模擬結果微調數值（可調：符號權重、賠付表、星幣金額與權重、進度門檻 4–6、倍率上限 5–10、免費次數 8/12/15 上下各 2），機制不改。目標（兩個種子各 10 萬局基本局，免費派彩計入分子、分母只計基本局下注）：總 RTP 88–102%、基本局 RTP 55–75%、免費觸發率 1.8–2.8%、任意中獎率 30–45%、平均每次免費遊戲總贏 6–14 倍總下注。最終數值寫回本規格與 README。
-- **步驟 2**：靜態畫面。場景版面、符號視覺、操作列、餘額／下注／贏分顯示、說明彈窗。先能顯示固定盤面。
+- **步驟 2（已由步驟 2.5 取代）**：原「程式生成靜態 UI」方向作廢。
+- **步驟 2.5**：全 prefab + PNG 靜態畫面（取代步驟 2）。
+  - 前半（本次）：PNG 素材（`assets/textures/slot53/`，含 `ATTRIBUTION.md` 與 `tools/generate-assets.mjs`）、腳本改 `@property` 參照（移除程式生成靜態 UI、SymbolLibrary、ReelView 動態實例化 Symbol prefab）、`docs/EDITOR-ASSEMBLY.md` 組裝清單。
+  - 後半（使用者在 Cocos Creator 編輯器）：照清單組裝 `assets/prefabs/slot53/*.prefab` 與 `assets/scenes/Slot53.scene` 並實測；不手寫序列化檔。
+  - 範圍：只做靜態畫面與既有 UI 互動（下注切換、開關保存、說明彈窗），不串假後端、不做轉輪演出。
 - **步驟 3**：轉輪演出與基本流程。串假後端、停輪、期待演出、連線高亮、贏分跳字、收集演出、大獎分級。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
@@ -261,6 +281,7 @@ interface SpinResult {
 ## 完成標準（v1 可公開）
 
 - 能完整玩：下注、轉輪、連線派彩、收集、免費遊戲進出與再觸發、自動、加速、說明、補點。
+- 視覺為全 prefab + PNG：`assets/prefabs/slot53/*.prefab`、`assets/scenes/Slot53.scene` 由編輯器組裝完成，素材授權清單齊全。
 - 邏輯測試全綠，模擬 RTP 在目標範圍並記錄。
 - Web 建置可開啟遊玩，1280×720 與手機橫向不破版。
 - README 講清架構（假後端權威、模組切分、測試方式），附截圖。
