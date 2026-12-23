@@ -138,6 +138,33 @@ export function findAnticipationTriggerCol(
   return -1;
 }
 
+export interface SpinStartPlan {
+  strip: StripState;
+  /** 新 slot 索引 → 舊 SymbolView 索引（前 visibleCount 個是原本可見列） */
+  viewOrder: number[];
+}
+
+/**
+ * 起轉正規化：把目前可見列的 SymbolView（visibleSlots，依列 0..N-1）搬到新輪帶索引 0..N-1、
+ * scroll = 0，其餘 SymbolView 依原順序補在後面當緩衝；可見列內容不換。
+ */
+export function planSpinStart(visibleSlots: readonly number[], stripLength: number): SpinStartPlan {
+  const viewOrder: number[] = [];
+  const used = new Set<number>();
+  for (const slot of visibleSlots) {
+    if (Number.isInteger(slot) && slot >= 0 && slot < stripLength && !used.has(slot)) {
+      viewOrder.push(slot);
+      used.add(slot);
+    }
+  }
+  for (let i = 0; i < stripLength; i += 1) {
+    if (!used.has(i)) {
+      viewOrder.push(i);
+    }
+  }
+  return { strip: createStripState(stripLength), viewOrder };
+}
+
 /** 快速停輪：直接把 SymbolView 0..visibleCount-1 排到可見列，不做動畫 */
 export function quickStopPlan(stripLength: number, visibleCount: number): StopPlan {
   const indices = Array.from({ length: stripLength }, (_, i) => i);

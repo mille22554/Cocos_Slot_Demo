@@ -481,10 +481,8 @@ export class Slot53App extends Component {
           break;
         }
         const win = lineWins[i];
-        this.reelView?.clearHighlights();
-        for (const [col, row] of win.cells) {
-          this.reelView?.setHighlight(col, row, true);
-        }
+        // 逐線輪播：只亮該線符號，其餘壓暗
+        this.reelView?.focusCells(win.cells);
         this.showLineWin(
           `第 ${win.lineIndex + 1} 線 ${SYMBOL_LABELS[win.symbol]} ×${win.count}  +${formatAmount(win.amount)}`,
         );

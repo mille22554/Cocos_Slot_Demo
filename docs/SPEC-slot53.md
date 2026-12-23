@@ -185,7 +185,7 @@ interface SpinResult {
 - `Symbol.prefab`：`SymbolView` 以 `@property` 參照 icon（Sprite）、amountLabel（Label）；`setSymbol(cell, spriteFrame, bet?)`、`setHighlight(on/off)`（僅符號放大）介面固定。**步驟 3 移除 `NameLabel`、步驟 3.1 移除 `Highlight`**：符號改為透明底無框圖示（11 張 PNG 重新產生：無名牌、無文字、圖形自動裁切置中填滿 256×256），`Icon` 150×150 填滿格子，只保留 MONEY 的 `AmountLabel`（金額，文字描邊 `#050818` 寬 4，不依賴名牌框）。
 - `SymbolLibrary` 元件集中 11 個符號 SpriteFrame（欄位名對應符號），提供 `getFrame(symbol)`；ReelView 的 `setGrid` 向 SymbolLibrary 取圖。
 - 符號本身不顯示名稱（星球／WILD／SCATTER 等全部拿掉）；說明彈窗賠付表的符號名稱仍保留（文字說明用）。
-- 高亮框改由 `ReelView` 在 Mask 外的 `Effects` 特效層動態建立（15 個 `highlight_frame.png`，Sorting2D 260；期待框 270；星幣飛行 350 在 Canvas），完整顯示不裁切；Mask 只裁切轉動中的輪帶。
+- 高亮框改由 `ReelView` 在 Mask 外的 `Effects` 特效層動態建立（15 個 `highlight_frame.png`，Sorting2D 260；期待框 270；星幣飛行 350 在 Canvas），完整顯示不裁切；Mask 只裁切轉動中的輪帶。高亮框執行期節點尺寸 `HIGHLIGHT_FRAME_SIZE = 150 + 24 = 174`（貼圖框線佔 220/256，視覺框線約等於 150 格、外圈光暈略大一圈），中心與格子同座標；建立時必須先設 `Sprite.sizeMode = CUSTOM` 再指派 `spriteFrame`，否則預設 TRIMMED 會把 UITransform 改成 trim 後尺寸（232×232），框會放大到約 1.5 格並壓到鄰格。逐線輪播只亮該線框與符號，其餘符號壓暗（`SymbolView.setDimmed`）；輪播完才全亮並保留全部中獎框。線贏分文字 `LineWinLabel` 放在盤面下方間隙（y=-245、邏輯字級 16、排序 360），不被盤面或高亮框遮住。
 - 步驟 3.2：11 張符號 PNG meta 關閉 trim（`trimType=none`、width/height=rawWidth/rawHeight=256、trim/offset=0、vertices 完整 raw 矩形），`Symbol.prefab` Icon Sprite `_isTrimmedMode=false`，避免 trim 後非正方形 rect 被 150×150 固定節點拉伸；任何參照 `textures/slot53/symbols/` SpriteFrame 的 Sprite（含未來賠付表小圖示）顯示長寬比必須等於原始圖。
 - 所有素材來源與授權寫在 `assets/textures/ATTRIBUTION.md`；11 符號與 UI 圖檔皆由 `tools/generate-assets.mjs` 程式自製，可重跑，不使用授權不明素材。
 
@@ -208,7 +208,7 @@ interface SpinResult {
 - 基本局按開始／空白鍵：先扣注顯示（`balance - bet`）、轉輪立即開始轉，送出 `spin()`；收到回應且達到最短轉動時間後依序停輪。餘額不足時只顯示提示「餘額不足」，不送出請求。
 - 轉動中鎖定下注與其他按鈕（開始鍵文字改「停止」／演出中改「跳過」）；點擊畫面、開始鍵或空白鍵可快速停輪／跳過演出。
 - 演出時序（一般／加速模式減半）：最短轉動 700ms、停輪間隔 150ms、單欄停輪 300ms（小幅回彈）、Scatter 期待每欄延長 300ms、每線贏分 600ms＋80ms、星幣飛行 260ms（間隔 90ms）、Scatter 贏分 450ms、BIG/MEGA WIN count-up 1200ms＋停留 800ms、免費局間隔 500ms、免費觸發提示 1500ms、免費結算 1800ms。
-- 轉輪：每欄 8 個 Symbol prefab 物件池（Mask 只裁切轉動中的輪帶），向下滾動、依序停輪；停輪開始即由 `common/reelStrip.ts` 的 `planStop` 把後端 `grid` 該欄排進停輪位置（挑可視區外的 SymbolView 當最終列），停輪動畫結束可見 3 格正好是 grid，**停輪後不再 setGrid／setSymbol 替換可見符號**；快速停輪走 `quickStopPlan` 同樣直接對齊 grid。停輪前至少再轉 4 格；依權威盤面前綴判定，任一欄停妥後已停欄位累計 2 個 SCATTER 且全盤共 3 個以上時，後續欄顯示閃爍期待框並每欄延長 300ms（`findAnticipationTriggerCol`）。五欄起轉由左至右錯開 150ms（加速減半）；轉動中的裝飾 MONEY 不顯示金額（無後端倍數）；快速停輪只縮短轉動，進入報獎前重置旗標確保演出不被跳過。
+- 轉輪：每欄 8 個 Symbol prefab 物件池（Mask 只裁切轉動中的輪帶），向下滾動、依序停輪；起轉時由 `common/reelStrip.ts` 的 `planSpinStart` 把目前可見 3 格的 SymbolView 原樣搬到新輪帶索引 0..2，**起轉瞬間可見符號保持原盤面不替換**，緩衝槽先放裝飾符號，最新符號由上方捲入。停輪開始即由 `planStop` 把後端 `grid` 該欄排進停輪位置（挑可視區外的 SymbolView 當最終列），停輪動畫結束可見 3 格正好是 grid，**停輪後不再 setGrid／setSymbol 替換可見符號**；快速停輪走 `quickStopPlan` 同樣直接對齊 grid。停輪前至少再轉 4 格；依權威盤面前綴判定，任一欄停妥後已停欄位累計 2 個 SCATTER 且全盤共 3 個以上時，後續欄顯示閃爍期待框並每欄延長 300ms（`findAnticipationTriggerCol`）。五欄起轉由左至右錯開 150ms（加速減半）；轉動中的裝飾 MONEY 不顯示金額（無後端倍數）；快速停輪只縮短轉動，進入報獎前重置旗標確保演出不被跳過。
 - 贏分：依序輪播每條中獎線（高亮該線格子＋顯示「第 N 線 符號 ×數量 +金額」），多線輪播完後全高亮；高亮框在 Mask 外 `Effects` 特效層（Sorting2D 260），不裁切；星幣收集時星幣飛向贏分區並累加顯示；贏分數字 count-up；`totalWin / bet ≥ 15` 顯示 BIG WIN、`≥ 40` 顯示 MEGA WIN 全屏字樣＋count-up，可點擊／空白鍵跳過。
 - 免費遊戲：Scatter 觸發顯示全屏提示（獲得次數）；自動連續免費轉動、不扣餘額、下注鎖定觸發金額；右側面板顯示剩餘次數／目前倍率／收集進度／免費總贏分（全部來自後端回應）；再觸發以 toast 提示並累加次數；倍率升級下一轉生效且面板即時更新；最後一局顯示結算（免費總贏分）後回基本局並更新餘額。
 - 測試用 URL 參數（不影響一般遊玩）：`?scenario=trigger-free`、`?scenario=big-win`、`?scenario=wild-collect`、`?scenario=retrigger`（可逗號串接，依序套用於接下來的基本局／免費局，例如 `?scenario=trigger-free,retrigger`）；`?seed=123` 固定種子；`?balance=10` 指定初始餘額（測試餘額不足）。
@@ -311,7 +311,8 @@ interface SpinResult {
 - **步驟 3**：符號無文字化、串假後端、轉輪與贏分演出、免費遊戲功能流程（下注、轉動、停輪、贏分輪播、星幣收集、BIG/MEGA WIN、免費遊戲自動連續轉動／再觸發／倍率升級／結算、加速、快速停輪、餘額不足提示）。
 - **步驟 3.1**：符號圖示重新產生（透明底無框、無名牌／無文字、圖形置中填滿；MONEY 金額文字描邊）；輪帶停輪位置映射抽成純邏輯 `reelStrip.ts` 並加測試，停輪後不再替換可見符號；高亮框移到 Mask 外 `Effects` 特效層（期待框、星幣飛行同層處理）。
 - **步驟 3.2**：修正符號圖示拉伸（SpriteFrame trim 後非正方形 rect 被 Icon 150×150 固定尺寸拉伸）；11 張符號 meta 關閉 trim 並保留完整 raw 256×256 正方形，Icon `_isTrimmedMode=false`；verify-refs 檢查 meta trim 設定與所有符號 Sprite 顯示長寬比。
-- **步驟 3.3**：對照 `sample/` 寫法修正流程缺陷：快速停輪旗標未清除導致報獎演出被瞬間跳過；五欄起轉錯開、期待依盤面前綴逐欄判定（原僅檢查前兩欄，強制情境永遠不亮）；物件池重用時清除舊符號高亮縮放殘留、轉動中 MONEY 不顯示假金額；`ReelView.onDestroy` 收尾停輪 Promise 與期待 tween；狀態機重複轉移防護；`findAnticipationTriggerCol` 補測試。
+- **步驟 3.3**：對照 `sample/` 寫法修正流程缺陷：快速停輪旗標未清除導致報獎演出被瞬間跳過；五欄起轉錯開、期待依盤面前綴逐欄判定（原僅檢查前兩欄，強制情境永遠不亮）；物件池重用時清除舊符號高亮縮放殘留、轉動中 MONEY 不顯示假金額；`ReelView.onDestroy` 收尾停輪 Promise 與期待 tween；狀態機重複轉移防護；`findAnticipationTriggerCol`、`planSpinStart` 補測試。
+- **步驟 3.3（實測修正）**：(1) 連線高亮糊在一起：根因是 `Highlight_*` 建立時先指派 `spriteFrame` 才設 `sizeMode = CUSTOM`，Sprite 預設 TRIMMED 把 UITransform 改成 trim 後 232×232，框約 1.5 格大並壓到鄰格；改為先 CUSTOM 再指派並以 174×174 置中對齊格子，逐線輪播用 `focusCells` 只亮該線、其餘符號壓暗，輪播完才全亮；線贏分文字移到盤面下方間隙並提高排序。(2) 按開始盤面跳變：`ReelView.startSpin` 不再重置輪帶／替換可見符號，改用 `planSpinStart` 保留目前可見 3 格直接捲動、緩衝槽由頂部捲入，停輪後仍與後端 grid 一致；`reelStrip` 測試擴充「起轉前後可見符號不變」。`sample/` 加入 `.gitignore` 不進版控。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
 - **步驟 6**：模擬複驗（用最終種子重跑並核對目標區間）、Web 建置、README（架構說明、玩法、測試指令、模擬結果、截圖）、公開前檢查。

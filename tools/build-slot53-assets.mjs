@@ -1201,18 +1201,18 @@ function buildScene() {
   const lineWinLabel = createLabelNode(b, canvasId, {
     name: 'LineWinLabel',
     x: -142,
-    y: -236,
+    y: -245,
     w: 700,
-    h: 28,
+    h: 20,
     text: '',
-    fontSize: 20,
-    lineHeight: 24,
+    fontSize: 16,
+    lineHeight: 20,
     color: '#FFD166',
     align: 'center',
     valign: 'center',
     bold: true,
     active: false,
-    sortingOrder: 350,
+    sortingOrder: 360,
   });
 
   // Sidebar

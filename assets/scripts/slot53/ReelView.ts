@@ -19,7 +19,7 @@ import {
 import type { Tween } from 'cc';
 import type { Cell } from '../server/types';
 import { BOARD_COLUMNS, BOARD_ROWS, DEFAULT_BET, SYMBOL_IDS } from '../common/slot53Config';
-import { advanceStrip, createStripState, planStop, quickStopPlan } from '../common/reelStrip';
+import { advanceStrip, planSpinStart, planStop, quickStopPlan } from '../common/reelStrip';
 import type { StripState } from '../common/reelStrip';
 import { SymbolLibrary } from './SymbolLibrary';
 import { SymbolView } from './SymbolView';
@@ -29,6 +29,8 @@ const { ccclass, property } = _decorator;
 export const REEL_CELL_SIZE = 150;
 export const REEL_CELL_GAP = 8;
 export const REEL_PITCH = REEL_CELL_SIZE + REEL_CELL_GAP;
+// 高亮框貼圖框線只佔 220/256（外圈為透明光暈），節點略放大讓框線約與 150 格同尺寸
+export const HIGHLIGHT_FRAME_SIZE = REEL_CELL_SIZE + 24;
 const STRIP_LENGTH = 8; // 3 可見列 + 上下緩衝，物件池重用
 const OFFSCREEN_LIMIT = reelGridHeight() / 2 + REEL_CELL_SIZE / 2; // 308：格子中心超出即完全在可視區外
 const STOP_EXTRA_TURNS = 4; // 停輪前至少再轉 4 格，確保最終符號在可視區上方（delta > 3*pitch）
@@ -149,12 +151,14 @@ export class ReelView extends Component {
         const frame = new Node(`Highlight_${col}_${row}`);
         frame.layer = Layers.Enum.UI_2D;
         const ui = frame.addComponent(UITransform);
-        ui.setContentSize(REEL_CELL_SIZE + 8, REEL_CELL_SIZE + 8);
+        ui.setAnchorPoint(0.5, 0.5);
         frame.setPosition((col - (BOARD_COLUMNS - 1) / 2) * pitch, (1 - row) * pitch, 0);
         const sprite = frame.addComponent(Sprite);
-        sprite.spriteFrame = this.highlightFrame;
+        // 必須先設 CUSTOM 再指派 spriteFrame：預設 TRIMMED 會在指派當下把 UITransform 改成 trim 後尺寸
         sprite.type = Sprite.Type.SIMPLE;
         sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+        sprite.spriteFrame = this.highlightFrame;
+        ui.setContentSize(HIGHLIGHT_FRAME_SIZE, HIGHLIGHT_FRAME_SIZE);
         const sorting = frame.addComponent(Sorting2D);
         sorting.sortingLayer = 0;
         sorting.sortingOrder = 260;
@@ -169,13 +173,14 @@ export class ReelView extends Component {
       const frame = new Node(`Anticipation_${col}`);
       frame.layer = Layers.Enum.UI_2D;
       const ui = frame.addComponent(UITransform);
-      ui.setContentSize(REEL_CELL_SIZE + 8, reelGridHeight() + 8);
+      ui.setAnchorPoint(0.5, 0.5);
       frame.setPosition((col - (BOARD_COLUMNS - 1) / 2) * pitch, 0, 0);
       const sprite = frame.addComponent(Sprite);
-      sprite.spriteFrame = this.anticipationFrame;
       sprite.type = Sprite.Type.SLICED;
       sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+      sprite.spriteFrame = this.anticipationFrame;
       sprite.color = new Color(255, 209, 102, 255);
+      ui.setContentSize(REEL_CELL_SIZE + 12, reelGridHeight() + 12);
       const sorting = frame.addComponent(Sorting2D);
       sorting.sortingLayer = 0;
       sorting.sortingOrder = 270;
@@ -214,13 +219,17 @@ export class ReelView extends Component {
     if (!this.ensureBuilt()) {
       return;
     }
+    this.clearHighlights();
     this.setAnticipation([], false);
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       this.snapColumn(col, grid[col] ?? [], bet);
     }
   }
 
-  /** 開始轉動：五欄由左至右錯開起轉（一般每欄 150ms、加速減半） */
+  /**
+   * 開始轉動：可見 3 格保持原樣直接捲動，新符號由上方捲入；
+   * 五欄由左至右錯開起轉（一般每欄 150ms、加速減半）
+   */
   startSpin(bet: number = DEFAULT_BET, fast = false): void {
     if (!this.ensureBuilt()) {
       return;
@@ -236,16 +245,29 @@ export class ReelView extends Component {
         c.stop.resolve();
         c.stop = null;
       }
+      // 目前可見列（row 0..2）的 SymbolView 保持內容不變，搬到新輪帶索引 0..2
+      const visibleViews: SymbolView[] = [];
+      for (let row = 0; row < BOARD_ROWS; row += 1) {
+        visibleViews.push(this.rowViews[col]?.[row] ?? c.symbols[row]);
+      }
+      const visibleSlots = visibleViews.map((view) => c.symbols.indexOf(view));
+      const plan = planSpinStart(visibleSlots, STRIP_LENGTH);
+      const oldSymbols = c.symbols;
+      c.symbols = plan.viewOrder.map((oldIndex) => oldSymbols[oldIndex]);
+      c.strip = plan.strip;
       // 第一欄立即起轉，後續欄由 update 倒數 startDelay 到 0 才起轉，形成波浪
       c.startDelay = col * staggerMs;
       c.spinning = c.startDelay <= 0;
-      c.strip = createStripState(STRIP_LENGTH);
       for (let i = 0; i < STRIP_LENGTH; i += 1) {
-        c.symbols[i].node.active = true;
-        this.setSymbolAt(c.symbols[i], this.randomCell(), bet);
-        c.symbols[i].node.setPosition(0, (1 - i) * REEL_PITCH, 0);
+        const view = c.symbols[i];
+        view.node.active = true;
+        if (i >= BOARD_ROWS) {
+          // 緩衝槽（目前位於盤面下方，起轉後回收至上方）先放裝飾符號，不覆蓋可見列
+          this.setSymbolAt(view, this.randomCell(), bet);
+        }
+        view.node.setPosition(0, (1 - i) * REEL_PITCH, 0);
       }
-      this.rowViews[col] = [c.symbols[0], c.symbols[1], c.symbols[2]];
+      this.rowViews[col] = c.symbols.slice(0, BOARD_ROWS);
     }
   }
 
@@ -355,6 +377,32 @@ export class ReelView extends Component {
     return this.rowViews[col]?.[row] ?? null;
   }
 
+  /** 逐線輪播：只亮 cells 的框與符號，其餘符號壓暗 */
+  focusCells(cells: readonly (readonly [number, number])[]): void {
+    if (!this.built) {
+      return;
+    }
+    this.clearHighlights();
+    const keys = new Set<string>();
+    for (const [col, row] of cells) {
+      keys.add(`${col},${row}`);
+    }
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      for (let row = 0; row < BOARD_ROWS; row += 1) {
+        const on = keys.has(`${col},${row}`);
+        const frame = this.highlightFrames[col]?.[row];
+        if (on && frame) {
+          frame.active = true;
+        }
+        const view = this.rowViews[col]?.[row] ?? null;
+        if (view) {
+          view.setHighlight(on);
+          view.setDimmed(!on);
+        }
+      }
+    }
+  }
+
   clearHighlights(): void {
     for (const columnFrames of this.highlightFrames) {
       for (const frame of columnFrames) {
@@ -364,6 +412,7 @@ export class ReelView extends Component {
     for (const column of this.columns) {
       for (const view of column.symbols) {
         view.setHighlight(false);
+        view.setDimmed(false);
       }
     }
   }

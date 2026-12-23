@@ -5,6 +5,7 @@ import {
   advanceStrip,
   createStripState,
   findAnticipationTriggerCol,
+  planSpinStart,
   planStop,
   quickStopPlan,
   visibleCellsAtScroll,
@@ -132,6 +133,54 @@ test('Scatter 期待：已停欄位累計 2 個且全盤 ≥3 個才觸發，且
 
   // 無 SCATTER
   assert.equal(findAnticipationTriggerCol(empty(), 'SCATTER'), -1);
+});
+
+test('起轉保留可見符號：正規化後 scroll=0 可見列等於原盤面，停輪落定等於新盤面', () => {
+  for (let seed = 0; seed < 5; seed += 1) {
+    const oldGrid = makeGrid(seed);
+    const newGrid = makeGrid(seed + 11);
+    for (const scroll of [0, 79, 159, 777.5, 2399.5]) {
+      // 模擬上一轉停定在任意 scroll、可見列可能落在任意 SymbolView（planStop 會挑緩衝格）
+      const state = createStripState(STRIP_LENGTH);
+      advanceStrip(state, scroll, PITCH, STRIP_LENGTH, OFFSCREEN_LIMIT);
+      const stopOld = planStop(state, PITCH, STRIP_LENGTH, EXTRA_TURNS, OFFSCREEN_LIMIT, VISIBLE);
+      const visibleSlots = [0, 1, 2].map((row) => stopOld.visibleRows[row]);
+
+      const spin = planSpinStart(visibleSlots, STRIP_LENGTH);
+      // 前 3 個 slot 仍是原本可見列那幾個 SymbolView，順序照列 0..2
+      assert.deepEqual(spin.viewOrder.slice(0, VISIBLE), visibleSlots);
+      assert.deepEqual([...spin.viewOrder].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7]);
+      assert.equal(spin.strip.scroll, 0);
+      assert.deepEqual(spin.strip.indices, [0, 1, 2, 3, 4, 5, 6, 7]);
+
+      // 起轉瞬間（scroll=0）可見列內容不變
+      const cellBySlot: (Cell | null)[] = new Array<Cell | null>(STRIP_LENGTH).fill(null);
+      for (let row = 0; row < VISIBLE; row += 1) {
+        cellBySlot[row] = oldGrid[0][row];
+      }
+      assert.deepEqual(
+        visibleCellsAtScroll(spin.strip.indices, spin.strip.scroll, PITCH, VISIBLE, cellBySlot),
+        oldGrid[0],
+        `col 0 scroll=${scroll} 起轉瞬間可見符號應維持原盤面`,
+      );
+
+      // 起步捲動後停輪，可見 3 格仍等於後端新盤面 grid
+      advanceStrip(spin.strip, 61, PITCH, STRIP_LENGTH, OFFSCREEN_LIMIT);
+      const stopNew = planStop(spin.strip, PITCH, STRIP_LENGTH, EXTRA_TURNS, OFFSCREEN_LIMIT, VISIBLE);
+      const cellByIndexNew = cellBySlot.slice();
+      for (let i = 0; i < STRIP_LENGTH; i += 1) {
+        const row = stopNew.finalRows[i];
+        if (row >= 0) {
+          cellByIndexNew[i] = newGrid[0][row];
+        }
+      }
+      assert.deepEqual(
+        visibleCellsAtScroll(stopNew.indices, stopNew.targetScroll, PITCH, VISIBLE, cellByIndexNew),
+        newGrid[0],
+        `col 0 起轉後停輪應等於新 grid`,
+      );
+    }
+  }
 });
 
 test('轉動回收：advanceStrip 後 indices 仍為 mod stripLength 的排列，停輪仍對齊 grid', () => {

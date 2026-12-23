@@ -609,7 +609,7 @@ if (sceneDoc) {
     expectNode(sceneDoc, 1, label, ['Canvas', 'ReelFrame'], { w: 818, h: 502, x: -142, y: 17 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'ReelView'], { w: 782, h: 466, x: -142, y: 17 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'ReelView', 'ColumnsRoot'], { w: 782, h: 466, x: 0, y: 0 });
-    expectNode(sceneDoc, 1, label, ['Canvas', 'LineWinLabel'], { w: 700, h: 28, x: -142, y: -236, active: false });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'LineWinLabel'], { w: 700, h: 20, x: -142, y: -245, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar'], { w: 260, h: 502, x: 486, y: 17 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar', 'FreeGamePanel'], { w: 260, h: 224, x: 0, y: 139, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar', 'BetInfoCard'], { w: 260, h: 220, x: 0, y: -112 });
@@ -1045,7 +1045,7 @@ const SCENE_EXTRA_LABEL_SPECS = {
   'Sidebar/BetInfoCard/LinesName': labelSpec(15, 20, 120, 24, false),
   'Sidebar/BetInfoCard/LinesValue': labelSpec(20, 24, 90, 26, true),
   'Sidebar/BetInfoCard/Note': labelSpec(13, 17, 220, 38, false),
-  LineWinLabel: labelSpec(20, 24, 700, 28, true),
+  LineWinLabel: labelSpec(16, 20, 700, 20, true),
   'Toast/Label': labelSpec(24, 28, 480, 40, true),
   'BannerOverlay/Title': labelSpec(30, 38, 1000, 70, true),
   'BannerOverlay/Amount': labelSpec(30, 38, 1000, 70, true),
@@ -1493,7 +1493,7 @@ if (sceneDoc) {
   const sceneSorting = {
     Background: 0,
     ReelFrame: 100,
-    LineWinLabel: 350,
+    LineWinLabel: 360,
     'Sidebar/BetInfoCard': 110,
     'Sidebar/BetInfoCard/Title': 300,
     'Sidebar/BetInfoCard/BetName': 300,
