@@ -5,7 +5,7 @@ import {
   MONEY_MULTIPLIERS,
   SYMBOL_IDS,
   SYMBOL_WEIGHTS,
-} from '../slot53/config';
+} from '../common/slot53Config';
 import type { Cell } from './types';
 import type { Rng } from './rng';
 

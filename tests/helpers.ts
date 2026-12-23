@@ -4,8 +4,8 @@ import {
   BOARD_COLUMNS,
   BOARD_ROWS,
   LINES,
-} from '../assets/scripts/slot53/config';
-import type { SymbolId } from '../assets/scripts/slot53/config';
+} from '../assets/scripts/common/slot53Config';
+import type { SymbolId } from '../assets/scripts/common/slot53Config';
 import type { Cell, SpinResult } from '../assets/scripts/server/types';
 import { roundMoney } from '../assets/scripts/server/wallet';
 
@@ -46,10 +46,10 @@ export function sumLineWins(result: SpinResult): number {
   return sum;
 }
 
-/** 驗證 SpinResult 金額自洽：totalWin = 連線 + scatter + 收集 × 倍率 */
+/** 驗證 SpinResult 金額自洽（v1.1）：totalWin = lineWins 合計 + scatterWin + collectedMoney */
 export function assertWinConsistent(result: SpinResult): void {
   const expected = roundMoney(
-    sumLineWins(result) + result.scatterWin + result.collectedMoney * result.multiplier,
+    sumLineWins(result) + result.scatterWin + result.collectedMoney,
   );
-  assert.equal(result.totalWin, expected, 'totalWin 應等於各項派彩加總（已乘倍率）');
+  assert.equal(result.totalWin, expected, 'totalWin 應等於 lineWins 合計 + scatterWin + collectedMoney');
 }

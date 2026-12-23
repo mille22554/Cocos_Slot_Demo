@@ -7,9 +7,11 @@ import {
   LINES,
   LINE_COUNT,
   LINE_PAYOUTS,
+  MONEY_MULTIPLIERS,
+  MULTIPLIER_UPGRADE_PROGRESS,
   SCATTER_AWARDS,
   SYMBOL_WEIGHTS,
-} from '../assets/scripts/slot53/config';
+} from '../assets/scripts/common/slot53Config';
 import {
   countScatters,
   evaluateGrid,
@@ -55,9 +57,15 @@ test('設定檔：5 欄 × 3 列、10 條連線定義與規格一致', () => {
   assert.deepEqual(LINE_PAYOUTS.SILVER, [4, 15, 60]);
   assert.deepEqual(LINE_PAYOUTS.COPPER, [3, 10, 40]);
   assert.equal(SYMBOL_WEIGHTS.PLANET, 3);
-  assert.equal(SYMBOL_WEIGHTS.WILD, 2);
+  assert.equal(SYMBOL_WEIGHTS.WILD, 3);
   assert.equal(SYMBOL_WEIGHTS.SCATTER, 3);
-  assert.equal(SYMBOL_WEIGHTS.MONEY, 4);
+  assert.equal(SYMBOL_WEIGHTS.MONEY, 3);
+  assert.equal(MULTIPLIER_UPGRADE_PROGRESS, 6);
+  assert.deepEqual(
+    MONEY_MULTIPLIERS.map((item) => [item.multiplier, item.weight]),
+    [[0.2, 35], [0.5, 30], [1, 25], [2, 8], [4, 2]],
+  );
+  assert.equal(MONEY_MULTIPLIERS.reduce((sum, item) => sum + item.weight, 0), 100);
   assert.equal(lineBetOf(50), 5);
 });
 
@@ -184,10 +192,10 @@ test('連線判定：倍率套用到連線派彩', () => {
 test('Scatter：3／4／5 個派彩與免費次數', () => {
   assert.equal(getScatterAward(0), null);
   assert.equal(getScatterAward(2), null);
-  assert.deepEqual(getScatterAward(3), { count: 3, payMultiplier: 2, freeSpins: 10 });
-  assert.deepEqual(getScatterAward(4), { count: 4, payMultiplier: 10, freeSpins: 15 });
-  assert.deepEqual(getScatterAward(5), { count: 5, payMultiplier: 50, freeSpins: 20 });
-  assert.deepEqual(getScatterAward(7), { count: 5, payMultiplier: 50, freeSpins: 20 });
+  assert.deepEqual(getScatterAward(3), { count: 3, payMultiplier: 2, freeSpins: 8 });
+  assert.deepEqual(getScatterAward(4), { count: 4, payMultiplier: 10, freeSpins: 12 });
+  assert.deepEqual(getScatterAward(5), { count: 5, payMultiplier: 50, freeSpins: 15 });
+  assert.deepEqual(getScatterAward(7), { count: 5, payMultiplier: 50, freeSpins: 15 });
 
   const grid = blankGrid();
   put(grid, 0, 0, { symbol: 'SCATTER' });
@@ -198,21 +206,21 @@ test('Scatter：3／4／5 個派彩與免費次數', () => {
   let res = evaluateScatters(grid, 50, 1);
   assert.equal(res.scatterCount, 3);
   assert.equal(res.scatterWin, 100); // 50 × 2
-  assert.equal(res.freeSpinsAwarded, 10);
+  assert.equal(res.freeSpinsAwarded, 8);
 
   // 4 個
   put(grid, 3, 0, { symbol: 'SCATTER' });
   res = evaluateScatters(grid, 50, 1);
   assert.equal(res.scatterCount, 4);
   assert.equal(res.scatterWin, 500); // 50 × 10
-  assert.equal(res.freeSpinsAwarded, 15);
+  assert.equal(res.freeSpinsAwarded, 12);
 
   // 5 個
   put(grid, 4, 2, { symbol: 'SCATTER' });
   res = evaluateScatters(grid, 50, 1);
   assert.equal(res.scatterCount, 5);
   assert.equal(res.scatterWin, 2500); // 50 × 50
-  assert.equal(res.freeSpinsAwarded, 20);
+  assert.equal(res.freeSpinsAwarded, 15);
 
   // 倍率套用
   const grid3 = blankGrid();
@@ -224,7 +232,7 @@ test('Scatter：3／4／5 個派彩與免費次數', () => {
   // 設定檔同步
   assert.deepEqual(
     SCATTER_AWARDS.map((a) => [a.count, a.payMultiplier, a.freeSpins]),
-    [[3, 2, 10], [4, 10, 15], [5, 50, 20]],
+    [[3, 2, 8], [4, 10, 12], [5, 50, 15]],
   );
 });
 
@@ -265,7 +273,7 @@ test('收集：免費局自動收集（不需 WILD）', () => {
   assert.equal(money.collectedCount, 1);
 });
 
-test('收集：免費局金額套用倍率，collectedMoney 保持未乘倍率', () => {
+test('收集：免費局倍率只套用到連線與 Scatter，不套用收集金額', () => {
   const grid = blankGrid();
   put(grid, 0, 0, { symbol: 'MONEY', moneyMultiplier: 5 });
   put(grid, 1, 0, { symbol: 'MONEY', moneyMultiplier: 3 });
@@ -275,56 +283,66 @@ test('收集：免費局金額套用倍率，collectedMoney 保持未乘倍率',
   const evaluation = evaluateGrid(grid, 50, 3, true);
   assert.equal(evaluation.collectedMoney, 550); // (5+3+2+1) × 50，未乘倍率
   assert.equal(evaluation.collectedCount, 4);
+
+  // totalWin = lineWins 合計 + scatterWin + collectedMoney（收集金額不再乘倍率）
   const lineWinSum = evaluation.lineWins.reduce((sum, win) => sum + win.amount, 0);
-  assert.equal(evaluation.totalWin, lineWinSum + evaluation.scatterWin + 550 * 3);
+  assert.equal(evaluation.totalWin, lineWinSum + evaluation.scatterWin + 550);
+
+  // 連線派彩本身確實已乘 ×3
+  const baseLineWins = evaluateLineWins(grid, 50, 1);
+  assert.equal(evaluation.lineWins.length, baseLineWins.length);
+  for (let i = 0; i < baseLineWins.length; i += 1) {
+    assert.equal(evaluation.lineWins[i].amount, baseLineWins[i].amount * 3);
+  }
 });
 
-test('倍率進度：每收集 4 個升級、進度歸零、倍率上限 ×10', () => {
+test('倍率進度：每收集 6 個升級、進度歸零、倍率上限 ×10', () => {
   const state = new FreeGameState();
   state.start(10, 50);
   assert.equal(state.multiplier, 1);
   assert.equal(state.progress, 0);
   assert.equal(state.isActive(), true);
 
-  state.recordMoney(3);
+  state.recordMoney(5);
   assert.equal(state.multiplier, 1);
-  assert.equal(state.progress, 3);
+  assert.equal(state.progress, 5);
 
   state.recordMoney(1);
-  assert.equal(state.multiplier, 2, '滿 4 個升級');
+  assert.equal(state.multiplier, 2, '滿 6 個升級');
   assert.equal(state.progress, 0, '升級後進度歸零');
 
-  state.recordMoney(4);
+  state.recordMoney(6);
   assert.equal(state.multiplier, 3);
 
-  state.recordMoney(6); // 4 個升一級、餘 2 進度
+  state.recordMoney(9); // 6 個升一級、餘 3 進度
   assert.equal(state.multiplier, 4);
-  assert.equal(state.progress, 2);
+  assert.equal(state.progress, 3);
 
-  state.recordMoney(2); // 補滿 4 個再升一級
+  state.recordMoney(3); // 補滿 6 個再升一級
   assert.equal(state.multiplier, 5);
   assert.equal(state.progress, 0);
 
-  // 推到上限：目前 ×5，再 20 個 → ×10
-  state.recordMoney(20);
+  // 推到上限：目前 ×5，再 30 個 → ×10
+  state.recordMoney(30);
   assert.equal(state.multiplier, 10);
   assert.equal(state.progress, 0);
 
   state.recordMoney(5);
   assert.equal(state.multiplier, 10, '上限 ×10 不再升級');
-  assert.ok(state.progress <= 3, '進度維持 0-3');
+  assert.ok(state.progress <= 5, '進度維持 0 到（門檻−1）');
 
-  // 精準上限測試：×9 + 3 進度，再收 1 個會升到 ×10
+  // 精準上限測試：×9 + 5 進度，再收 1 個會升到 ×10
   const capped = new FreeGameState();
   capped.start(10, 50);
-  capped.recordMoney(35); // 8 次升級（32 個）→ ×9，餘 3 進度
+  capped.recordMoney(53); // 8 次升級（48 個）→ ×9，餘 5 進度
   assert.equal(capped.multiplier, 9);
-  assert.equal(capped.progress, 3);
+  assert.equal(capped.progress, 5);
   capped.recordMoney(1);
   assert.equal(capped.multiplier, 10);
   assert.equal(capped.progress, 0);
   capped.recordMoney(1);
   assert.equal(capped.multiplier, 10);
+  assert.ok(capped.progress <= 5);
 });
 
 test('倍率進度：再觸發累加、累積派彩、免費結束重置', () => {
@@ -338,7 +356,7 @@ test('倍率進度：再觸發累加、累積派彩、免費結束重置', () =>
   state.accumulate(20);
   assert.equal(state.totalWin, 120.5);
 
-  state.recordMoney(4);
+  state.recordMoney(6);
   assert.equal(state.multiplier, 2);
   state.end();
   assert.equal(state.remaining, 0);

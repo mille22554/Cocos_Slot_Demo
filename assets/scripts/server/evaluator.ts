@@ -6,8 +6,8 @@ import {
   LINES,
   REGULAR_SYMBOLS,
   SCATTER_AWARDS,
-} from '../slot53/config';
-import type { RegularSymbolId } from '../slot53/config';
+} from '../common/slot53Config';
+import type { RegularSymbolId } from '../common/slot53Config';
 import type { Cell, LineWin } from './types';
 import { roundMoney } from './wallet';
 
@@ -136,7 +136,7 @@ export function evaluateLineWins(grid: Cell[][], totalBet: number, multiplier = 
 /**
  * 金錢符號收集：基本局需盤面有至少 1 個 WILD 才收集全部 MONEY；
  * 免費局自動收集；多個 WILD 不重複收集（只掃描每個 MONEY 格一次）。
- * collectedMoney 為未乘倍率的總額。
+ * collectedMoney 為實際派彩（不乘免費局倍率）。
  */
 export function evaluateMoneyCollection(
   grid: Cell[][],
@@ -172,7 +172,7 @@ export function evaluateScatters(grid: Cell[][], totalBet: number, multiplier = 
   };
 }
 
-/** 整合單局判定；本局倍率由呼叫端傳入（基本局固定 1） */
+/** 整合單局判定；本局倍率由呼叫端傳入（基本局固定 1，只套用於連線與 Scatter） */
 export function evaluateGrid(
   grid: Cell[][],
   totalBet: number,
@@ -188,7 +188,8 @@ export function evaluateGrid(
     totalWin += win.amount;
   }
   totalWin += scatter.scatterWin;
-  totalWin += money.collectedMoney * multiplier;
+  // v1.1：免費局倍率只套用到連線與 Scatter；collectedMoney 不乘倍率，即實際派彩
+  totalWin += money.collectedMoney;
 
   return {
     lineWins,

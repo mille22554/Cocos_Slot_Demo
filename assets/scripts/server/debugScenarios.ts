@@ -54,6 +54,8 @@ export function applyDebugScenario(
       break;
     }
     case 'wild-collect': {
+      // 清掉盤面上其他 MONEY，確保情境固定為 4 個星幣（總額 11 倍總下注）
+      scrubMoney(grid);
       applyForced(grid, WILD_COLLECT_FORCED);
       break;
     }
@@ -68,6 +70,16 @@ function scrubScatters(grid: Cell[][]): void {
   for (const column of grid) {
     for (let row = 0; row < column.length; row += 1) {
       if (column[row].symbol === 'SCATTER') {
+        column[row] = { symbol: 'COPPER' };
+      }
+    }
+  }
+}
+
+function scrubMoney(grid: Cell[][]): void {
+  for (const column of grid) {
+    for (let row = 0; row < column.length; row += 1) {
+      if (column[row].symbol === 'MONEY') {
         column[row] = { symbol: 'COPPER' };
       }
     }

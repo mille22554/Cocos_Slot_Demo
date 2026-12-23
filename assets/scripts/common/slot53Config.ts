@@ -1,4 +1,4 @@
-// 5×3 老虎機設定檔（前端、假後端與測試共用同一份，不另外寫死）
+﻿// 5×3 老虎機設定檔（前端、假後端與測試共用同一份，不另外寫死）
 // 主題：《星礦工坊》Star Ore Workshop（太空採礦）
 
 export const GAME_TITLE = '星礦工坊';
@@ -66,9 +66,9 @@ export const SYMBOL_WEIGHTS: Record<SymbolId, number> = {
   GOLD: 10,
   SILVER: 12,
   COPPER: 14,
-  WILD: 2,
+  WILD: 3,
   SCATTER: 3,
-  MONEY: 4,
+  MONEY: 3,
 };
 
 // 連線賠付：線注倍數（線注 = 總下注 / 10），[3 連, 4 連, 5 連]
@@ -104,23 +104,22 @@ export const SCATTER_AWARDS: readonly {
   payMultiplier: number;
   freeSpins: number;
 }[] = [
-  { count: 3, payMultiplier: 2, freeSpins: 10 },
-  { count: 4, payMultiplier: 10, freeSpins: 15 },
-  { count: 5, payMultiplier: 50, freeSpins: 20 },
+  { count: 3, payMultiplier: 2, freeSpins: 8 },
+  { count: 4, payMultiplier: 10, freeSpins: 12 },
+  { count: 5, payMultiplier: 50, freeSpins: 15 },
 ];
 
 // ── 金錢符號與倍率進度 ──────────────────────────────────
 // MONEY 金額 = 總下注 × 倍數；倍數依權重抽（權重總和 100）
 export const MONEY_MULTIPLIERS: readonly { multiplier: number; weight: number }[] = [
+  { multiplier: 0.2, weight: 35 },
   { multiplier: 0.5, weight: 30 },
-  { multiplier: 1, weight: 30 },
-  { multiplier: 2, weight: 20 },
-  { multiplier: 3, weight: 10 },
-  { multiplier: 5, weight: 7 },
-  { multiplier: 10, weight: 3 },
+  { multiplier: 1, weight: 25 },
+  { multiplier: 2, weight: 8 },
+  { multiplier: 4, weight: 2 },
 ];
 
-export const MULTIPLIER_UPGRADE_PROGRESS = 4;
+export const MULTIPLIER_UPGRADE_PROGRESS = 6;
 export const MIN_FREE_MULTIPLIER = 1;
 export const MAX_FREE_MULTIPLIER = 10;
 

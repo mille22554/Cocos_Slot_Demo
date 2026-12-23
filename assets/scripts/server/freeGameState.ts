@@ -3,7 +3,7 @@ import {
   MAX_FREE_MULTIPLIER,
   MIN_FREE_MULTIPLIER,
   MULTIPLIER_UPGRADE_PROGRESS,
-} from '../slot53/config';
+} from '../common/slot53Config';
 import { roundMoney } from './wallet';
 
 export interface FreeGameSnapshot {
@@ -48,7 +48,8 @@ export class FreeGameState {
   }
 
   /**
-   * 本局收集到的 MONEY 數量：每個進度 +1，滿 4 倍率 +1（上限 ×10）、進度歸零。
+   * 本局收集到的 MONEY 數量：每個進度 +1，滿門檻（MULTIPLIER_UPGRADE_PROGRESS，v1.1 為 6）
+   * 倍率 +1（上限 ×10）、進度歸零。
    * 倍率升級從下一局才開始套用（呼叫端需在本局派彩計算完再呼叫）。
    */
   recordMoney(count: number): void {

@@ -5,7 +5,7 @@ import {
   SIM_DELAY_MAX_MS,
   SIM_DELAY_MIN_MS,
   TOPUP_AMOUNT,
-} from '../slot53/config';
+} from '../common/slot53Config';
 import type {
   AddCreditsResult,
   DebugScenario,

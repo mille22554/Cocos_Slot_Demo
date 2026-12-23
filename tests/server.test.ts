@@ -7,7 +7,7 @@ import {
   INITIAL_BALANCE,
   MAX_FREE_MULTIPLIER,
   TOPUP_AMOUNT,
-} from '../assets/scripts/slot53/config';
+} from '../assets/scripts/common/slot53Config';
 import { Slot53Server } from '../assets/scripts/server/slot53Server';
 import type { Slot53ServerOptions } from '../assets/scripts/server/slot53Server';
 import { Wallet, roundMoney } from '../assets/scripts/server/wallet';
@@ -109,7 +109,7 @@ test('SCATTER：基本局 3 個觸發免費遊戲 10 次並派彩總下注 ×2',
   assert.equal(result.scatterWin, 100); // 50 × 2
   assert.equal(result.freeGame.triggered, true);
   assert.equal(result.freeGame.active, true);
-  assert.equal(result.freeGame.remaining, 10);
+  assert.equal(result.freeGame.remaining, 8);
   assert.equal(result.freeGame.retriggered, false);
   assert.equal(result.freeGame.justEnded, false);
   assert.equal(result.freeGame.progress, 0);
@@ -119,7 +119,7 @@ test('SCATTER：基本局 3 個觸發免費遊戲 10 次並派彩總下注 ×2',
 
   const snapshot = server.getSnapshot();
   assert.equal(snapshot.freeGame.active, true);
-  assert.equal(snapshot.freeGame.remaining, 10);
+  assert.equal(snapshot.freeGame.remaining, 8);
   assert.equal(snapshot.freeGame.bet, 50, '鎖定觸發當局下注');
   assert.equal(snapshot.freeGame.multiplier, 1);
   assert.equal(snapshot.freeGame.progress, 0);
@@ -134,7 +134,7 @@ test('SCATTER：免費局再觸發次數累加、派彩照付、免費局不扣�
   assertWinConsistent(res1);
   assert.equal(res1.freeGame.retriggered, true);
   assert.equal(res1.freeGame.triggered, false);
-  assert.equal(res1.freeGame.remaining, 19, '10 - 1 + 10');
+  assert.equal(res1.freeGame.remaining, 15, '8 - 1 + 8');
   assert.equal(res1.freeGame.active, true);
   assert.equal(res1.freeGame.justEnded, false);
   assert.equal(res1.scatterCount, 3);
@@ -145,7 +145,7 @@ test('SCATTER：免費局再觸發次數累加、派彩照付、免費局不扣�
   assertWinConsistent(res2);
   const before2 = res2.balanceAfter - res2.totalWin;
   assert.equal(res2.balanceAfter, roundMoney(before2 + res2.totalWin), '免費局即使送 500 也不扣款');
-  assert.equal(res2.freeGame.remaining, 18);
+  assert.equal(res2.freeGame.remaining, 14);
   assert.equal(server.getSnapshot().freeGame.bet, 50, '下注沿用觸發當局');
 });
 
@@ -161,46 +161,54 @@ test('debug：「再觸發」情境在基本局使用時回傳 INVALID_DEBUG_SCE
 
 test('SCATTER：4／5 個的免費次數與派彩（透過盤面判定整合）', async () => {
   // 直接驗證後端使用同一份設定：以 debug 無法強制 4／5 個，這裡驗證設定值與免費狀態
-  const { SCATTER_AWARDS } = await import('../assets/scripts/slot53/config');
-  assert.deepEqual(SCATTER_AWARDS.map((a) => a.freeSpins), [10, 15, 20]);
+  const { SCATTER_AWARDS } = await import('../assets/scripts/common/slot53Config');
+  assert.deepEqual(SCATTER_AWARDS.map((a) => a.freeSpins), [8, 12, 15]);
   assert.deepEqual(SCATTER_AWARDS.map((a) => a.payMultiplier), [2, 10, 50]);
 });
 
 // ── 收集與倍率進度（整合）───────────────────────────────
-test('收集（免費局）：自動收集全部 MONEY，每收集 1 個進度 +1，滿 4 升級下一局才套用', async () => {
+test('收集（免費局）：自動收集全部 MONEY，每收集 1 個進度 +1，滿 6 升級下一局才套用', async () => {
   const server = createServer({ debugMode: true });
   await server.spin({ bet: 50, debugScenario: 'trigger-free' });
 
-  // 第一個免費局：強制 1 WILD + 4 MONEY（倍數 5/3/2/1）
+  // 第一個免費局：強制 1 WILD + 4 MONEY（倍數 5/3/2/1）→ 進度 4，未達門檻 6
   const free1 = await server.spin({ bet: 50, debugScenario: 'wild-collect' });
   assertWinConsistent(free1);
-  assert.equal(free1.multiplier, 1, '升級不回溯本局');
-  assert.equal(free1.collectedMoney, 550); // (5+3+2+1) × 50
-  assert.equal(free1.freeGame.progress, 0, '收滿 4 個升級後進度歸零');
+  assert.equal(free1.multiplier, 1);
+  assert.equal(free1.collectedMoney, 550); // (5+3+2+1) × 50，不乘倍率
+  assert.equal(free1.freeGame.progress, 4, '收 4 個：進度 4');
   assert.equal(free1.freeGame.active, true);
-  assert.equal(free1.freeGame.remaining, 9);
+  assert.equal(free1.freeGame.remaining, 7);
+  assert.equal(server.getSnapshot().freeGame.multiplier, 1);
 
+  // 第二個免費局：再收 4 個 → 進度 8，滿 6 升級 ×2、餘 2；本局仍用 ×1
+  const free2 = await server.spin({ bet: 50, debugScenario: 'wild-collect' });
+  assertWinConsistent(free2);
+  assert.equal(free2.multiplier, 1, '升級不回溯本局');
+  assert.equal(free2.freeGame.progress, 2, '8 - 6 = 2');
+  assert.equal(free2.freeGame.remaining, 6);
   const snapshot = server.getSnapshot();
   assert.equal(snapshot.freeGame.multiplier, 2, '倍率升級為 ×2，下一局套用');
+  assert.equal(snapshot.freeGame.progress, 2);
 
-  // 下一個免費局：套用 ×2
-  const free2 = await server.spin({ bet: 50 });
-  assertWinConsistent(free2);
-  assert.equal(free2.multiplier, 2, '下一局才套用 ×2');
+  // 第三個免費局：套用 ×2；連線與 Scatter 乘倍率，收集金額不乘
+  const free3 = await server.spin({ bet: 50, debugScenario: 'wild-collect' });
+  assertWinConsistent(free3);
+  assert.equal(free3.multiplier, 2, '下一局才套用 ×2');
+  assert.equal(free3.collectedMoney, 550, '收集金額不隨倍率變動');
 
-  // 連線派彩逐項也確實乘上 ×2
-  const baseWins = evaluateLineWins(free2.grid, 50, 1);
-  assert.equal(free2.lineWins.length, baseWins.length);
+  const baseWins = evaluateLineWins(free3.grid, 50, 1);
+  assert.equal(free3.lineWins.length, baseWins.length);
   for (let i = 0; i < baseWins.length; i += 1) {
-    assert.equal(free2.lineWins[i].amount, roundMoney(baseWins[i].amount * 2));
+    assert.equal(free3.lineWins[i].amount, roundMoney(baseWins[i].amount * 2));
   }
-  // 收集金額套用倍率（collectedMoney 本身未乘）
+  // totalWin = lineWins 合計 + scatterWin + collectedMoney（collectedMoney 不乘倍率）
   assert.equal(
-    free2.totalWin,
+    free3.totalWin,
     roundMoney(
-      free2.lineWins.reduce((s, w) => s + w.amount, 0) +
-        free2.scatterWin +
-        free2.collectedMoney * 2,
+      free3.lineWins.reduce((s, w) => s + w.amount, 0) +
+        free3.scatterWin +
+        free3.collectedMoney,
     ),
   );
 });
@@ -262,7 +270,8 @@ test('debug：大獎情境（BIG WIN 以上）與 WILD 收集情境', async () =
   const big = await server.spin({ bet: 50, debugScenario: 'big-win' });
   assertWinConsistent(big);
   assert.equal(big.freeGame.triggered, false);
-  assert.ok(big.totalWin >= 50 * BIG_WIN_THRESHOLD, `大獎情境總贏分 ${big.totalWin} 應 ≥ ${50 * BIG_WIN_THRESHOLD}`);
+  assert.ok(big.totalWin / 50 >= BIG_WIN_THRESHOLD, `大獎情境 totalWin / 總下注 = ${big.totalWin / 50} 應 ≥ ${BIG_WIN_THRESHOLD}`);
+  assert.ok(big.totalWin >= 50 * BIG_WIN_THRESHOLD);
 
   const wild = await server.spin({ bet: 50, debugScenario: 'wild-collect' });
   assertWinConsistent(wild);

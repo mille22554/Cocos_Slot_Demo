@@ -1,5 +1,5 @@
 // 假後端對外介面形狀（與規格一致）
-import type { SymbolId } from '../slot53/config';
+import type { SymbolId } from '../common/slot53Config';
 
 // debug 強制情境：由假後端生成對應盤面
 export type DebugScenario = 'trigger-free' | 'big-win' | 'wild-collect' | 'retrigger';
@@ -19,15 +19,15 @@ export interface LineWin {
   lineIndex: number; // 0-9
   symbol: SymbolId;
   count: number; // 3/4/5
-  amount: number; // 已乘本局倍率
+  amount: number; // 已乘本局倍率（免費局倍率套用到連線派彩）
   cells: [number, number][]; // [欄, 列]，供前端高亮
 }
 
 export interface FreeGameInfo {
   active: boolean;
   remaining: number; // 剩餘免費次數（本局扣掉後）
-  totalWin: number; // 本輪免費遊戲累積派彩
-  progress: number; // 收集進度 0-3（滿 4 升級後歸零）
+  totalWin: number; // 本輪免費遊戲累積派彩（含倍率調整後的實際派彩）
+  progress: number; // 收集進度 0 到（門檻−1，v1.1 為 0-5；滿 6 升級後歸零）；免費結束局回傳該局計算值
   triggered: boolean; // 本局觸發
   retriggered: boolean; // 本局再觸發
   justEnded: boolean; // 本局是最後一次免費遊戲
@@ -37,11 +37,13 @@ export interface SpinResult {
   grid: Cell[][]; // grid[欄][列]，列 0 為最上排
   lineWins: LineWin[];
   scatterCount: number;
-  scatterWin: number; // 已乘本局倍率
-  collectedMoney: number; // 本局收集到的金錢符號總額（未乘倍率）
-  multiplier: number; // 本局套用的倍率（基本局為 1）
-  totalWin: number; // 本局總派彩（已乘倍率）
+  scatterWin: number; // 已乘本局倍率（免費局倍率套用到 Scatter 派彩）
+  collectedMoney: number; // 本局收集到的金錢符號總額：未乘倍率，即實際派彩（v1.1）
+  multiplier: number; // 本局套用的倍率（基本局為 1；只套用於連線與 Scatter）
+  totalWin: number; // 本局總派彩 = lineWins 合計 + scatterWin + collectedMoney
   balanceAfter: number;
+  // 免費結束局（justEnded=true）的 progress 回傳該局計算值；假後端內部立即重置，
+  // 下一局基本局回傳 multiplier=1、progress=0。
   freeGame: FreeGameInfo;
 }
 

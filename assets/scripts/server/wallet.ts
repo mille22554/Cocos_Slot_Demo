@@ -1,5 +1,5 @@
 // 錢包：餘額只由假後端持有與加減
-import { INITIAL_BALANCE } from '../slot53/config';
+import { INITIAL_BALANCE } from '../common/slot53Config';
 import { Slot53Error } from './errors';
 
 export function roundMoney(value: number): number {
