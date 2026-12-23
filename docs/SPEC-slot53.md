@@ -194,6 +194,7 @@ interface SpinResult {
 - CacheMode：全部 Label `cacheMode = CHAR`（引擎 `Label.CacheMode.CHAR = 2`）。
 - 字型：Noto Sans TC（OFL 1.1）可變字型以 fontTools 實例化 Regular(400)／Bold(700) 並子集化為 TTF（`assets/fonts/NotoSansTC-Regular.ttf`、`NotoSansTC-Bold.ttf`，各約 270 KB；`tools/build-fonts.mjs` 可重跑）。標題／數值／按鈕／符號名稱等粗體標籤直接參照 Bold 字型檔，不用 `isBold` 假粗體或描邊；一般標籤用 Regular。授權與來源記在 `assets/textures/ATTRIBUTION.md` 與 `docs/licenses/OFL-NotoSansTC.txt`。
 - Sorting2D（`cc.Sorting2D`，引擎 3.8.8 API：`sortingLayer`＋`sortingOrder`，內建 sorting layer 只有 default id 0）：全部 Sprite 與 Label 掛 Sorting2D，以 default layer + sortingOrder 分層：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130／填充 131；符號圖示 200、高亮框 260；文字 300；彈窗依序遮罩 400、面板 410、關閉按鈕 415、彈窗文字 420／關閉按鈕文字 425（動態連線小圖 Graphics 415）。視覺前後關係不變，按鈕事件仍由程式綁定不受影響。
+- 模組啟用：Feature Cropping 的 2D Rendering Sorting 模組 key 為 `"sorting-2d"`（引擎 `editor/engine-features/render-config.json`／`cc.config.json`），必須列在 `settings/v2/packages/engine.json` 的 `modules.includeModules`（依賴 `"2d"`）；否則 runtime 會找不到 `cc.Sorting2D` 並移除元件。`tools/verify-refs.mjs` 會檢查模組啟用狀態與 Sorting2D 元件一致，未啟用即失敗。
 - Auto Atlas：`symbols/slot53-symbols.pac`（11 符號）與 `ui/slot53-ui.pac`（14 UI 圖，不含背景），max 1024×1024、padding 2、MaxRects、不允許旋轉；`bg_stars.png` 設 `packable=false` 獨立不進圖集。9-slice border 保存在 PNG 的 SpriteFrame userData，Auto Atlas 打包後保留。`tools/build-atlas.mjs` 可重跑。
 - 注意：Cocos Creator 3.8 Auto Atlas 於**建置**時才實際合圖，編輯器預覽仍使用碎圖（官方文件）；預覽 Stats 的 DC 量測以 Sorting2D 分層後同材質合批為準，圖集合批效果需建置後觀察。
 

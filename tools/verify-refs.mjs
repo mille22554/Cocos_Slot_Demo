@@ -1299,6 +1299,42 @@ if (sceneDoc) {
 check(sortingRenderersTotal === sortingComponentsTotal && sortingRenderersTotal > 0,
   `Sorting2D 總覆蓋率應 100%（${sortingComponentsTotal}/${sortingRenderersTotal}）`);
 
+// Sorting2D 模組啟用狀態必須與 Sorting2D 元件存在一致
+// 模組 key 來源：引擎 editor/engine-features/render-config.json 的 "sorting-2d"（cc.config.json 同 key，overrideConstants.USE_SORTING_2D）
+const SORTING_2D_MODULE_KEY = 'sorting-2d';
+const ENGINE_SETTINGS_PATH = join(ROOT, 'settings', 'v2', 'packages', 'engine.json');
+let sorting2DComponentsInDocs = 0;
+for (const file of filesToCheck) {
+  const doc = docs[file];
+  if (!doc) {
+    continue;
+  }
+  for (const obj of doc) {
+    if (obj && obj.__type__ === 'cc.Sorting2D') {
+      sorting2DComponentsInDocs += 1;
+    }
+  }
+}
+check(sorting2DComponentsInDocs === sortingComponentsTotal,
+  `Sorting2D 元件掃描數不一致（文件 ${sorting2DComponentsInDocs} vs scope ${sortingComponentsTotal}）`);
+if (check(existsSync(ENGINE_SETTINGS_PATH), `缺少引擎模組設定檔: ${rel(ENGINE_SETTINGS_PATH)}`)) {
+  const engineSettings = readJson(ENGINE_SETTINGS_PATH);
+  const includeModules = engineSettings.modules && Array.isArray(engineSettings.modules.includeModules)
+    ? engineSettings.modules.includeModules
+    : null;
+  check(includeModules !== null, `${rel(ENGINE_SETTINGS_PATH)} 缺少 modules.includeModules`);
+  if (includeModules) {
+    const moduleEnabled = includeModules.includes(SORTING_2D_MODULE_KEY);
+    if (sorting2DComponentsInDocs > 0) {
+      check(moduleEnabled,
+        `prefab/scene 內有 ${sorting2DComponentsInDocs} 個 cc.Sorting2D 元件，但 ${rel(ENGINE_SETTINGS_PATH)} 的 modules.includeModules 未啟用 "${SORTING_2D_MODULE_KEY}"（Feature Cropping → 2D Rendering Sorting）`);
+      check(includeModules.includes('2d'), `"${SORTING_2D_MODULE_KEY}" 依賴模組 "2d"，includeModules 必須包含 "2d"`);
+    } else {
+      check(!moduleEnabled, `未使用 cc.Sorting2D 但 ${rel(ENGINE_SETTINGS_PATH)} 啟用了 "${SORTING_2D_MODULE_KEY}"（狀態不一致）`);
+    }
+  }
+}
+
 // 圖集（Auto Atlas .pac）設定與 SpriteFrame 覆蓋
 const PAC_DIRS = [join(TEX_ROOT, 'symbols'), join(TEX_ROOT, 'ui')];
 for (const dir of PAC_DIRS) {
@@ -1382,6 +1418,7 @@ if (errors.length > 0) {
   console.log(`- PNG metas: ${Object.keys(imageMetaByName).length} images, 9-slice borders verified for ${Object.keys(EXPECTED_BORDERS).length}`);
   console.log(`- labels checked (scale 0.5 / fontSize×2 / CHAR / font / bold): ${labelsChecked}`);
   console.log(`- Sorting2D coverage: ${sortingComponentsTotal}/${sortingRenderersTotal} renderers`);
+  console.log(`- engine module "sorting-2d": enabled in settings/v2/packages/engine.json, components=${sorting2DComponentsInDocs}`);
   console.log(`- atlas: packed frames ${packedFrames.size}, standalone ${standaloneFrames.join(', ') || '(none)'}`);
   console.log(`- fonts: NotoSansTC-Regular.ttf + NotoSansTC-Bold.ttf (subset, ttf-font)`);
   console.log(`- hierarchy, key transforms, label texts, hidden nodes, empty containers: OK`);
