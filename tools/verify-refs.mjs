@@ -1025,6 +1025,11 @@ function collectPaths(doc, nodeId, base, map) {
   }
 }
 
+const MAX_LABEL_FONT_SIZE = 64; // 規格最大邏輯字級 32 × 2
+const MAX_LABEL_LINE_HEIGHT = 76; // 規格最大邏輯行高 38 × 2
+let observedMaxFontSize = 0;
+let observedMaxLineHeight = 0;
+
 let labelsChecked = 0;
 function checkLabelScope(file, doc, rootId, specs) {
   const fileLabel = rel(file);
@@ -1057,6 +1062,10 @@ function checkLabelScope(file, doc, rootId, specs) {
     check(comp._fontSize === spec.fontSize * 2, `${tag} fontSize 應為原值兩倍 (${spec.fontSize * 2}，實際 ${comp._fontSize})`);
     check(comp._actualFontSize === spec.fontSize * 2, `${tag} actualFontSize 應為 ${spec.fontSize * 2}`);
     check(comp._lineHeight === spec.lineHeight * 2, `${tag} lineHeight 應為原值兩倍 (${spec.lineHeight * 2}，實際 ${comp._lineHeight})`);
+    check(comp._fontSize <= MAX_LABEL_FONT_SIZE, `${tag} fontSize ${comp._fontSize} 超過合理上限 ${MAX_LABEL_FONT_SIZE}（規格最大字級 ×2）`);
+    check(comp._lineHeight <= MAX_LABEL_LINE_HEIGHT, `${tag} lineHeight ${comp._lineHeight} 超過合理上限 ${MAX_LABEL_LINE_HEIGHT}`);
+    observedMaxFontSize = Math.max(observedMaxFontSize, comp._fontSize);
+    observedMaxLineHeight = Math.max(observedMaxLineHeight, comp._lineHeight);
     check(comp._overflow === 2, `${tag} Overflow 應為 SHRINK(2)`);
     check(comp._cacheMode === 2, `${tag} cacheMode 應為 CHAR(2)（實際 ${comp._cacheMode}）`);
     check(comp._isBold === false, `${tag} 不可用 isBold 假粗體`);
@@ -1154,6 +1163,11 @@ check(helpSrc.includes('Label.CacheMode.CHAR'), 'HelpOverlay 動態 Label 需設
 check(helpSrc.includes('label.font = font') && helpSrc.includes('label.isBold = false'), 'HelpOverlay 動態 Label 需用 Bold/Regular 字型檔而非 isBold');
 check(helpSrc.includes('node.addComponent(Sorting2D)'), 'HelpOverlay 動態 Label 需加 Sorting2D');
 check(helpSrc.includes('sortingOrder = 420') && helpSrc.includes('sortingOrder = 415'), 'HelpOverlay 動態排序需分層（文字 420、連線小圖 415）');
+check(!/fontSize\s*\*\s*4|lineHeight\s*\*\s*4|fontSize\s*\*\s*2\s*\*\s*2/.test(helpSrc), 'HelpOverlay 動態 Label 不可重複加倍（×4）');
+const dynamicFontSizes = [...helpSrc.matchAll(/fontSize:\s*(\d+)/g)].map((m) => Number(m[1]));
+check(dynamicFontSizes.length > 0 && Math.max(...dynamicFontSizes) <= 32, 'HelpOverlay 動態標籤邏輯字級不可超過 32（加倍後上限 64）');
+const dynamicLineHeights = [...helpSrc.matchAll(/lineHeight:\s*(\d+)/g)].map((m) => Number(m[1]));
+check(dynamicLineHeights.length > 0 && Math.max(...dynamicLineHeights) <= 38, 'HelpOverlay 動態標籤邏輯行高不可超過 38（加倍後上限 76）');
 
 // Sorting2D 覆蓋率與順序
 const PREFAB_SORTING = {
@@ -1317,20 +1331,34 @@ for (const file of filesToCheck) {
 }
 check(sorting2DComponentsInDocs === sortingComponentsTotal,
   `Sorting2D 元件掃描數不一致（文件 ${sorting2DComponentsInDocs} vs scope ${sortingComponentsTotal}）`);
+let engineModuleSource = '(missing)';
 if (check(existsSync(ENGINE_SETTINGS_PATH), `缺少引擎模組設定檔: ${rel(ENGINE_SETTINGS_PATH)}`)) {
   const engineSettings = readJson(ENGINE_SETTINGS_PATH);
-  const includeModules = engineSettings.modules && Array.isArray(engineSettings.modules.includeModules)
-    ? engineSettings.modules.includeModules
+  // Cocos Creator 3.8.8 編輯器改寫設定後會產出 modules.configs.defaultConfig（includeModules + cache），
+  // 舊格式為 modules.includeModules；有效設定優先取 defaultConfig，其次退回舊欄位。
+  const defaultConfig = engineSettings.modules && engineSettings.modules.configs
+    ? engineSettings.modules.configs.defaultConfig
     : null;
-  check(includeModules !== null, `${rel(ENGINE_SETTINGS_PATH)} 缺少 modules.includeModules`);
-  if (includeModules) {
-    const moduleEnabled = includeModules.includes(SORTING_2D_MODULE_KEY);
+  const effective = defaultConfig && Array.isArray(defaultConfig.includeModules)
+    ? { list: defaultConfig.includeModules, cache: defaultConfig.cache || {}, source: 'modules.configs.defaultConfig' }
+    : engineSettings.modules && Array.isArray(engineSettings.modules.includeModules)
+      ? { list: engineSettings.modules.includeModules, cache: null, source: 'modules.includeModules' }
+      : null;
+  check(effective !== null, `${rel(ENGINE_SETTINGS_PATH)} 缺少有效的引擎模組 includeModules 設定`);
+  if (effective) {
+    engineModuleSource = effective.source;
+    const moduleEnabled = effective.list.includes(SORTING_2D_MODULE_KEY);
+    const cacheEntry = effective.cache && effective.cache[SORTING_2D_MODULE_KEY];
+    const cacheDisabled = !!(cacheEntry && cacheEntry._value === false);
     if (sorting2DComponentsInDocs > 0) {
       check(moduleEnabled,
-        `prefab/scene 內有 ${sorting2DComponentsInDocs} 個 cc.Sorting2D 元件，但 ${rel(ENGINE_SETTINGS_PATH)} 的 modules.includeModules 未啟用 "${SORTING_2D_MODULE_KEY}"（Feature Cropping → 2D Rendering Sorting）`);
-      check(includeModules.includes('2d'), `"${SORTING_2D_MODULE_KEY}" 依賴模組 "2d"，includeModules 必須包含 "2d"`);
+        `prefab/scene 內有 ${sorting2DComponentsInDocs} 個 cc.Sorting2D 元件，但 ${rel(ENGINE_SETTINGS_PATH)}（${effective.source}）未啟用 "${SORTING_2D_MODULE_KEY}"（Feature Cropping → 2D Rendering Sorting）`);
+      check(!cacheDisabled,
+        `${rel(ENGINE_SETTINGS_PATH)}（${effective.source}）的 cache["${SORTING_2D_MODULE_KEY}"]._value 為 false，等於未啟用`);
+      check(effective.list.includes('2d'), `"${SORTING_2D_MODULE_KEY}" 依賴模組 "2d"，includeModules 必須包含 "2d"`);
     } else {
-      check(!moduleEnabled, `未使用 cc.Sorting2D 但 ${rel(ENGINE_SETTINGS_PATH)} 啟用了 "${SORTING_2D_MODULE_KEY}"（狀態不一致）`);
+      check(!moduleEnabled || cacheDisabled,
+        `未使用 cc.Sorting2D 但 ${rel(ENGINE_SETTINGS_PATH)}（${effective.source}）啟用了 "${SORTING_2D_MODULE_KEY}"（狀態不一致）`);
     }
   }
 }
@@ -1416,9 +1444,9 @@ if (errors.length > 0) {
   console.log(`- __id__ refs: ${idRefCount}, __uuid__ refs: ${uuidRefCount}`);
   console.log(`- custom @property values checked: ${customPropCount}`);
   console.log(`- PNG metas: ${Object.keys(imageMetaByName).length} images, 9-slice borders verified for ${Object.keys(EXPECTED_BORDERS).length}`);
-  console.log(`- labels checked (scale 0.5 / fontSize×2 / CHAR / font / bold): ${labelsChecked}`);
+  console.log(`- labels checked (scale 0.5 / fontSize×2 / CHAR / font / bold): ${labelsChecked}, max fontSize=${observedMaxFontSize}/${MAX_LABEL_FONT_SIZE}, max lineHeight=${observedMaxLineHeight}/${MAX_LABEL_LINE_HEIGHT}`);
   console.log(`- Sorting2D coverage: ${sortingComponentsTotal}/${sortingRenderersTotal} renderers`);
-  console.log(`- engine module "sorting-2d": enabled in settings/v2/packages/engine.json, components=${sorting2DComponentsInDocs}`);
+  console.log(`- engine module "sorting-2d": enabled in settings/v2/packages/engine.json (${engineModuleSource}), components=${sorting2DComponentsInDocs}`);
   console.log(`- atlas: packed frames ${packedFrames.size}, standalone ${standaloneFrames.join(', ') || '(none)'}`);
   console.log(`- fonts: NotoSansTC-Regular.ttf + NotoSansTC-Bold.ttf (subset, ttf-font)`);
   console.log(`- hierarchy, key transforms, label texts, hidden nodes, empty containers: OK`);

@@ -14,6 +14,19 @@ const SCENE_PATH = join(ASSETS, 'scenes', 'Slot53.scene');
 const UI_LAYER = 33554432; // 1 << 25 (UI_2D)
 const DEFAULT_LAYER = 1073741824; // 1 << 30
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+// 文字清晰化：只在此處對邏輯值加倍一次（節點縮放 0.5，字級/行高/尺寸 ×2）
+const CLARITY_NODE_SCALE = 0.5;
+const CLARITY_MULTIPLIER = 2;
+const MAX_LOGICAL_FONT_SIZE = 32; // 最大邏輯字級（TopBar Title），輸出上限 64
+const MAX_LOGICAL_LINE_HEIGHT = 38; // 最大邏輯行高（TopBar Title），輸出上限 76
+
+function toClaritySize(logicalValue, maxLogical, fieldName) {
+  if (!Number.isFinite(logicalValue) || logicalValue <= 0 || logicalValue > maxLogical) {
+    throw new Error(`${fieldName} 邏輯值 ${logicalValue} 超出上限 ${maxLogical}`);
+  }
+  return logicalValue * CLARITY_MULTIPLIER;
+}
 const PREFABS = ['Symbol', 'TopBar', 'ControlBar', 'FreeGamePanel', 'HelpOverlay'];
 
 // ── 基本工具 ──────────────────────────────────────────────
@@ -324,17 +337,19 @@ class DocBuilder {
 
 function createLabelNode(b, parentId, spec) {
   // 文字清晰化：節點 scale 0.5，fontSize / lineHeight / UITransform 尺寸加倍，位置不變
+  // 傳入的 spec.fontSize / spec.lineHeight / spec.w / spec.h 一律是邏輯值；只在此函式加倍一次
+  const clearFontSize = toClaritySize(spec.fontSize, MAX_LOGICAL_FONT_SIZE, `${spec.name} fontSize`);
+  const logicalLineHeight = spec.lineHeight ?? spec.fontSize;
+  const clearLineHeight = toClaritySize(logicalLineHeight, MAX_LOGICAL_LINE_HEIGHT, `${spec.name} lineHeight`);
   const nodeId = b.createNode(parentId, {
     name: spec.name,
     x: spec.x ?? 0,
     y: spec.y ?? 0,
-    w: spec.w * 2,
-    h: spec.h * 2,
-    scale: 0.5,
+    w: spec.w * CLARITY_MULTIPLIER,
+    h: spec.h * CLARITY_MULTIPLIER,
+    scale: CLARITY_NODE_SCALE,
     active: spec.active,
   });
-  const logicalFontSize = spec.fontSize;
-  const logicalLineHeight = spec.lineHeight ?? spec.fontSize;
   const compId = b.addComponent(nodeId, 'cc.Label', {
     _visFlags: 0,
     _customMaterial: null,
@@ -344,10 +359,10 @@ function createLabelNode(b, parentId, spec) {
     _string: spec.text,
     _horizontalAlign: { left: 0, center: 1, right: 2 }[spec.align ?? 'center'],
     _verticalAlign: { top: 0, center: 1, bottom: 2 }[spec.valign ?? 'center'],
-    _actualFontSize: logicalFontSize * 2,
-    _fontSize: logicalFontSize * 2,
+    _actualFontSize: clearFontSize,
+    _fontSize: clearFontSize,
     _fontFamily: 'NotoSansTC',
-    _lineHeight: logicalLineHeight * 2,
+    _lineHeight: clearLineHeight,
     _overflow: spec.overflow ?? 2,
     _enableWrapText: spec.wrap ?? false,
     _font: fontRef(spec.bold ? 'Bold' : 'Regular'),

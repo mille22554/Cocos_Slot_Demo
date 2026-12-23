@@ -28,7 +28,7 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
 視覺採全 prefab + PNG，腳本以 `@property` 參照節點／元件，靜態 UI 不在程式生成（ReelView 動態實例化 Symbol prefab、HelpOverlay 內容列動態生成除外）。
 5 個 prefab、主場景 `assets/scenes/Slot53.scene` 與全部 `.meta` 已依 `docs/EDITOR-ASSEMBLY.md` 規格產生（沿用既有 `.meta` UUID，PNG `.meta` 含 sprite-frame 與 9-slice border）。
 
-- 文字：全部 Label scale 0.5、fontSize／lineHeight／UITransform 加倍（視覺不變）、`cacheMode = CHAR`、Noto Sans TC Regular／Bold 子集 TTF（OFL 1.1，粗體用 Bold 字型檔不用 `isBold`）。
+- 文字：全部 Label scale 0.5、fontSize／lineHeight／UITransform 加倍（視覺不變）、`cacheMode = CHAR`、Noto Sans TC Regular／Bold 子集 TTF（OFL 1.1，粗體用 Bold 字型檔不用 `isBold`）。CHAR 字元圖集容量調查（引擎固定 1024×1024）見 `docs/notes/CHAR-ATLAS-CAPACITY.md`。
 - 排序：全部 Sprite／Label 掛 `cc.Sorting2D`（default layer + sortingOrder 分層：背景 0、面板 100–131、符號 200／高亮 260、文字 300、彈窗 400–425）。
 - 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png` 設 `packable=false` 獨立。Cocos Auto Atlas 於建置時才合圖，編輯器預覽仍用碎圖。
 - 素材重新產生：`node tools/generate-assets.mjs`（全部由程式自製，來源與授權見 `assets/textures/ATTRIBUTION.md`）。
