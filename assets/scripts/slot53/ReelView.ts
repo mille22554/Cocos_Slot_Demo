@@ -58,6 +58,8 @@ interface ColumnState {
   symbols: SymbolView[];
   strip: StripState;
   spinning: boolean;
+  /** 起轉錯開延遲（毫秒）；倒數到 0 才真正開始滾動 */
+  startDelay: number;
   stop: StopAnim | null;
 }
 
@@ -125,6 +127,7 @@ export class ReelView extends Component {
         symbols,
         strip: createStripState(STRIP_LENGTH),
         spinning: false,
+        startDelay: 0,
         stop: null,
       });
       nextRowViews.push([symbols[0], symbols[1], symbols[2]]);
@@ -188,6 +191,24 @@ export class ReelView extends Component {
     return true;
   }
 
+  onDestroy(): void {
+    // 避免 await 中的停輪 Promise 永遠不 settle
+    for (const c of this.columns) {
+      if (c.stop) {
+        const st = c.stop;
+        c.stop = null;
+        st.resolve();
+      }
+      c.spinning = false;
+      c.startDelay = 0;
+    }
+    for (const tw of this.anticipationTweens) {
+      tw?.stop();
+    }
+    this.anticipationTweens = [];
+    this.built = false;
+  }
+
   /** 設定盤面（grid[欄][列]）；圖示向 SymbolLibrary 取；bet 用於 MONEY 顯示金額 */
   setGrid(grid: Cell[][], bet: number = DEFAULT_BET): void {
     if (!this.ensureBuilt()) {
@@ -199,13 +220,14 @@ export class ReelView extends Component {
     }
   }
 
-  /** 開始轉動（五欄同時向下滾動） */
+  /** 開始轉動：五欄由左至右錯開起轉（一般每欄 150ms、加速減半） */
   startSpin(bet: number = DEFAULT_BET, fast = false): void {
     if (!this.ensureBuilt()) {
       return;
     }
     this.currentBet = bet;
     this.spinSpeed = fast ? 2400 : 1600;
+    const staggerMs = fast ? 75 : 150;
     this.clearHighlights();
     this.setAnticipation([], false);
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
@@ -214,7 +236,9 @@ export class ReelView extends Component {
         c.stop.resolve();
         c.stop = null;
       }
-      c.spinning = true;
+      // 第一欄立即起轉，後續欄由 update 倒數 startDelay 到 0 才起轉，形成波浪
+      c.startDelay = col * staggerMs;
+      c.spinning = c.startDelay <= 0;
       c.strip = createStripState(STRIP_LENGTH);
       for (let i = 0; i < STRIP_LENGTH; i += 1) {
         c.symbols[i].node.active = true;
@@ -239,6 +263,7 @@ export class ReelView extends Component {
       c.stop = null;
     }
     if (!c.spinning) {
+      // 尚未起轉（起轉錯開延遲中）或已停輪：直接對齊結果，不留下 pending 動畫
       this.snapColumn(col, cells, bet);
       return Promise.resolve();
     }
@@ -365,6 +390,11 @@ export class ReelView extends Component {
           this.setSymbolAt(c.symbols[i], this.randomCell(), this.currentBet);
         }
         this.updatePositions(c);
+      } else if (c.startDelay > 0) {
+        c.startDelay = Math.max(0, c.startDelay - dt * 1000);
+        if (c.startDelay === 0) {
+          c.spinning = true;
+        }
       }
     }
   }
@@ -411,6 +441,7 @@ export class ReelView extends Component {
       c.stop = null;
     }
     c.spinning = false;
+    c.startDelay = 0;
     const plan = quickStopPlan(STRIP_LENGTH, BOARD_ROWS);
     c.strip = { indices: [...plan.indices], scroll: plan.targetScroll };
     for (let i = 0; i < STRIP_LENGTH; i += 1) {
@@ -434,10 +465,8 @@ export class ReelView extends Component {
   }
 
   private randomCell(): Cell {
+    // 轉動中的隨機符號只是裝飾：MONEY 不帶金額倍數，避免滾動時顯示假金額
     const symbol = SYMBOL_IDS[Math.floor(Math.random() * SYMBOL_IDS.length)];
-    if (symbol === 'MONEY') {
-      return { symbol: 'MONEY', moneyMultiplier: 1 };
-    }
     return { symbol };
   }
 }

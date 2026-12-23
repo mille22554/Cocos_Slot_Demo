@@ -103,6 +103,41 @@ export function planStop(
   return { targetScroll, indices, finalRows, visibleRows };
 }
 
+/**
+ * 依權威盤面決定 Scatter 期待從哪一欄停妥後開始：
+ * 已停欄位累計 2 個指定符號、全盤總數達 minTotal 以上，且後面還有欄位時，
+ * 回傳觸發的欄索引（該欄停妥後，後續欄位亮期待框並延長轉動）；否則 -1。
+ */
+export function findAnticipationTriggerCol(
+  grid: readonly (readonly { symbol: string }[])[],
+  symbol: string,
+  minTotal = 3,
+): number {
+  let total = 0;
+  for (const column of grid) {
+    for (const cell of column) {
+      if (cell.symbol === symbol) {
+        total += 1;
+      }
+    }
+  }
+  if (total < minTotal) {
+    return -1;
+  }
+  let seen = 0;
+  for (let col = 0; col < grid.length; col += 1) {
+    for (const cell of grid[col]) {
+      if (cell.symbol === symbol) {
+        seen += 1;
+      }
+    }
+    if (seen >= 2) {
+      return col < grid.length - 1 ? col : -1;
+    }
+  }
+  return -1;
+}
+
 /** 快速停輪：直接把 SymbolView 0..visibleCount-1 排到可見列，不做動畫 */
 export function quickStopPlan(stripLength: number, visibleCount: number): StopPlan {
   const indices = Array.from({ length: stripLength }, (_, i) => i);

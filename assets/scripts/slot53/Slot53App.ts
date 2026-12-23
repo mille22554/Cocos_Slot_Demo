@@ -29,6 +29,7 @@ import {
   SYMBOL_LABELS,
 } from '../common/slot53Config';
 import type { SymbolId } from '../common/slot53Config';
+import { findAnticipationTriggerCol } from '../common/reelStrip';
 import { formatAmount } from '../common/uiKit';
 import { StateMachine } from '../common/stateMachine';
 import { Slot53Server } from '../server/slot53Server';
@@ -407,6 +408,8 @@ export class Slot53App extends Component {
     // 停輪動畫結束時可見 3 格已是後端 grid；不可再 setGrid 替換可見符號
     this.lastGrid = result.grid;
 
+    // 快速停輪只縮短轉動；進入報獎前必須清掉，否則後續 runTimed 會被立刻跳過
+    this.quickStopRequested = false;
     this.transition('PRESENTING_WIN');
     this.skipRequested = false;
     await this.presentSpinResult(result, betForRequest);
@@ -417,47 +420,50 @@ export class Slot53App extends Component {
   }
 
   private async stopColumnsSequentially(grid: Cell[][], bet: number): Promise<void> {
-    const promises: Promise<void>[] = [];
-    let anticipation = false;
+    // 期待觸發欄由權威 grid 前綴決定：該欄停妥後累計 2 個 SCATTER 且全盤 ≥3 個
+    const triggerCol = findAnticipationTriggerCol(grid, 'SCATTER');
+    const stopPromises: Promise<void>[] = [];
+    const stopDuration = this.ms(300);
+    const skipToResultNow = (): void => {
+      this.reelView?.skipToResult(grid, bet);
+    };
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       if (this.quickStopRequested) {
-        this.reelView?.skipToResult(grid, bet);
+        skipToResultNow();
         break;
       }
-      if (anticipation) {
-        await this.runTimed(this.ms(300), () => {}, true);
+      // 逐欄停輪間隔 150ms；期待中的後續欄位每欄再延長 300ms
+      if (col > 0) {
+        const expecting = triggerCol >= 0 && col > triggerCol;
+        const delay = this.ms(150) + (expecting ? this.ms(300) : 0);
+        await this.runTimed(delay, () => {}, true);
         if (this.quickStopRequested) {
-          this.reelView?.skipToResult(grid, bet);
+          skipToResultNow();
           break;
         }
       }
-      const stopPromise = this.reelView?.stopColumn(col, grid[col] ?? [], bet, this.ms(300));
-      if (stopPromise) {
-        promises.push(stopPromise);
+      const stopPromise = this.reelView?.stopColumn(col, grid[col] ?? [], bet, stopDuration);
+      if (!stopPromise) {
+        continue;
       }
-      if (col === 1) {
-        if (stopPromise) {
-          await stopPromise;
-        }
-        if (this.quickStopRequested) {
-          this.reelView?.skipToResult(grid, bet);
-          break;
-        }
-        const scatter0 = (grid[0] ?? []).some((cell) => cell.symbol === 'SCATTER');
-        const scatter1 = (grid[1] ?? []).some((cell) => cell.symbol === 'SCATTER');
-        if (scatter0 && scatter1) {
-          anticipation = true;
-          this.reelView?.setAnticipation([2, 3, 4], true);
-        }
-      }
-      if (col < BOARD_COLUMNS - 1) {
-        await this.runTimed(this.ms(150), () => {}, true);
+      stopPromises.push(stopPromise);
+      if (col === triggerCol) {
+        void stopPromise.then(() => {
+          if (this.quickStopRequested) {
+            return;
+          }
+          const rest: number[] = [];
+          for (let c = col + 1; c < BOARD_COLUMNS; c += 1) {
+            rest.push(c);
+          }
+          this.reelView?.setAnticipation(rest, true);
+        });
       }
     }
     if (this.quickStopRequested) {
-      this.reelView?.skipToResult(grid, bet);
+      skipToResultNow();
     }
-    await Promise.all(promises);
+    await Promise.all(stopPromises);
   }
 
   private async presentSpinResult(result: SpinResult, bet: number): Promise<void> {
@@ -834,6 +840,9 @@ export class Slot53App extends Component {
   }
 
   private transition(next: AppState): void {
+    if (this.stateMachine.getState() === next) {
+      return;
+    }
     const ok = this.stateMachine.transition(next);
     if (!ok) {
       console.warn(`[Slot53App] 狀態轉移不允許 ${this.stateMachine.getState()} -> ${next}`);
