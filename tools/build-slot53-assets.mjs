@@ -24,7 +24,7 @@ const MAX_LOGICAL_LINE_HEIGHT = 38; // 最大邏輯行高（TopBar Title），�
 // CHAR 字元圖集最佳化：統一邏輯字級（13 / 15 / 16 / 20 / 24 / 30）與文字色票，
 // 相近字級與相近金色合併，降低 (字元, 字級, 字型, 顏色) 快取項目數；視覺階層與設計意圖不變。
 const LABEL_TYPE_SCALE = Object.freeze([13, 15, 16, 20, 24, 30]);
-const LABEL_TEXT_COLORS = Object.freeze(['#F4F7FF', '#9FB2DB', '#6F82AD', '#FFD166', '#4FE09A', '#1F1500']);
+const LABEL_TEXT_COLORS = Object.freeze(['#F4F7FF', '#9FB2DB', '#6F82AD', '#DEB969', '#1F1500']);
 
 function toClaritySize(logicalValue, maxLogical, fieldName) {
   if (!Number.isFinite(logicalValue) || logicalValue <= 0 || logicalValue > maxLogical) {
@@ -455,10 +455,10 @@ function createButtonNode(b, parentId, spec) {
     clickEvents: [],
     _interactable: true,
     _transition: 2,
-    _normalColor: color('#D6D6D6'),
-    _hoverColor: color('#D3D3D3'),
+    _normalColor: color('#FFFFFF'),
+    _hoverColor: color('#FFFFFF'),
     _pressedColor: color('#FFFFFF'),
-    _disabledColor: color('#7C7C7C'),
+    _disabledColor: color('#FFFFFF'),
     _normalSprite: spriteFrameRef(normal),
     _hoverSprite: spriteFrameRef(normal),
     _pressedSprite: spriteFrameRef(pressed),
@@ -509,7 +509,18 @@ function buildSymbolContent(b, rootId) {
     sortingOrder: 200,
   });
   // 符號無文字化：不建名稱標籤、不建高亮框（高亮框改由 ReelView 特效層在 Mask 外管理）
-  // 圖示 150×150 填滿格子；僅保留 MONEY 金額標籤（文字描邊提升可讀性）
+  // MONEY 金額加深色半透明圓角底（amount_bg.png，Sorting2D 290），文字壓在底上（300），不直接壓在圖示上
+  const amountBg = createSpriteNode(b, rootId, {
+    name: 'AmountBg',
+    x: 0,
+    y: -46,
+    w: 128,
+    h: 36,
+    frame: 'amount_bg',
+    sliced: false,
+    trimmed: false,
+    sortingOrder: 290,
+  });
   const amountLabel = createLabelNode(b, rootId, {
     name: 'AmountLabel',
     x: 0,
@@ -519,7 +530,7 @@ function buildSymbolContent(b, rootId) {
     text: '0',
     fontSize: 30,
     lineHeight: 34,
-    color: '#FFD166', // 原 #FFE88F 與 accent 同為金色系，統一為 #FFD166
+    color: '#DEB969',
     align: 'center',
     valign: 'center',
     overflow: 2,
@@ -531,6 +542,7 @@ function buildSymbolContent(b, rootId) {
   });
   b.addComponent(rootId, SCRIPT_TYPES.SymbolView, {
     icon: ref(icon.compId),
+    amountBg: ref(amountBg.nodeId),
     amountLabel: ref(amountLabel.compId),
   });
 }
@@ -757,7 +769,7 @@ function buildControlBarContent(b, rootId) {
     text: '音效：開',
     fontSize: 20,
     lineHeight: 24,
-    textColor: '#4FE09A',
+    textColor: '#9FB2DB',
     labelW: 114,
     labelH: 52,
   });
@@ -810,7 +822,7 @@ function buildFreeGamePanelContent(b, rootId) {
     text: '免費遊戲',
     fontSize: 20,
     lineHeight: 26,
-    color: '#FFD166',
+    color: '#DEB969',
     align: 'left',
     bold: true,
     sortingOrder: 300,
@@ -1216,7 +1228,7 @@ function buildScene() {
     text: '',
     fontSize: 16,
     lineHeight: 20,
-    color: '#FFD166',
+    color: '#DEB969',
     align: 'center',
     valign: 'center',
     bold: true,
@@ -1256,7 +1268,7 @@ function buildScene() {
     text: '下注資訊',
     fontSize: 20,
     lineHeight: 26,
-    color: '#FFD166',
+    color: '#DEB969',
     align: 'left',
     bold: true,
     sortingOrder: 300,
@@ -1393,7 +1405,7 @@ function buildScene() {
     text: '',
     fontSize: 24,
     lineHeight: 28,
-    color: '#FFD166',
+    color: '#DEB969',
     align: 'center',
     valign: 'center',
     bold: true,
@@ -1439,7 +1451,7 @@ function buildScene() {
     text: 'BIG WIN',
     fontSize: 30,
     lineHeight: 38,
-    color: '#FFD166',
+    color: '#DEB969',
     align: 'center',
     valign: 'center',
     bold: true,

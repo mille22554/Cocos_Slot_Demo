@@ -1,4 +1,5 @@
-// 重新產生《星礦工坊》全部 PNG 素材（全部程式自製，無外部授權素材）
+// 重新產生《星礦工坊》UI PNG 素材（扁平單色風；背景、面板、按鈕、進度條、金額底、遮罩）
+// 11 張符號圖示為 game-icons.net 外部素材（CC BY 3.0），本腳本不產生也不覆寫 symbols/
 // 執行：node tools/generate-assets.mjs
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
@@ -701,157 +702,114 @@ function drawMoney(canvas) {
   sparkle(canvas, 196, 134, 8, hex('#FFE88F', 0.85));
 }
 
-// ── 符號圖示輸出 ──────────────────────────────────────────
-const SYMBOL_BUILDERS = {
-  PLANET: drawPlanet,
-  SHIP: drawShip,
-  ROVER: drawRover,
-  DRILL: drawDrill,
-  CRYSTAL: drawCrystal,
-  GOLD: drawGold,
-  SILVER: drawSilver,
-  COPPER: drawCopper,
-  WILD: drawWild,
-  SCATTER: drawScatter,
-  MONEY: drawMoney,
+// ── 符號圖示 ──────────────────────────────────────────────
+// 11 張 symbol_*.png 為 game-icons.net 外部素材（CC BY 3.0，作者 Lorc／Delapouite／Willdabeast），
+// 由素材包替換並记录在 tools/symbol-icons-manifest.json；本腳本刻意不寫入 symbols/，避免覆蓋外部圖示。
+// 以下 drawPlanet…drawMoney 等舊程序繪製函式僅保留參考，不再輸出檔案。
+
+// ── UI 換皮：扁平單色風調色盤（無漸層、無高光、無立體浮雕）──
+const UI_COLORS = {
+  bg: '#10162E',
+  panel: '#182040',
+  border: '#33406E',
+  accent: '#DEB969',
+  text: '#F4F7FF',
+  textSecondary: '#9FB2DB',
 };
+const UI_RADIUS = 16;
 
-const symbolManifest = {};
-for (const [symbol, builder] of Object.entries(SYMBOL_BUILDERS)) {
-  const raw = createCanvas(256, 256);
-  builder(raw);
-  const canvas = fitCanvasToCell(raw, 256, 8);
-  const fileName = `symbol_${symbol.toLowerCase()}.png`;
-  const filePath = join(SYMBOL_DIR, fileName);
-  const buf = encodePng(canvas);
-  writeFileSync(filePath, buf);
-  console.log(`wrote ${filePath.slice(ROOT.length + 1)} (${canvas.w}x${canvas.h})`);
-  symbolManifest[symbol.toLowerCase()] = {
-    file: `assets/textures/slot53/symbols/${fileName}`,
-    width: canvas.w,
-    height: canvas.h,
-    sha256: createHash('sha256').update(buf).digest('hex'),
-  };
-}
-writeFileSync(
-  join(ROOT, 'tools', 'symbol-icons-manifest.json'),
-  `${JSON.stringify(symbolManifest, null, 2)}\n`,
-  'utf8',
-);
-
-// ── UI：背景星空 1280×720 ─────────────────────────────────
+// ── UI：背景 1280×720（純色深藍＋少量低調小星點）──────────
 function buildBackground() {
   const width = 1280;
   const height = 720;
   const canvas = createCanvas(width, height);
-  const top = hex('#050917');
-  const bottom = hex('#0B1634');
-  for (let y = 0; y < height; y += 1) {
-    const t = y / (height - 1);
-    const base = mixColor(top, bottom, t);
-    for (let x = 0; x < width; x += 1) {
-      // 淡淡的星雲色偏（左上藍紫、右下深藍）
-      const glow1 = Math.exp(-(((x - 240) ** 2) / (2 * 260 ** 2) + ((y - 180) ** 2) / (2 * 170 ** 2)));
-      const glow2 = Math.exp(-(((x - 1040) ** 2) / (2 * 300 ** 2) + ((y - 560) ** 2) / (2 * 190 ** 2)));
-      const r = Math.min(255, base[0] + glow1 * 18 + glow2 * 6);
-      const g = Math.min(255, base[1] + glow1 * 14 + glow2 * 12);
-      const b = Math.min(255, base[2] + glow1 * 46 + glow2 * 34);
-      const idx = (y * width + x) * 4;
-      canvas.data[idx] = r;
-      canvas.data[idx + 1] = g;
-      canvas.data[idx + 2] = b;
-      canvas.data[idx + 3] = 255;
-    }
+  const base = hex(UI_COLORS.bg);
+  for (let i = 0; i < canvas.data.length; i += 4) {
+    canvas.data[i] = base[0];
+    canvas.data[i + 1] = base[1];
+    canvas.data[i + 2] = base[2];
+    canvas.data[i + 3] = 255;
   }
   let state = 0x5f3759df;
   const rand = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     return state / 4294967296;
   };
-  const colors = ['#FFFFFF', '#CFE0FF', '#FFE9B0', '#A9C2FF'];
-  for (let i = 0; i < 260; i += 1) {
+  const colors = [UI_COLORS.text, UI_COLORS.textSecondary, UI_COLORS.accent];
+  // 少量低調小星點，不做星雲漸層與大十字閃光
+  for (let i = 0; i < 72; i += 1) {
     const x = rand() * width;
     const y = rand() * height;
-    const radius = 0.6 + rand() * 2.1;
-    const alpha = 0.28 + rand() * 0.62;
+    const radius = 0.4 + rand() * 0.8;
+    const alpha = 0.12 + rand() * 0.28;
     const color = hex(colors[Math.floor(rand() * colors.length)], alpha);
     fillCircle(canvas, x, y, radius, color);
-  }
-  // 幾顆較亮的星星加十字閃光
-  for (let i = 0; i < 7; i += 1) {
-    const x = 60 + rand() * (width - 120);
-    const y = 40 + rand() * (height - 80);
-    sparkle(canvas, x, y, 5 + rand() * 4, hex('#FFFFFF', 0.85));
   }
   return canvas;
 }
 savePng(buildBackground(), join(UI_DIR, 'bg_stars.png'));
 
-// ── UI：9-slice 面板與按鈕 ────────────────────────────────
-function makePanel(fileName, size, radius, fillTop, fillBottom, border, borderWidth) {
+// ── UI：9-slice 扁平面板與按鈕（純色填滿＋細邊框＋圓角統一 16）──
+function makeFlatPanel(fileName, size, radius, fill, border, borderWidth) {
   const canvas = createCanvas(size, size);
   const inset = borderWidth / 2 + 1;
-  fillRoundRectGradient(canvas, inset, inset, size - inset * 2, size - inset * 2, radius, hex(fillTop), hex(fillBottom));
+  fillRoundRect(canvas, inset, inset, size - inset * 2, size - inset * 2, radius, hex(fill));
   strokeRoundRect(canvas, inset, inset, size - inset * 2, size - inset * 2, radius, borderWidth, hex(border));
   savePng(canvas, join(UI_DIR, fileName));
 }
 
-makePanel('panel_panel.png', 96, 20, '#141F45', '#0C1430', '#2A3A6B', 3);
-makePanel('panel_alt.png', 96, 20, '#17244D', '#101A3A', '#2A3A6B', 3);
-makePanel('panel_frame.png', 128, 34, '#0E1838', '#080E24', '#E0B64A', 8);
-makePanel('panel_overlay.png', 96, 22, '#101A3C', '#0A1128', '#455CA0', 3);
+makeFlatPanel('panel_panel.png', 96, UI_RADIUS, UI_COLORS.panel, UI_COLORS.border, 2);
+makeFlatPanel('panel_alt.png', 96, UI_RADIUS, UI_COLORS.panel, UI_COLORS.border, 2);
+makeFlatPanel('panel_overlay.png', 96, UI_RADIUS, UI_COLORS.panel, UI_COLORS.border, 2);
+// 盤面框：3px 金色細框，深藍底，不做粗金框與漸層
+makeFlatPanel('panel_frame.png', 128, UI_RADIUS, UI_COLORS.bg, UI_COLORS.accent, 3);
 
-function makeButton(fileName, radius, fillTop, fillBottom, border, borderWidth) {
+function makeFlatButton(fileName, fill, border) {
   const size = 96;
   const canvas = createCanvas(size, size);
-  const inset = borderWidth / 2 + 1;
-  fillRoundRectGradient(canvas, inset, inset, size - inset * 2, size - inset * 2, radius, hex(fillTop), hex(fillBottom));
-  strokeRoundRect(canvas, inset, inset, size - inset * 2, size - inset * 2, radius, borderWidth, hex(border));
-  fillRoundRect(canvas, 14, 8, size - 28, 18, 9, hex('#FFFFFF', 0.09));
+  fillRoundRect(canvas, 2, 2, size - 4, size - 4, UI_RADIUS, hex(fill));
+  strokeRoundRect(canvas, 2, 2, size - 4, size - 4, UI_RADIUS, 2, hex(border));
   savePng(canvas, join(UI_DIR, fileName));
 }
 
-makeButton('button_normal.png', 18, '#22356E', '#16244F', '#3E58A8', 3);
-makeButton('button_pressed.png', 18, '#141F45', '#0D1633', '#6B86D9', 3);
-makeButton('button_disabled.png', 18, '#1A2238', '#131A2C', '#262F48', 2);
-makeButton('button_primary_normal.png', 20, '#F2C452', '#D9A01F', '#FFE08A', 4);
-makeButton('button_primary_pressed.png', 20, '#D9A01F', '#B88212', '#FFF0B8', 4);
-makeButton('button_primary_disabled.png', 20, '#3B3220', '#2A2316', '#5A4C2A', 2);
+// 一般按鈕：深藍底＋淺邊框；按下與停用只差明暗
+makeFlatButton('button_normal.png', UI_COLORS.panel, UI_COLORS.border);
+makeFlatButton('button_pressed.png', '#121A36', '#2A355C');
+makeFlatButton('button_disabled.png', '#131A32', '#263052');
+// 主要（開始）按鈕：金底深字（文字色維持 #1F1500）；按下/停用只差明暗
+makeFlatButton('button_primary_normal.png', UI_COLORS.accent, UI_COLORS.accent);
+makeFlatButton('button_primary_pressed.png', '#B89952', '#B89952');
+makeFlatButton('button_primary_disabled.png', '#6F6650', '#6F6650');
 
-// ── UI：高亮框 256×256（透明中心）─────────────────────────
+// ── UI：高亮框 256×256（扁平金色細框；目前已改用符號脈動，保留素材）──
 function buildHighlight() {
   const size = 256;
   const canvas = createCanvas(size, size);
-  const cx = 128;
-  const cy = 128;
-  const half = 110;
-  const radius = 42;
-  const sdf = (px, py) => sdRoundRect(px, py, cx - half, cy - half, half * 2, half * 2, radius);
-  // 外發光（由外往內疊加）
-  for (let i = 0; i < 6; i += 1) {
-    const spread = 16 - i * 2.5;
-    fillSdf(
-      canvas,
-      { minX: 0, minY: 0, maxX: size, maxY: size },
-      (px, py) => Math.abs(sdf(px, py) + spread * 0.4) - spread * 0.75,
-      hex('#FFE066', 0.08),
-    );
-  }
-  strokeSdf(canvas, { minX: 0, minY: 0, maxX: size, maxY: size }, sdf, 10, hex('#FFE066', 0.95));
-  strokeSdf(canvas, { minX: 0, minY: 0, maxX: size, maxY: size }, (px, py) => sdf(px, py) + 2, 2, hex('#FFFFFF', 0.85));
+  strokeRoundRect(canvas, 18, 18, size - 36, size - 36, UI_RADIUS, 4, hex(UI_COLORS.accent));
   savePng(canvas, join(UI_DIR, 'highlight_frame.png'));
 }
 buildHighlight();
 
-// ── UI：進度條底與填充 48×16（9-slice border 8）──────────
-function buildProgress(fileName, top, bottom, border) {
+// ── UI：星幣金額深色半透明圓角底 128×36 ───────────────────
+function buildAmountBg() {
+  const w = 128;
+  const h = 36;
+  const canvas = createCanvas(w, h);
+  fillRoundRect(canvas, 1, 1, w - 2, h - 2, UI_RADIUS, hex(UI_COLORS.bg, 0.82));
+  strokeRoundRect(canvas, 1, 1, w - 2, h - 2, UI_RADIUS, 2, hex(UI_COLORS.border, 0.9));
+  savePng(canvas, join(UI_DIR, 'amount_bg.png'));
+}
+buildAmountBg();
+
+// ── UI：進度條底與填充 48×16（9-slice border 8，扁平單色）──
+function buildProgress(fileName, fill, border) {
   const canvas = createCanvas(48, 16);
-  fillRoundRectGradient(canvas, 1, 1, 46, 14, 7, hex(top), hex(bottom));
+  fillRoundRect(canvas, 1, 1, 46, 14, 7, hex(fill));
   strokeRoundRect(canvas, 1, 1, 46, 14, 7, 2, hex(border));
   savePng(canvas, join(UI_DIR, fileName));
 }
-buildProgress('progress_bar_bg.png', '#1F2C55', '#172042', '#2A3A6B');
-buildProgress('progress_fill.png', '#6BF0AE', '#3BC985', '#8FF7C4');
+buildProgress('progress_bar_bg.png', UI_COLORS.bg, UI_COLORS.border);
+buildProgress('progress_fill.png', UI_COLORS.accent, UI_COLORS.accent);
 
 // ── UI：遮罩 64×64（半透明黑）────────────────────────────
 {

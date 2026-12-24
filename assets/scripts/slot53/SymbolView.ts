@@ -18,6 +18,7 @@ const HIGHLIGHT_FADE_SEC = 0.1;
 @ccclass('SymbolView')
 export class SymbolView extends Component {
   @property(Sprite) icon: Sprite | null = null;
+  @property(Node) amountBg: Node | null = null;
   @property(Label) amountLabel: Label | null = null;
 
   private highlighted = false;
@@ -46,7 +47,11 @@ export class SymbolView extends Component {
     if (this.amountLabel) {
       const mult = cell.moneyMultiplier;
       // 轉動中的隨機 MONEY 沒有金額倍數（moneyMultiplier 未定義）→ 只顯示圖示、不顯示假金額
-      if (cell.symbol === 'MONEY' && typeof mult === 'number' && Number.isFinite(mult)) {
+      const showAmount = cell.symbol === 'MONEY' && typeof mult === 'number' && Number.isFinite(mult);
+      if (this.amountBg) {
+        this.amountBg.active = showAmount;
+      }
+      if (showAmount) {
         this.amountLabel.node.active = true;
         this.amountLabel.string = formatAmount(bet * mult);
       } else {

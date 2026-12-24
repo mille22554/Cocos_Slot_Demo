@@ -1,7 +1,7 @@
 # 5×3 老虎機 Demo — 實作規格 v1.2
 
 日期：2026-12-23（v1.1 數值調整；v1.2 視覺改為全 prefab + PNG）
-狀態：步驟 0、1、1.5、2.5、2.6、3、3.1、3.2、3.3、3.4、3.5、3.6、3.7、3.8 完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽實測。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
+狀態：步驟 0、1、1.5、2.5、2.6、3、3.1、3.2、3.3、3.4、3.5、3.6、3.7、3.8、3.10 完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽實測。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
 分工：**opencode 產生 prefab／scene／.meta 序列化檔；使用者只負責預覽驗證**，不需手動組裝（`docs/EDITOR-ASSEMBLY.md` 保留作為節點與數值規格依據）。
 
 ## 預設值（未另外指定就照這個）
@@ -178,7 +178,7 @@ interface SpinResult {
 - UI 圖檔放 `assets/textures/slot53/ui/`：背景星空、面板（9-slice）、按鈕 normal／pressed／disabled（9-slice，另含主要按鈕金色組）、高亮框（步驟 3.5 後保留素材但中獎改無框呈現未使用）、進度條底／填充、遮罩；配色集中於 `assets/scripts/common/theme.ts`。
 - 按鈕事件全部在程式碼綁定（`Button.EventType.CLICK`），不使用編輯器 Click Events；按鈕以 `Button` 的 SPRITE transition 切換 normal／pressed／disabled 圖。
 - 例外（保留動態生成）：ReelView 以 Symbol prefab 動態 `instantiate` 5×3 格；HelpOverlay 的賠付表／連線小圖／規則內容列依 `slot53Config.ts` 動態生成，框架與標題為 prefab 靜態節點。
-- 11 種符號圖示放 `assets/textures/slot53/symbols/`，透明底 256×256，風格一致。步驟 3.6 重做為**各自獨立輪廓、不靠顏色區分**（壓暗與縮小仍可辨識）：星球＝帶環行星；採礦船＝火箭／飛船；探測車＝車體＋兩輪＋天線；鑽頭＝錐形鑽頭；水晶＝尖簇晶體；金礦＝金磚堆（底二上一階梯）；銀礦＝單塊切角大銀錠＋菱形印記（與金磚堆不同形）；銅礦＝不規則多邊形深灰岩塊（多切面岩體＋暗描邊）表面帶明亮銅橙礦脈與銅色礦粒鑲嵌（步驟 3.8 改礦石塊，與金磚梯形、銀錠規則形、水晶尖簇明顯不同；壓暗仍可辨形狀與礦脈）；WILD＝發光星芒核心；SCATTER＝厚環形傳送門＋深色門洞漩渦；星幣＝金幣加五角星；顏色對比同時拉開（金黃／銀白藍／銅橙紅）。
+- 11 種符號圖示放 `assets/textures/slot53/symbols/`，透明底 256×256，為 game-icons.net 外部素材（作者 Lorc／Delapouite／Willdabeast，CC BY 3.0；見 `assets/textures/ATTRIBUTION.md`）；`tools/generate-assets.mjs` 不再產生或覆寫 `symbols/`。步驟 3.6 重做為**各自獨立輪廓、不靠顏色區分**（壓暗與縮小仍可辨識）：星球＝帶環行星；採礦船＝火箭／飛船；探測車＝車體＋兩輪＋天線；鑽頭＝錐形鑽頭；水晶＝尖簇晶體；金礦＝金磚堆（底二上一階梯）；銀礦＝單塊切角大銀錠＋菱形印記（與金磚堆不同形）；銅礦＝不規則多邊形深灰岩塊（多切面岩體＋暗描邊）表面帶明亮銅橙礦脈與銅色礦粒鑲嵌（步驟 3.8 改礦石塊，與金磚梯形、銀錠規則形、水晶尖簇明顯不同；壓暗仍可辨形狀與礦脈）；WILD＝發光星芒核心；SCATTER＝厚環形傳送門＋深色門洞漩渦；星幣＝金幣加五角星；顏色對比同時拉開（金黃／銀白藍／銅橙紅）。
 
 ### 符號視覺（v1.2：PNG + Symbol prefab；步驟 3／3.1 無文字化）
 
@@ -193,7 +193,7 @@ interface SpinResult {
 
 - 跑版修正：全畫面靜態 Label 視覺範圍不得超出父面板／按鈕（步驟 3 已移除 Symbol 名稱標籤，改為無文字圖示）。
 - 文字清晰化：全部 Label（含 HelpOverlay 動態生成）節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸加倍，視覺大小與位置不變；動態標籤走同一 helper。
-- 字級與色票統一（CHAR 圖集最佳化）：邏輯字級統一為 13／15／16／20／24／30（輸出 26／30／32／40／48／60），文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#FFD166`／`#4FE09A`／`#1F1500`（Symbol 金額 `#FFE88F` 併入 `#FFD166`）；相近字級與相近金色合併，不改變視覺設計意圖。`tools/build-slot53-assets.mjs` 與 `tools/verify-refs.mjs` 皆檢查統一表。
+- 字級與色票統一（CHAR 圖集最佳化）：邏輯字級統一為 13／15／16／20／24／30（輸出 26／30／32／40／48／60），文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#DEB969`（強調金）／`#1F1500`（步驟 3.10 配合扁平單色風將 `#FFD166`、`#4FE09A` 統一為強調金／次要文字）；`tools/build-slot53-assets.mjs` 與 `tools/verify-refs.mjs` 皆檢查統一表。
 - CacheMode：全部 Label `cacheMode = CHAR`（引擎 `Label.CacheMode.CHAR = 2`）。
   - CHAR 圖集容量：stock 引擎 `cocos/2d/assembler/label/letter-font.ts` 固定單一 `LetterAtlas(1024, 1024)`，與 `dynamicAtlasManager`（僅 SpriteFrame／BITMAP）無關；在高 `view.getScaleX()` 預覽下 2x 字級會填滿並出現 warning 12100（控制列文字消失）。**本專案採用自訂引擎**（`<cocos-install>`），只把 `letter-font.ts` 的 `_atlasWidth`／`_atlasHeight` 改為 2048（其餘引擎邏輯不動）；修改後需於編輯器 **開發者 → 編譯引擎** 重編再預覽。調查、估算（調整前後組合數與快取項目數）與重編步驟見 `docs/notes/CHAR-ATLAS-CAPACITY.md`；不得以改 cache mode 繞過。
 - 字型：Noto Sans TC（OFL 1.1）可變字型以 fontTools 實例化 Regular(400)／Bold(700) 並子集化為 TTF（`assets/fonts/NotoSansTC-Regular.ttf`、`NotoSansTC-Bold.ttf`，各約 270 KB；`tools/build-fonts.mjs` 可重跑）。標題／數值／按鈕／符號名稱等粗體標籤直接參照 Bold 字型檔，不用 `isBold` 假粗體或描邊；一般標籤用 Regular。授權與來源記在 `assets/textures/ATTRIBUTION.md` 與 `docs/licenses/OFL-NotoSansTC.txt`。
@@ -323,6 +323,7 @@ interface SpinResult {
 - **步驟 3.6**：符號圖示辨識度重做：11 種符號各自獨立輪廓（金磚堆／切角銀錠／銅管束等，不靠顏色區分，壓暗、縮小可辨）；`generate-assets.mjs` 重產 11 張透明底、無框 PNG，`build-atlas.mjs` 更新圖集，`symbol-icons-manifest.json` 更新 sha256；`HelpOverlay` 賠付表每列加同一批 SpriteFrame 的符號小圖示並將名稱對齊圖示右側。
 - **步驟 3.7**：只重做銅礦圖示：改為三根斜放銅管束（暗描邊圓管＋上側反光條＋管口接環＋圓形截面銅環與深色管孔），與金磚堆／銀錠輪廓明顯不同；維持透明底無框、trim 關閉、暗描邊與壓暗可辨；重跑 `generate-assets.mjs`／`build-atlas.mjs` 更新 PNG、manifest sha256 與圖集。
 - **步驟 3.8**：銅礦再改為礦石塊：不規則多邊形深灰岩體（多切面、暗描邊、非全黑）、表面明亮銅橙礦脈折線（暗底描邊＋亮銅反光）與 5 顆不規則銅色礦粒鑲嵌；輪廓與金磚堆／銀錠／水晶尖簇明顯不同，壓暗仍看得見形狀與礦脈；只改銅礦，重跑 `generate-assets.mjs`／`build-atlas.mjs` 更新 PNG、manifest sha256 與圖集，賠付表小圖示自動套用。
+- **步驟 3.10**：UI 換皮（扁平單色低飽和風）：深藍底 `#10162E`、面板 `#182040`、邊框 2px `#33406E`、圓角 16、強調金 `#DEB969`；重生 `bg_stars`（純色＋少量小星點）、`panel_*`（扁平面板，`panel_frame` 3px 金色細框）、`button_*`（扁平、開始鈕金底深字、按下／停用只差明暗）、`progress_*`、`highlight_frame`、新增 `amount_bg.png`（星幣金額深色半透明圓角底，Symbol.prefab 新增 AmountBg Sorting2D 290）；符號圖示改外部 game-icons（CC BY 3.0，Lorc／Delapouite／Willdabeast，`generate-assets.mjs` 不覆寫 symbols/）；標題位置不變；文字標準不變。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
 - **步驟 6**：模擬複驗（用最終種子重跑並核對目標區間）、Web 建置、README（架構說明、玩法、測試指令、模擬結果、截圖）、公開前檢查。

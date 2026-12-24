@@ -451,6 +451,7 @@ if (sceneDoc) {
 const SUBTREES = {
   Symbol: {
     Icon: {},
+    AmountBg: {},
     AmountLabel: {},
   },
   TopBar: {
@@ -568,6 +569,7 @@ for (const name of PREFAB_NAMES) {
   if (name === 'Symbol') {
     expectNode(doc, 1, label, [], { w: 150, h: 150, active: true });
     expectNode(doc, 1, label, ['Icon'], { w: 150, h: 150, x: 0, y: 0 });
+    expectNode(doc, 1, label, ['AmountBg'], { w: 128, h: 36, x: 0, y: -46 });
     expectNode(doc, 1, label, ['AmountLabel'], { w: 120, h: 34, x: 0, y: -46 });
   } else if (name === 'TopBar') {
     expectNode(doc, 1, label, [], { w: 1280, h: 76 });
@@ -684,6 +686,7 @@ const SCHEMAS = {
   },
   SymbolView: {
     componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label' },
+    nodeRefs: { amountBg: 'AmountBg' },
   },
   TopBar: {
     labelRefs: ['balanceLabel', 'betLabel', 'winLabel'],
@@ -1093,7 +1096,7 @@ const MAX_LABEL_FONT_SIZE = 60; // 統一後最大邏輯字級 30 × 2
 const MAX_LABEL_LINE_HEIGHT = 76; // 規格最大邏輯行高 38 × 2
 // CHAR 字元圖集最佳化：統一邏輯字級與文字色票（與 tools/build-slot53-assets.mjs 一致）
 const ALLOWED_LABEL_LOGICAL_SIZES = new Set([13, 15, 16, 20, 24, 30]);
-const ALLOWED_LABEL_COLORS = new Set(['#F4F7FF', '#9FB2DB', '#6F82AD', '#FFD166', '#4FE09A', '#1F1500']);
+const ALLOWED_LABEL_COLORS = new Set(['#F4F7FF', '#9FB2DB', '#6F82AD', '#DEB969', '#1F1500']);
 const observedLabelCombos = new Set();
 let observedMaxFontSize = 0;
 let observedMaxLineHeight = 0;
@@ -1215,6 +1218,17 @@ if (sceneDoc) {
   if (symbolDoc) {
     check(getPath(symbolDoc, 1, ['NameLabel']) === null, 'Symbol.prefab 不應有 NameLabel（符號無文字化）');
     check(getPath(symbolDoc, 1, ['Highlight']) === null, 'Symbol.prefab 不應有 Highlight（高亮框改由 ReelView 特效層管理，不在 Mask 下）');
+    const amountBgNode = getPath(symbolDoc, 1, ['AmountBg']);
+    check(amountBgNode !== null, 'Symbol.prefab 應有 AmountBg（星幣金額深色半透明圓角底）');
+    if (amountBgNode !== null) {
+      const bgSpriteId = componentOfType(symbolDoc, amountBgNode, 'cc.Sprite');
+      const bgSprite = bgSpriteId !== null ? symbolDoc[bgSpriteId] : null;
+      const resolved = bgSprite && bgSprite._spriteFrame && bgSprite._spriteFrame.__uuid__ ? resolveUuid(bgSprite._spriteFrame.__uuid__) : null;
+      check(
+        !!resolved && resolved.entry.path.replace(/\\/g, '/').endsWith('/ui/amount_bg.png.meta'),
+        'Symbol.prefab AmountBg 需使用 amount_bg.png SpriteFrame',
+      );
+    }
     const amountNode = getPath(symbolDoc, 1, ['AmountLabel']);
     check(amountNode !== null, 'Symbol.prefab 應保留 AmountLabel');
     if (amountNode !== null) {
@@ -1227,6 +1241,27 @@ if (sceneDoc) {
   }
   const symbolSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
   check(!symbolSrc.includes('nameLabel'), 'SymbolView 不應再有 nameLabel @property');
+  check(
+    symbolSrc.includes('amountBg') && symbolSrc.includes('this.amountBg.active = showAmount'),
+    'SymbolView 需依是否 MONEY 開關 AmountBg（金額底色不直接壓在圖示上）',
+  );
+  const genSrc = readFileSync(join(ROOT, 'tools', 'generate-assets.mjs'), 'utf8');
+  check(
+    !genSrc.includes('symbolManifest') && !genSrc.includes('SYMBOL_BUILDERS'),
+    'generate-assets.mjs 不可再產生或覆寫 symbols/（外部 game-icons 素材）',
+  );
+  const attributionPath = join(ASSETS, 'textures', 'ATTRIBUTION.md');
+  if (check(existsSync(attributionPath), '缺少 assets/textures/ATTRIBUTION.md')) {
+    const attribution = readFileSync(attributionPath, 'utf8');
+    check(
+      attribution.includes('game-icons.net') &&
+        attribution.includes('CC BY 3.0') &&
+        attribution.includes('Lorc') &&
+        attribution.includes('Delapouite') &&
+        attribution.includes('Willdabeast'),
+      'ATTRIBUTION.md 需標註 symbols 來自 game-icons.net、CC BY 3.0 與作者 Lorc／Delapouite／Willdabeast',
+    );
+  }
   check(!symbolSrc.includes('SYMBOL_LABELS'), 'SymbolView 不應再引用 SYMBOL_LABELS');
   check(!symbolSrc.includes('highlight:'), 'SymbolView 不應再有 highlight @property（高亮框在 ReelView 特效層）');
 }
@@ -1429,7 +1464,7 @@ if (check(existsSync(charsetPath), '缺少 tools/font-charset.txt')) {
 
 // Sorting2D 覆蓋率與順序
 const PREFAB_SORTING = {
-  Symbol: { Icon: 200, AmountLabel: 300 },
+  Symbol: { Icon: 200, AmountBg: 290, AmountLabel: 300 },
   TopBar: {
     Bg: 100,
     Title: 300,

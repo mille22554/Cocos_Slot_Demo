@@ -113,6 +113,7 @@ npm run simulate -- 20261224    # 指定種子
 - 步驟 3.2：修正符號圖示拉伸（SpriteFrame trim 後非正方形 rect 被 Icon 150×150 拉伸）；11 張符號 meta 關閉 trim（`trimType=none`、完整 raw 256×256）、Icon `_isTrimmedMode=false`；verify-refs 檢查 trim 設定與所有符號 Sprite 顯示長寬比
 - 步驟 3.3–3.5：依 sample 對齊流程（停輪同步、期待判定、起轉保留盤面）、三段加速（一般／快／急速，參數集中 `common/speedTiers.ts`、每轉鎖定）、中獎改無框呈現（中獎符號原亮度＋脈動、其餘壓暗；期待框內縮不重疊）
 - 步驟 3.6–3.8：符號圖示辨識度重做（11 種獨立輪廓：金磚堆／切角銀錠／銅礦石塊等，不靠顏色區分；透明底無框、trim 關閉、正確長寬比），說明賠付表每列加同一批 SpriteFrame 符號小圖示
+- 步驟 3.10：UI 換皮（扁平單色風：`#10162E` 底／`#182040` 面板／`#33406E` 2px 邊框／圓角 16／`#DEB969` 金）；`generate-assets.mjs` 重產 UI PNG、不覆寫外部 game-icons 符號；星幣金額加深色半透明圓角底
 - 步驟 4 起：音效、自動模式跨免費遊戲、debug 面板、Web 建置與 README 完整化
 
 ### 操作與測試

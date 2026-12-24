@@ -3,7 +3,7 @@
 本文件是 `docs/SPEC-slot53.md` v1.2 步驟 2.5～2.6 的**節點與數值規格依據**，不再是使用者的手動組裝清單。
 
 **步驟 2.6 序列化補充（本文件表格的尺寸／字級為邏輯視覺值，產生器會換算）**：
-- 所有 Label：節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸 = 表格值的 2 倍（位置不變）、`cacheMode = CHAR(2)`、`overflow = SHRINK(2)`；字型檔用 `NotoSansTC-Regular.ttf` 或 `NotoSansTC-Bold.ttf`（粗體標籤：所有按鈕文字、TopBar 標題與數值、卡片/面板標題、FreeGamePanel 數值、HelpOverlay 標題與關閉按鈕、下注資訊數值、Symbol 金額），`isBold = false`、`isSystemFontUsed = false`。HelpOverlay 動態標籤走同一規則。邏輯字級統一為 13／15／16／20／24／30、文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#FFD166`／`#4FE09A`／`#1F1500`（CHAR 圖集最佳化，見 `docs/notes/CHAR-ATLAS-CAPACITY.md`）。
+- 所有 Label：節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸 = 表格值的 2 倍（位置不變）、`cacheMode = CHAR(2)`、`overflow = SHRINK(2)`；字型檔用 `NotoSansTC-Regular.ttf` 或 `NotoSansTC-Bold.ttf`（粗體標籤：所有按鈕文字、TopBar 標題與數值、卡片/面板標題、FreeGamePanel 數值、HelpOverlay 標題與關閉按鈕、下注資訊數值、Symbol 金額），`isBold = false`、`isSystemFontUsed = false`。HelpOverlay 動態標籤走同一規則。邏輯字級統一為 13／15／16／20／24／30、文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#DEB969`（強調金）／`#1F1500`（步驟 3.10 扁平單色風，見 `docs/notes/CHAR-ATLAS-CAPACITY.md`）。
 - 全部 Sprite 與 Label 節點加 `cc.Sorting2D`（default layer 0）：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130、填充 131；符號 Icon 200、Highlight 260；文字 300；彈窗 Mask 400、Panel 410、關閉按鈕 415、彈窗文字 420、關閉按鈕文字 425（動態連線小圖 Graphics 415）。
 - 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png` packable=false 獨立。
 - 步驟 3 符號無文字化：`Symbol.prefab` 移除 `NameLabel`（不再顯示星球／WILD／SCATTER 等名稱），`Icon` 150×150 填滿格子，只保留 `AmountLabel`（MONEY 金額）；說明彈窗賠付表的符號名稱仍保留。
@@ -73,7 +73,8 @@
 |---|---|---|---|---|---|
 | `Symbol`（根） | — | `SymbolView` | 150×150 / (0.5,0.5) | (0,0) | 見下方 @property |
 | `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`（透明底、無名牌／無文字、圖形置中填滿）；Type SIMPLE、Size Mode CUSTOM、`_isTrimmedMode=false`（不套 trim rect）；11 張符號 PNG meta 皆 `trimType=none`、保留完整 raw 256×256 正方形 |
-| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-46) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFD166`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 MONEY 開關） |
+| `AmountBg` | `Symbol` | `Sprite` | 128×36 / (0.5,0.5) | (0,-46) | `amount_bg.png`（深色半透明圓角底，SIMPLE、CUSTOM、不套 trim）；Sorting2D 290；Active 由 `SymbolView` 依是否 MONEY 開關（與 AmountLabel 同步） |
+| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-46) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#DEB969`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 MONEY 開關） |
 
 > 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`。步驟 3.5：中獎改無框呈現（中獎符號原亮度＋輕微放大脈動，其餘符號乘色壓暗），`ReelView` 不再建立矩形高亮框或參照 `highlight_frame.png`；期待框在 Mask 外的 `Effects` 特效層（Sorting2D 270），尺寸內縮為 142×450 並以透明度脈動，不超出該欄、不與鄰欄重疊。
 

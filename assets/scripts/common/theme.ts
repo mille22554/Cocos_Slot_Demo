@@ -2,50 +2,50 @@
 import type { SymbolId } from './slot53Config';
 
 export const THEME = {
-  // 背景
-  background: '#050917',
-  starColors: ['#FFFFFF', '#BFD7FF', '#FFE9B0', '#9FB8FF'],
+  // 背景（扁平單色風）
+  background: '#10162E',
+  starColors: ['#9FB2DB', '#F4F7FF', '#DEB969'],
 
   // 面板與邊框
-  panel: '#0E1633',
-  panelAlt: '#111C40',
-  panelBorder: '#2A3A6B',
-  frameBg: '#0A1230',
-  frameBorder: '#E0B64A',
-  overlayPanel: '#0C1430',
-  overlayPanelBorder: '#455CA0',
+  panel: '#182040',
+  panelAlt: '#182040',
+  panelBorder: '#33406E',
+  frameBg: '#10162E',
+  frameBorder: '#DEB969',
+  overlayPanel: '#182040',
+  overlayPanelBorder: '#33406E',
   mask: '#000000',
 
   // 文字
   textPrimary: '#F4F7FF',
   textSecondary: '#9FB2DB',
   textMuted: '#6F82AD',
-  accent: '#FFD166',
-  accentText: '#1A1300',
+  accent: '#DEB969',
+  accentText: '#1F1500',
 
   // 按鈕
-  buttonFill: '#1B2A5C',
-  buttonStroke: '#3E58A8',
+  buttonFill: '#182040',
+  buttonStroke: '#33406E',
   buttonText: '#F4F7FF',
-  primaryButtonFill: '#E0A526',
-  primaryButtonStroke: '#FFE08A',
+  primaryButtonFill: '#DEB969',
+  primaryButtonStroke: '#DEB969',
   primaryButtonText: '#1F1500',
-  toggleOnFill: '#1F6F4A',
-  toggleOnStroke: '#4FE09A',
-  toggleOffFill: '#1B2A5C',
-  toggleOffStroke: '#3E58A8',
-  disabledFill: '#151B2D',
-  disabledStroke: '#262F48',
+  toggleOnFill: '#182040',
+  toggleOnStroke: '#DEB969',
+  toggleOffFill: '#182040',
+  toggleOffStroke: '#33406E',
+  disabledFill: '#131A32',
+  disabledStroke: '#263052',
   disabledText: '#56617A',
 
   // 高亮與進度
-  highlightBorder: '#FFE066',
-  progressTrack: '#1A2548',
-  progressFill: '#4FE09A',
+  highlightBorder: '#DEB969',
+  progressTrack: '#10162E',
+  progressFill: '#DEB969',
 
   // 說明彈窗連線小圖
-  lineCell: '#1D2B5A',
-  lineActive: '#FFD166',
+  lineCell: '#33406E',
+  lineActive: '#DEB969',
 };
 
 export interface SymbolPalette {
