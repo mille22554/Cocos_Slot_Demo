@@ -36,6 +36,8 @@ export interface SpeedProfile {
   bigWinHoldMs: number;
   /** 免費局間隔（毫秒） */
   freeGameGapMs: number;
+  /** 自動模式：單局演出完全結束後到下一局開始的間隔（毫秒） */
+  autoNextSpinGapMs: number;
   /** 免費遊戲觸發／結算橫幅停留（毫秒） */
   triggerBannerMs: number;
   endBannerMs: number;
@@ -67,6 +69,7 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     bigWinCountMs: 1200,
     bigWinHoldMs: 800,
     freeGameGapMs: 500,
+    autoNextSpinGapMs: 700,
     triggerBannerMs: 1500,
     endBannerMs: 1800,
     toastMs: 1400,
@@ -86,6 +89,7 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     bigWinCountMs: 600,
     bigWinHoldMs: 400,
     freeGameGapMs: 300,
+    autoNextSpinGapMs: 450,
     triggerBannerMs: 750,
     endBannerMs: 900,
     toastMs: 700,
@@ -105,6 +109,7 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     bigWinCountMs: 400,
     bigWinHoldMs: 267,
     freeGameGapMs: 150,
+    autoNextSpinGapMs: 250,
     triggerBannerMs: 500,
     endBannerMs: 600,
     toastMs: 500,

@@ -5583,7 +5583,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -463,
+      "x": -467,
       "y": 0,
       "z": 0
     },
@@ -6281,7 +6281,7 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -273,
+      "x": -261,
       "y": 0,
       "z": 0
     },
@@ -8200,6 +8200,9 @@
     },
     "startLabel": {
       "__id__": 210
+    },
+    "autoLabel": {
+      "__id__": 219
     },
     "_id": "fGRar1d3Zd3ThcGPX0Dblg"
   },

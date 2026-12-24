@@ -138,17 +138,17 @@
 |---|---|---|---|---|---|
 | `ControlBar`（根） | — | `ControlBar` | 1280×104 | (0,0) | 見 @property |
 | `Bg` | `ControlBar` | `Sprite` | 1256×104 | (0,0) | `panel_panel.png`；SLICED、CUSTOM |
-| `BetMinus` | `ControlBar` | `Sprite` + `Button` | 64×64 | (-463, 0) | 按鈕圖組：`button_normal` / `button_pressed` / `button_disabled` |
+| `BetMinus` | `ControlBar` | `Sprite` + `Button` | 64×64 | (-467, 0) | 按鈕圖組：`button_normal` / `button_pressed` / `button_disabled`；與 BetPill 間距 12px |
 | `BetMinus/Label` | `BetMinus` | `Label` | 52×52 | (0,0) | `-`；字級 30、Line Height 34、顏色 `#F4F7FF` |
 | `BetPill` | `ControlBar` | `Sprite` | 118×64 | (-364, 0) | `panel_alt.png`；SLICED、CUSTOM |
 | `BetPill/Caption` | `BetPill` | `Label` | 100×16 | (0, 16) | `下注`；字級 15、Line Height 16、顏色 `#9FB2DB`、CENTER |
 | `BetPill/Value` | `BetPill` | `Label` | 106×28 | (0, -8) | `50`；字級 24、Line Height 28、顏色 `#F4F7FF`、CENTER |
-| `BetPlus` | `ControlBar` | `Sprite` + `Button` | 64×64 | (-273, 0) | 按鈕圖組一般；見上 |
+| `BetPlus` | `ControlBar` | `Sprite` + `Button` | 64×64 | (-261, 0) | 按鈕圖組一般；見上；與 BetPill 間距 12px、－／＋同尺寸 |
 | `BetPlus/Label` | `BetPlus` | `Label` | 52×52 | (0,0) | `+`；字級 30、顏色 `#F4F7FF` |
 | `StartButton` | `ControlBar` | `Sprite` + `Button` | 190×66 | (-122, 0) | 按鈕圖組 primary：`button_primary_normal` / `button_primary_pressed` / `button_primary_disabled`（Border 28） |
 | `StartButton/Label` | `StartButton` | `Label` | 170×56 | (0,0) | `開始`；字級 30、Line Height 34、顏色 `#1F1500` |
 | `AutoButton` | `ControlBar` | `Sprite` + `Button` | 100×64 | (47, 0) | 按鈕圖組一般 |
-| `AutoButton/Label` | `AutoButton` | `Label` | 88×52 | (0,0) | `自動`；字級 24、Line Height 26、顏色 `#F4F7FF` |
+| `AutoButton/Label` | `AutoButton` | `Label` | 88×52 | (0,0) | `自動`（執行時自動模式開啟改為 `停止自動`）；字級 24、Line Height 26、顏色 `#F4F7FF` |
 | `SpeedButton` | `ControlBar` | `Sprite` + `Button` | 126×64 | (174, 0) | 按鈕圖組一般 |
 | `SpeedButton/Label` | `SpeedButton` | `Label` | 114×52 | (0,0) | `加速：一般`；字級 20、Line Height 24、顏色 `#9FB2DB` |
 | `SoundButton` | `ControlBar` | `Sprite` + `Button` | 126×64 | (314, 0) | 按鈕圖組一般 |
@@ -171,6 +171,7 @@
 | `speedLabel` | `SpeedButton/Label`（Label） |
 | `soundLabel` | `SoundButton/Label`（Label） |
 | `startLabel` | `StartButton/Label`（Label；轉動中改「停止」、演出中改「跳過」） |
+| `autoLabel` | `AutoButton/Label`（Label；自動／停止自動切換） |
 
 完成後拖到 `assets/prefabs/slot53/` 產生 `ControlBar.prefab`。
 

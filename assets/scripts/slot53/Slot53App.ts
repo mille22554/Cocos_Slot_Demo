@@ -114,6 +114,13 @@ export class Slot53App extends Component {
   private activeTimed: TimedTask | null = null;
   private toastHideAt = 0;
   private bannerMask: Node | null = null;
+  /** 自動模式開關（由 ControlBar 自動鈕與 Slot53App 狀態機共同守門） */
+  private autoActive = false;
+  /** 自動模式下一局間隔倒數（由 update 推進；可不依賴 activeTimed 獨立取消） */
+  private autoWaitPending = false;
+  private autoWaitRemainingMs = 0;
+  /** 自動轉動中按說明頁：先停自動，等本局結束回到 IDLE 再開說明頁 */
+  private pendingHelpOpen = false;
 
   onLoad(): void {
     view.setDesignResolutionSize(DESIGN_WIDTH, DESIGN_HEIGHT, ResolutionPolicy.SHOW_ALL);
@@ -154,9 +161,14 @@ export class Slot53App extends Component {
       onAuto: () => this.handleAutoPress(),
       onSpeedChange: (tier) => {
         this.liveSpeedTier = tier;
+        // 自動模式回合間隔也依新檔位調整（下一局開始時才鎖定轉動檔位）
+        if (this.autoWaitPending) {
+          this.autoWaitRemainingMs = SPEED_PROFILES[tier].autoNextSpinGapMs;
+        }
       },
     });
     this.liveSpeedTier = this.controlBar?.getSpeedTier() ?? 0;
+    this.controlBar?.setAutoActive(false);
 
     this.helpOverlay?.setup(() => {
       this.controlBar?.setInteractionLocked(false);
@@ -203,6 +215,15 @@ export class Slot53App extends Component {
     }
     if (this.toastNode && this.toastNode.active && Date.now() >= this.toastHideAt) {
       this.toastNode.active = false;
+    }
+    if (this.autoWaitPending) {
+      this.autoWaitRemainingMs -= dt * 1000;
+      if (this.autoWaitRemainingMs <= 0) {
+        this.cancelAutoWait();
+        if (this.autoActive && !this.pendingHelpOpen && this.stateMachine.getState() === 'IDLE') {
+          void this.startBaseSpin();
+        }
+      }
     }
   }
 
@@ -262,19 +283,33 @@ export class Slot53App extends Component {
   }
 
   private async startBaseSpin(): Promise<void> {
+    this.cancelAutoWait();
     if (this.stateMachine.getState() !== 'IDLE') {
       return;
     }
     if (this.knownBalance < this.currentBet) {
       this.showToast('餘額不足');
+      if (this.autoActive) {
+        this.stopAutoMode();
+      }
       return;
     }
     await this.playBaseSpin();
+    if (this.pendingHelpOpen) {
+      // 自動轉動中按說明頁：本局（含免費遊戲）完整結束後才開說明頁
+      this.pendingHelpOpen = false;
+      this.openHelp();
+      return;
+    }
+    this.scheduleAutoNext();
   }
 
   private async playBaseSpin(): Promise<void> {
     const result = await this.playSpin(false);
     if (!result) {
+      if (this.autoActive) {
+        this.stopAutoMode();
+      }
       return;
     }
     if (result.freeGame.triggered) {
@@ -377,6 +412,9 @@ export class Slot53App extends Component {
       }
       this.reelView?.setGrid(this.lastGrid, this.displayBet);
       this.showToast(err instanceof Error ? err.message : '轉動失敗');
+      if (this.autoActive) {
+        this.stopAutoMode();
+      }
       if (isFreeSpin) {
         this.freeGameActive = false;
         this.lockedBet = 0;
@@ -903,6 +941,14 @@ export class Slot53App extends Component {
     if (!this.helpOverlay || this.helpOverlay.isOpen()) {
       return;
     }
+    if (this.autoActive) {
+      // 開啟說明頁＝停止自動：取消等待；若正在轉動／演出，等本局結束回 IDLE 再開
+      this.stopAutoMode();
+      if (this.stateMachine.getState() !== 'IDLE') {
+        this.pendingHelpOpen = true;
+        return;
+      }
+    }
     if (this.stateMachine.getState() !== 'IDLE') {
       return;
     }
@@ -914,7 +960,7 @@ export class Slot53App extends Component {
     if (this.helpOverlay?.isOpen()) {
       return;
     }
-    if (this.stateMachine.getState() !== 'IDLE' || this.freeGameActive) {
+    if (this.stateMachine.getState() !== 'IDLE' || this.freeGameActive || this.autoActive) {
       return;
     }
     const nextIndex = this.betIndex + delta;
@@ -941,7 +987,57 @@ export class Slot53App extends Component {
   }
 
   private handleAutoPress(): void {
-    this.showToast('自動模式尚未開放');
+    if (this.helpOverlay?.isOpen()) {
+      return;
+    }
+    if (this.autoActive) {
+      // 手動停止：取消等待與後續自動局；已開始的這一局照常演完
+      this.stopAutoMode();
+      return;
+    }
+    if (this.stateMachine.getState() !== 'IDLE') {
+      return;
+    }
+    if (this.knownBalance < this.currentBet) {
+      this.showToast('餘額不足');
+      return;
+    }
+    this.autoActive = true;
+    this.controlBar?.setAutoActive(true);
+    void this.startBaseSpin();
+  }
+
+  /** 停止自動模式（不動正在進行的這一局演出；狀態機守衛避免額外啟動） */
+  private stopAutoMode(): void {
+    this.autoActive = false;
+    this.cancelAutoWait();
+    this.controlBar?.setAutoActive(false);
+  }
+
+  private cancelAutoWait(): void {
+    this.autoWaitPending = false;
+    this.autoWaitRemainingMs = 0;
+  }
+
+  /** 單局（含免費遊戲與所有橫幅）完全結束回到 IDLE 後，依目前速度檔位排下一局 */
+  private scheduleAutoNext(): void {
+    if (!this.autoActive) {
+      return;
+    }
+    if (this.helpOverlay?.isOpen()) {
+      this.stopAutoMode();
+      return;
+    }
+    if (this.stateMachine.getState() !== 'IDLE') {
+      return;
+    }
+    if (this.knownBalance < this.currentBet) {
+      this.stopAutoMode();
+      this.showToast('餘額不足');
+      return;
+    }
+    this.autoWaitRemainingMs = SPEED_PROFILES[this.liveSpeedTier].autoNextSpinGapMs;
+    this.autoWaitPending = true;
   }
 }
 

@@ -32,6 +32,8 @@ test('加速三段參數：快／急速錯開歸零、各階段時長遞減且�
   assert.deepEqual(SPEED_PROFILES.map((p) => p.stopAnimMs), [300, 220, 100]);
   // 免費局間隔對齊 sample fgDelay 三段表
   assert.deepEqual(SPEED_PROFILES.map((p) => p.freeGameGapMs), [500, 300, 150]);
+  // 自動模式下一局間隔依速度檔位遞減
+  assert.deepEqual(SPEED_PROFILES.map((p) => p.autoNextSpinGapMs), [700, 450, 250]);
 
   // 其餘演出與橫幅：三段都維持 >0 且遞減，不自動跳過
   const timedKeys = [
@@ -46,6 +48,7 @@ test('加速三段參數：快／急速錯開歸零、各階段時長遞減且�
     'bigWinCountMs',
     'bigWinHoldMs',
     'freeGameGapMs',
+    'autoNextSpinGapMs',
     'triggerBannerMs',
     'endBannerMs',
     'toastMs',

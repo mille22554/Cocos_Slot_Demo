@@ -666,9 +666,10 @@ function buildControlBarContent(b, rootId) {
     sortingOrder: 100,
   });
 
+  // 下注區三件組對稱：－鈕／下注框／＋鈕彼此間距 12px，－／＋同為 64×64
   const betMinus = createButtonNode(b, rootId, {
     name: 'BetMinus',
-    x: -463,
+    x: -467,
     y: 0,
     w: 64,
     h: 64,
@@ -717,7 +718,7 @@ function buildControlBarContent(b, rootId) {
 
   const betPlus = createButtonNode(b, rootId, {
     name: 'BetPlus',
-    x: -273,
+    x: -261,
     y: 0,
     w: 64,
     h: 64,
@@ -809,6 +810,7 @@ function buildControlBarContent(b, rootId) {
     speedLabel: ref(speedButton.labelCompId),
     soundLabel: ref(soundButton.labelCompId),
     startLabel: ref(startButton.labelCompId),
+    autoLabel: ref(autoButton.labelCompId),
   });
 }
 

@@ -34,12 +34,14 @@ export class ControlBar extends Component {
   @property(Label) speedLabel: Label | null = null;
   @property(Label) soundLabel: Label | null = null;
   @property(Label) startLabel: Label | null = null;
+  @property(Label) autoLabel: Label | null = null;
 
   private handlers: ControlBarHandlers | null = null;
   private speedTier: SpeedTier = 0;
   private soundOn = true;
   private locked = false;
   private busy = false;
+  private autoActive = false;
   private atMin = false;
   private atMax = false;
   private initialized = false;
@@ -82,6 +84,14 @@ export class ControlBar extends Component {
     this.refreshInteractivity();
   }
 
+  /** 自動模式狀態：切換按鈕文字（自動／停止自動）、顏色與可互動性 */
+  setAutoActive(active: boolean): void {
+    this.ensureInitialized();
+    this.autoActive = active;
+    this.applyAutoVisual();
+    this.refreshInteractivity();
+  }
+
   /** 玩家目前選的加速檔位（0 一般／1 快／2 急速）；實際生效由轉動開始時鎖定 */
   getSpeedTier(): SpeedTier {
     return this.speedTier;
@@ -101,6 +111,7 @@ export class ControlBar extends Component {
     this.bindButtonEvents();
     this.applySpeedVisual();
     this.applySoundVisual();
+    this.applyAutoVisual();
     this.refreshInteractivity();
   }
 
@@ -121,14 +132,16 @@ export class ControlBar extends Component {
       }
     });
     this.bindClick(this.autoButton, () => {
-      if (!this.locked && !this.busy) {
+      // 自動進行中即使忙碌也允許點擊停止；非自動時維持忙碌鎖定
+      if (!this.locked && (this.autoActive || !this.busy)) {
         this.handlers?.onAuto?.();
       }
     });
     this.bindClick(this.speedButton, () => this.toggleSpeed());
     this.bindClick(this.soundButton, () => this.toggleSound());
     this.bindClick(this.helpButton, () => {
-      if (!this.locked && !this.busy) {
+      // 自動進行中可開說明頁（由 Slot53App 停止自動）；非自動時維持忙碌鎖定
+      if (!this.locked && (this.autoActive || !this.busy)) {
         this.handlers?.onHelp();
       }
     });
@@ -143,15 +156,18 @@ export class ControlBar extends Component {
 
   private refreshInteractivity(): void {
     const base = !this.locked && !this.busy;
-    this.setButtonInteractable(this.betMinusButton, base && !this.atMin);
-    this.setButtonInteractable(this.betPlusButton, base && !this.atMax);
+    // 自動期間鎖定下注調整（含回合間隔 IDLE），手動下注才看 busy
+    const canBet = base && !this.autoActive;
+    this.setButtonInteractable(this.betMinusButton, canBet && !this.atMin);
+    this.setButtonInteractable(this.betPlusButton, canBet && !this.atMax);
     // 開始鍵在 busy 時仍可點（作為停止／跳過）；說明彈窗開啟時才鎖定
     this.setButtonInteractable(this.startButton, !this.locked);
-    this.setButtonInteractable(this.autoButton, base);
-    // 加速鈕比照 sample Turbo：轉動中也能按，切到下一段、下一轉才生效
+    // 自動進行中（含 busy）可點停止；非自動時 busy 鎖定避免和手動互相干擾
+    this.setButtonInteractable(this.autoButton, !this.locked && (this.autoActive || !this.busy));
+    // 加速鈕比照 sample Turbo：轉動中、自動中也能按，下一轉才生效
     this.setButtonInteractable(this.speedButton, !this.locked);
     this.setButtonInteractable(this.soundButton, base);
-    this.setButtonInteractable(this.helpButton, base);
+    this.setButtonInteractable(this.helpButton, !this.locked && (this.autoActive || !this.busy));
   }
 
   private setButtonInteractable(button: Button | null, enabled: boolean): void {
@@ -194,6 +210,14 @@ export class ControlBar extends Component {
     }
     this.soundLabel.string = `音效：${this.soundOn ? '開' : '關'}`;
     this.soundLabel.color = hexColor(this.soundOn ? THEME.toggleOnStroke : THEME.textSecondary);
+  }
+
+  private applyAutoVisual(): void {
+    if (!this.autoLabel) {
+      return;
+    }
+    this.autoLabel.string = this.autoActive ? '停止自動' : '自動';
+    this.autoLabel.color = hexColor(this.autoActive ? THEME.toggleOnStroke : THEME.textPrimary);
   }
 
   private readFlag(key: string, defaultValue: boolean): boolean {

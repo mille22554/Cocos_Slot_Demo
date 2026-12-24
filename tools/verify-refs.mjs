@@ -575,6 +575,9 @@ for (const name of PREFAB_NAMES) {
     expectNode(doc, 1, label, [], { w: 1280, h: 76 });
   } else if (name === 'ControlBar') {
     expectNode(doc, 1, label, [], { w: 1280, h: 104 });
+    expectNode(doc, 1, label, ['BetMinus'], { w: 64, h: 64, x: -467, y: 0 });
+    expectNode(doc, 1, label, ['BetPill'], { w: 118, h: 64, x: -364, y: 0 });
+    expectNode(doc, 1, label, ['BetPlus'], { w: 64, h: 64, x: -261, y: 0 });
     expectNode(doc, 1, label, ['StartButton'], { w: 190, h: 66, x: -122, y: 0 });
   } else if (name === 'FreeGamePanel') {
     expectNode(doc, 1, label, [], { w: 260, h: 224, active: true });
@@ -587,6 +590,60 @@ for (const name of PREFAB_NAMES) {
     expectNode(doc, 1, label, ['Panel', 'PaytableContent'], { w: 300, h: 500, x: -80, y: 55 });
     expectNode(doc, 1, label, ['Panel', 'RulesContent'], { w: 440, h: 550, x: 322, y: 0 });
   }
+}
+
+// 下注區對稱：－鈕／下注框／＋鈕左右間距相等（各 12px），－／＋鈕同尺寸
+function nodeVisualRect(doc, nodeId) {
+  const node = doc[nodeId];
+  const uiId = componentOfType(doc, nodeId, 'cc.UITransform');
+  if (!node || uiId === null) {
+    return null;
+  }
+  const ui = doc[uiId];
+  const w = ui._contentSize.width * (node._lscale ? node._lscale.x : 1);
+  const h = ui._contentSize.height * (node._lscale ? node._lscale.y : 1);
+  const ax = ui._anchorPoint.x;
+  const ay = ui._anchorPoint.y;
+  const x = node._lpos.x;
+  const y = node._lpos.y;
+  return { left: x - ax * w, right: x + (1 - ax) * w, bottom: y - ay * h, top: y + (1 - ay) * h, w, h };
+}
+
+for (const [file, rootId] of [
+  [join(PREFAB_DIR, 'ControlBar.prefab'), 1],
+  [SCENE_PATH, getPath(sceneDoc || [], 1, ['Canvas', 'ControlBar'])],
+]) {
+  const doc = docs[file];
+  if (!doc || rootId === null || !Number.isInteger(rootId)) {
+    continue;
+  }
+  const tag = rel(file);
+  const minusId = getPath(doc, rootId, ['BetMinus']);
+  const pillId = getPath(doc, rootId, ['BetPill']);
+  const plusId = getPath(doc, rootId, ['BetPlus']);
+  if (!check(minusId !== null && pillId !== null && plusId !== null, `${tag} 下注區缺少 BetMinus／BetPill／BetPlus`)) {
+    continue;
+  }
+  const minus = nodeVisualRect(doc, minusId);
+  const pill = nodeVisualRect(doc, pillId);
+  const plus = nodeVisualRect(doc, plusId);
+  if (!check(!!minus && !!pill && !!plus, `${tag} 下注區節點缺少 UITransform`)) {
+    continue;
+  }
+  const leftGap = pill.left - minus.right;
+  const rightGap = plus.left - pill.right;
+  check(
+    Math.abs(leftGap - rightGap) < 0.01,
+    `${tag} 下注區間距應左右相等（左 ${leftGap.toFixed(2)}、右 ${rightGap.toFixed(2)}）`,
+  );
+  check(
+    Math.abs(leftGap - 12) < 0.01 && Math.abs(rightGap - 12) < 0.01,
+    `${tag} 下注區間距應各為 12px（目前左 ${leftGap.toFixed(2)}、右 ${rightGap.toFixed(2)}）`,
+  );
+  check(
+    Math.abs(minus.w - plus.w) < 0.01 && Math.abs(minus.h - plus.h) < 0.01,
+    `${tag} －／＋鈕應同尺寸（－ ${minus.w}×${minus.h}、＋ ${plus.w}×${plus.h}）`,
+  );
 }
 
 if (sceneDoc) {
@@ -692,7 +749,7 @@ const SCHEMAS = {
   },
   ControlBar: {
     buttonRefs: ['betMinusButton', 'betPlusButton', 'startButton', 'autoButton', 'speedButton', 'soundButton', 'helpButton'],
-    labelRefs: ['betValueLabel', 'speedLabel', 'soundLabel', 'startLabel'],
+    labelRefs: ['betValueLabel', 'speedLabel', 'soundLabel', 'startLabel', 'autoLabel'],
   },
   FreeGamePanel: {
     labelRefs: ['remainingLabel', 'multiplierLabel', 'totalWinLabel', 'progressLabel'],
@@ -1448,6 +1505,24 @@ check(appSrc.includes('StateMachine'), 'Slot53App 需使用狀態機');
 check(appSrc.includes('KeyCode.SPACE'), 'Slot53App 需支援空白鍵開始／跳過');
 check(appSrc.includes('skipToResult') && appSrc.includes('setAnticipation'), 'Slot53App 需支援快速停輪與 Scatter 期待演出');
 check(!appSrc.includes('setGrid(result.grid'), 'Slot53App 停輪後不可再 setGrid 替換可見符號（輪帶需自行停在 grid）');
+check(
+  appSrc.includes('autoNextSpinGapMs') &&
+    appSrc.includes('setAutoActive(true)') &&
+    appSrc.includes('setAutoActive(false)'),
+  'Slot53App 需實作自動模式（依 speedTiers 間隔、切換按鈕狀態、停止條件）',
+);
+check(
+  appSrc.includes('private handleAutoPress()') &&
+    appSrc.includes('private stopAutoMode()') &&
+    appSrc.includes('private scheduleAutoNext()') &&
+    appSrc.includes('this.freeGameActive || this.autoActive'),
+  'Slot53App 自動模式需有獨立開關、等待排程與自動期間鎖定下注',
+);
+const controlSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ControlBar.ts'), 'utf8');
+check(
+  controlSrc.includes("'停止自動'") && controlSrc.includes("'自動'"),
+  'ControlBar 自動鈕文字需顯示 自動／停止自動',
+);
 const reelSrcForStrip = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
 check(reelSrcForStrip.includes('planStop(') && reelSrcForStrip.includes('quickStopPlan('), 'ReelView 停輪與快速停輪需使用 reelStrip 位置映射');
 for (const name of readdirSync(join(ASSETS, 'scripts', 'server'))) {
