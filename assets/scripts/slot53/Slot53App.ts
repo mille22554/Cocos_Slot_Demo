@@ -30,6 +30,12 @@ import {
 } from '../common/slot53Config';
 import type { SymbolId } from '../common/slot53Config';
 import { AnticipationController, findAnticipationTriggerCol } from '../common/anticipation';
+import {
+  fgActionGuardUntil,
+  hideRoundWinForIntro,
+  restoreRoundWinFromIntro,
+} from '../common/freeGameIntro';
+import type { RoundWinHideState } from '../common/freeGameIntro';
 import { SPEED_PROFILES } from '../common/speedTiers';
 import type { SpeedProfile, SpeedTier } from '../common/speedTiers';
 import { formatAmount } from '../common/uiKit';
@@ -39,6 +45,7 @@ import { defaultSeed } from '../server/rng';
 import type { Cell, DebugScenario, SpinResult } from '../server/types';
 import { ControlBar } from './ControlBar';
 import { DebugPanel } from './DebugPanel';
+import { FreeGameIntro } from './FreeGameIntro';
 import { FreeGamePanel } from './FreeGamePanel';
 import { HelpOverlay } from './HelpOverlay';
 import { ReelView } from './ReelView';
@@ -88,6 +95,7 @@ export class Slot53App extends Component {
   @property(Label) lineWinLabel: Label | null = null;
   @property(Node) toastNode: Node | null = null;
   @property(Label) toastLabel: Label | null = null;
+  @property(FreeGameIntro) freeGameIntro: FreeGameIntro | null = null;
   @property(Node) bannerOverlay: Node | null = null;
   @property(Label) bannerTitle: Label | null = null;
   @property(Label) bannerAmount: Label | null = null;
@@ -131,6 +139,8 @@ export class Slot53App extends Component {
   private autoWaitRemainingMs = 0;
   /** 自動轉動中按說明頁：先停自動，等本局結束回到 IDLE 再開說明頁 */
   private pendingHelpOpen = false;
+  /** 報獎期間隱藏盤面下方「本局贏分」前記下的可見狀態（退場原樣恢復） */
+  private roundWinHideState: RoundWinHideState | null = null;
 
   onLoad(): void {
     view.setDesignResolutionSize(DESIGN_WIDTH, DESIGN_HEIGHT, ResolutionPolicy.SHOW_ALL);
@@ -276,7 +286,17 @@ export class Slot53App extends Component {
   }
 
   private handleStartPress(): void {
-    if (this.helpOverlay?.isOpen() || this.isActionGuarded()) {
+    if (this.helpOverlay?.isOpen()) {
+      return;
+    }
+    if (this.freeGameIntro?.isDialogActive()) {
+      this.freeGameIntro.press();
+      return;
+    }
+    if (this.freeGameIntro?.isRetriggerActive()) {
+      return;
+    }
+    if (this.isActionGuarded()) {
       return;
     }
     if (this.stateMachine.getState() === 'IDLE') {
@@ -291,7 +311,14 @@ export class Slot53App extends Component {
   }
 
   private requestSkip(): void {
-    if (this.helpOverlay?.isOpen() || this.isActionGuarded()) {
+    if (this.helpOverlay?.isOpen()) {
+      return;
+    }
+    if (this.freeGameIntro?.isDialogActive()) {
+      this.freeGameIntro.press();
+      return;
+    }
+    if (this.freeGameIntro?.isRetriggerActive() || this.isActionGuarded()) {
       return;
     }
     const state = this.stateMachine.getState();
@@ -351,17 +378,60 @@ export class Slot53App extends Component {
     if (result.freeGame.triggered) {
       this.skipRequested = false;
       this.transition('BANNER');
-      await this.showBanner(
-        '免費遊戲',
-        `獲得 ${result.freeGame.remaining} 次免費遊戲`,
-        '點擊或按空白鍵繼續',
-        this.speedProfile.triggerBannerMs,
-      );
+      await this.showFreeGameIntro(result);
       this.transition('FREE_GAME_WAIT');
       await this.playFreeGameLoop();
       this.transition('IDLE');
     } else {
       this.transition('IDLE');
+    }
+  }
+
+  /** 免費遊戲報獎宣告卡：入場／待機／退場與金點飛行；退場完成才交接下一轉 */
+  private async showFreeGameIntro(result: SpinResult): Promise<void> {
+    const scatterWin = Object.prototype.hasOwnProperty.call(result, 'scatterWin') ? result.scatterWin : undefined;
+    const scatterCells = this.findCells(result.grid, 'SCATTER').slice(0, 5);
+    this.setRoundWinHiddenForIntro(true);
+    this.controlBar?.setSkipElevated(true);
+    try {
+      if (this.freeGameIntro) {
+        await this.freeGameIntro.show({
+          remaining: result.freeGame.remaining,
+          scatterWin,
+          scatterCells,
+          tier: this.spinSpeedTier,
+          autoClose: this.autoActive,
+        });
+      }
+    } finally {
+      this.controlBar?.setSkipElevated(false);
+      this.setRoundWinHiddenForIntro(false);
+      this.actionGuardUntil = fgActionGuardUntil(Date.now());
+    }
+  }
+
+  /** 再觸發輕量橫幅（期間忽略點擊／空白／跳過；不隱藏本局贏分、無星軌與金點） */
+  private async showFreeGameRetrigger(remaining: number): Promise<void> {
+    if (this.freeGameIntro) {
+      await this.freeGameIntro.showRetrigger(remaining, this.spinSpeedTier);
+    }
+    this.actionGuardUntil = fgActionGuardUntil(Date.now());
+  }
+
+  /** 報獎期間只隱藏盤面下方「本局贏分」，不改字串與計算；退場恢復原可見狀態 */
+  private setRoundWinHiddenForIntro(hidden: boolean): void {
+    if (!this.lineWinLabel) {
+      return;
+    }
+    if (hidden) {
+      this.roundWinHideState = hideRoundWinForIntro(this.lineWinLabel.node.active);
+      this.lineWinLabel.node.active = false;
+      return;
+    }
+    if (this.roundWinHideState) {
+      const restore = restoreRoundWinFromIntro(this.roundWinHideState);
+      this.lineWinLabel.node.active = restore === true;
+      this.roundWinHideState = null;
     }
   }
 
@@ -383,7 +453,7 @@ export class Slot53App extends Component {
       }
       const after = this.server.getSnapshot();
       if (result.freeGame.retriggered) {
-        this.showToast(`再觸發！剩餘 ${result.freeGame.remaining} 次`);
+        await this.showFreeGameRetrigger(result.freeGame.remaining);
       }
       if (after.freeGame.active && after.freeGame.multiplier > this.lastMultiplierShown) {
         this.lastMultiplierShown = after.freeGame.multiplier;

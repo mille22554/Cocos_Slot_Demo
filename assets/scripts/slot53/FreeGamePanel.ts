@@ -1,7 +1,8 @@
 // 右側免費遊戲資訊區（prefab 參照；預設隱藏，由 Slot53App.setFreeGameInfo 更新）
-import { _decorator, Component, Label, Node, UITransform } from 'cc';
+import { _decorator, Color, Component, Label, Node, tween, UITransform, Vec3 } from 'cc';
+import type { Tween } from 'cc';
 import { MULTIPLIER_UPGRADE_PROGRESS } from '../common/slot53Config';
-import { formatAmount } from '../common/uiKit';
+import { formatAmount, hexColor } from '../common/uiKit';
 
 const { ccclass, property } = _decorator;
 
@@ -23,6 +24,36 @@ export class FreeGamePanel extends Component {
   @property(Label) progressLabel: Label | null = null;
   // ProgressFill：錨點 (0, 0.5)，靠 UITransform 寬度表現進度
   @property(Node) progressFill: Node | null = null;
+
+  private pulseTween: Tween<Node> | null = null;
+  private remainingBaseColor: Color | null = null;
+
+  /** 金點抵達剩餘次數格：暖金短促脈衝（不改面板資料更新時機） */
+  pulseRemaining(): void {
+    const label = this.remainingLabel;
+    if (!label) {
+      return;
+    }
+    if (!this.remainingBaseColor) {
+      this.remainingBaseColor = label.color.clone();
+    }
+    const node = label.node;
+    const baseX = node.scale.x;
+    const baseY = node.scale.y;
+    this.pulseTween?.stop();
+    label.color = hexColor('#FFE08A');
+    this.pulseTween = tween(node)
+      .to(0.12, { scale: new Vec3(baseX * 1.18, baseY * 1.18, 1) })
+      .to(0.18, { scale: new Vec3(baseX, baseY, 1) })
+      .call(() => {
+        node.setScale(baseX, baseY, 1);
+        if (this.remainingBaseColor) {
+          label.color = this.remainingBaseColor;
+        }
+        this.pulseTween = null;
+      })
+      .start();
+  }
 
   /** 傳入 null 隱藏；傳入資訊則顯示並更新（後續步驟接假後端結果） */
   setInfo(info: FreeGameDisplayInfo | null): void {

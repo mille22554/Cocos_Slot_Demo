@@ -18,12 +18,12 @@ const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/
 // 文字清晰化：只在此處對邏輯值加倍一次（節點縮放 0.5，字級/行高/尺寸 ×2）
 const CLARITY_NODE_SCALE = 0.5;
 const CLARITY_MULTIPLIER = 2;
-const MAX_LOGICAL_FONT_SIZE = 30; // 統一後最大邏輯字級（TopBar Title 等），輸出上限 60
-const MAX_LOGICAL_LINE_HEIGHT = 38; // 最大邏輯行高（TopBar Title），輸出上限 76
+const MAX_LOGICAL_FONT_SIZE = 45; // 最大邏輯字級（報獎次數數字 45＝內文 15 的 3 倍），輸出上限 90
+const MAX_LOGICAL_LINE_HEIGHT = 52; // 最大邏輯行高（報獎次數數字 52），輸出上限 104
 
-// CHAR 字元圖集最佳化：統一邏輯字級（13 / 15 / 16 / 20 / 24 / 30）與文字色票，
+// CHAR 字元圖集最佳化：統一邏輯字級（13 / 15 / 16 / 20 / 24 / 30 / 45）與文字色票，
 // 相近字級與相近金色合併，降低 (字元, 字級, 字型, 顏色) 快取項目數；視覺階層與設計意圖不變。
-const LABEL_TYPE_SCALE = Object.freeze([13, 15, 16, 20, 24, 30]);
+const LABEL_TYPE_SCALE = Object.freeze([13, 15, 16, 20, 24, 30, 45]);
 const LABEL_TEXT_COLORS = Object.freeze(['#F4F7FF', '#9FB2DB', '#6F82AD', '#DEB969', '#1F1500']);
 
 function toClaritySize(logicalValue, maxLogical, fieldName) {
@@ -141,6 +141,9 @@ const NINE_SLICE_BORDERS = {
   button_primary_disabled: 28,
   progress_bar_bg: 8,
   progress_fill: 8,
+  fg_card_bg: 32,
+  fg_card_border: 32,
+  fg_capsule: 20,
 };
 
 for (const [name, border] of Object.entries(NINE_SLICE_BORDERS)) {
@@ -181,6 +184,7 @@ const SCRIPT_NAMES = [
   'ControlBar',
   'FreeGamePanel',
   'HelpOverlay',
+  'FreeGameIntro',
   'Slot53App',
 ];
 const SCRIPT_TYPES = {};
@@ -1004,6 +1008,281 @@ function buildHelpOverlayContent(b, rootId) {
   });
 }
 
+// 免費遊戲報獎畫面（宣告卡／暗角／星盤／星軌容器／掃光／星塵／金點／再觸發橫幅）
+// 靜態版面以盤面框中央 (-142, 17) 為基準；執行時 FreeGameIntro 由 reelView 節點動態換算對齊。
+function buildFreeGameIntroContent(b, rootId, bx, by) {
+  createSpriteNode(b, rootId, {
+    name: 'Dim',
+    x: 0,
+    y: 0,
+    w: 1280,
+    h: 720,
+    frame: 'fg_vignette',
+    sliced: false,
+    sortingOrder: 450,
+  });
+  b.createNode(rootId, { name: 'Trails', x: bx, y: by, w: 782, h: 466 });
+  createSpriteNode(b, rootId, {
+    name: 'StarDisc',
+    x: bx,
+    y: by,
+    w: 420,
+    h: 420,
+    frame: 'fg_star_disc',
+    sliced: false,
+    sortingOrder: 480,
+  });
+
+  const card = b.createNode(rootId, { name: 'Card', x: bx, y: by, w: 560, h: 300 });
+  createSpriteNode(b, card, {
+    name: 'Bg',
+    x: 0,
+    y: 0,
+    w: 560,
+    h: 300,
+    frame: 'fg_card_bg',
+    sliced: true,
+    sortingOrder: 490,
+  });
+  createSpriteNode(b, card, {
+    name: 'Border',
+    x: 0,
+    y: 0,
+    w: 560,
+    h: 300,
+    frame: 'fg_card_border',
+    sliced: true,
+    sortingOrder: 491,
+  });
+  const corners = [
+    ['CornerTL', -262, 132],
+    ['CornerTR', 262, 132],
+    ['CornerBL', -262, -132],
+    ['CornerBR', 262, -132],
+  ];
+  for (const [name, x, y] of corners) {
+    createSpriteNode(b, card, {
+      name,
+      x,
+      y,
+      w: 36,
+      h: 36,
+      frame: 'fg_corner',
+      sliced: false,
+      sortingOrder: 492,
+    });
+  }
+  for (const [name, x] of [
+    ['LeftLine', -340],
+    ['RightLine', 340],
+  ]) {
+    createSpriteNode(b, card, {
+      name,
+      x,
+      y: 0,
+      w: 110,
+      h: 8,
+      frame: 'fg_gold_line',
+      sliced: false,
+      sortingOrder: 492,
+    });
+  }
+  createLabelNode(b, card, {
+    name: 'Eyebrow',
+    x: 0,
+    y: 106,
+    w: 360,
+    h: 18,
+    text: 'FREE GAMES',
+    fontSize: 13,
+    lineHeight: 16,
+    color: '#9FB2DB',
+    align: 'center',
+    sortingOrder: 500,
+  });
+  createLabelNode(b, card, {
+    name: 'Title',
+    x: 0,
+    y: 66,
+    w: 360,
+    h: 40,
+    text: '免費遊戲',
+    fontSize: 30,
+    lineHeight: 36,
+    color: '#DEB969',
+    align: 'center',
+    bold: true,
+    sortingOrder: 500,
+  });
+  // 次數數字獨立節點：邏輯 45＝內文 15 的 3 倍，亮白配暖金外暈（動態讀該次次數）
+  const countNumber = createLabelNode(b, card, {
+    name: 'CountNumber',
+    x: -60,
+    y: 8,
+    w: 120,
+    h: 56,
+    text: '0',
+    fontSize: 45,
+    lineHeight: 52,
+    color: '#F4F7FF',
+    align: 'right',
+    bold: true,
+    outline: true,
+    outlineColor: '#DEB969',
+    outlineWidth: 4,
+    sortingOrder: 500,
+  });
+  createLabelNode(b, card, {
+    name: 'CountSuffix',
+    x: 18,
+    y: 5,
+    w: 150,
+    h: 30,
+    text: '次免費旋轉',
+    fontSize: 15,
+    lineHeight: 20,
+    color: '#F4F7FF',
+    align: 'left',
+    sortingOrder: 500,
+  });
+  createLabelNode(b, card, {
+    name: 'RuleText',
+    x: 0,
+    y: -46,
+    w: 440,
+    h: 24,
+    text: '收集星幣升倍率（上限 ×10）',
+    fontSize: 15,
+    lineHeight: 20,
+    color: '#9FB2DB',
+    align: 'center',
+    sortingOrder: 500,
+  });
+
+  const payoutPill = b.createNode(card, { name: 'PayoutPill', x: 0, y: -90, w: 260, h: 44, active: false });
+  createSpriteNode(b, payoutPill, {
+    name: 'Bg',
+    x: 0,
+    y: 0,
+    w: 260,
+    h: 44,
+    frame: 'fg_capsule',
+    sliced: true,
+    sortingOrder: 493,
+  });
+  const payoutLabel = createLabelNode(b, payoutPill, {
+    name: 'Label',
+    x: 0,
+    y: 0,
+    w: 230,
+    h: 30,
+    text: '觸發派彩 +0',
+    fontSize: 20,
+    lineHeight: 24,
+    color: '#DEB969',
+    align: 'center',
+    bold: true,
+    sortingOrder: 500,
+  });
+
+  const hintPill = b.createNode(card, { name: 'HintPill', x: 0, y: -128, w: 320, h: 36 });
+  createSpriteNode(b, hintPill, {
+    name: 'Bg',
+    x: 0,
+    y: 0,
+    w: 320,
+    h: 36,
+    frame: 'fg_capsule',
+    sliced: true,
+    sortingOrder: 493,
+  });
+  createLabelNode(b, hintPill, {
+    name: 'Label',
+    x: 0,
+    y: 0,
+    w: 290,
+    h: 24,
+    text: '點擊畫面／空白鍵開始',
+    fontSize: 15,
+    lineHeight: 20,
+    color: '#9FB2DB',
+    align: 'center',
+    sortingOrder: 500,
+  });
+
+  createSpriteNode(b, rootId, {
+    name: 'Sweep',
+    x: bx,
+    y: by,
+    w: 64,
+    h: 320,
+    frame: 'fg_sweep',
+    sliced: false,
+    active: false,
+    sortingOrder: 515,
+  });
+  b.createNode(rootId, { name: 'Stardust', x: bx, y: by, w: 1, h: 1 });
+  b.createNode(rootId, { name: 'GoldDots', x: bx, y: by, w: 1, h: 1 });
+
+  const retrigger = b.createNode(rootId, { name: 'RetriggerBanner', x: bx, y: by, w: 420, h: 64, active: false });
+  createSpriteNode(b, retrigger, {
+    name: 'Bg',
+    x: 0,
+    y: 0,
+    w: 420,
+    h: 64,
+    frame: 'fg_capsule',
+    sliced: true,
+    sortingOrder: 490,
+  });
+  const retriggerLabel = createLabelNode(b, retrigger, {
+    name: 'Label',
+    x: 0,
+    y: 0,
+    w: 380,
+    h: 36,
+    text: '+0 次免費旋轉',
+    fontSize: 24,
+    lineHeight: 30,
+    color: '#DEB969',
+    align: 'center',
+    bold: true,
+    sortingOrder: 500,
+  });
+
+  return b.addComponent(rootId, SCRIPT_TYPES.FreeGameIntro, {
+    reelView: null, // 稍後由 buildScene 指派（與 Slot53App 共用）
+    freeGamePanel: null,
+    dimNode: ref(getChildId(b, rootId, 'Dim')),
+    trailsRoot: ref(getChildId(b, rootId, 'Trails')),
+    starDiscNode: ref(getChildId(b, rootId, 'StarDisc')),
+    cardNode: ref(card),
+    sweepNode: ref(getChildId(b, rootId, 'Sweep')),
+    stardustRoot: ref(getChildId(b, rootId, 'Stardust')),
+    goldDotsRoot: ref(getChildId(b, rootId, 'GoldDots')),
+    payoutPill: ref(payoutPill),
+    hintPill: ref(hintPill),
+    retriggerBanner: ref(retrigger),
+    countLabel: ref(countNumber.compId),
+    payoutLabel: ref(payoutLabel.compId),
+    retriggerLabel: ref(retriggerLabel.compId),
+    trailFrame: spriteFrameRef('fg_star_trail'),
+    stardustFrame: spriteFrameRef('fg_stardust'),
+    goldDotFrame: spriteFrameRef('fg_gold_dot'),
+  });
+}
+
+function getChildId(b, parentId, name) {
+  const node = b.doc[parentId];
+  for (const childRef of node._children) {
+    const child = b.doc[childRef.__id__];
+    if (child && child._name === name) {
+      return childRef.__id__;
+    }
+  }
+  throw new Error(`找不到子節點 ${name}`);
+}
+
 // ── 產生 prefab 檔 ───────────────────────────────────────
 function buildPrefab(name, rootOptions, buildContent) {
   const b = new DocBuilder(name, true);
@@ -1510,6 +1789,20 @@ function buildScene() {
     sortingOrder: 442,
   });
 
+  // 免費遊戲報獎畫面（預設隱藏；放在最後，全畫面點擊層擋住底部按鈕）
+  const freeGameIntroNode = b.createNode(canvasId, {
+    name: 'FreeGameIntro',
+    x: 0,
+    y: 0,
+    w: 1280,
+    h: 720,
+    active: false,
+  });
+  const freeGameIntroCompId = buildFreeGameIntroContent(b, freeGameIntroNode, -142, 17);
+  b.doc[freeGameIntroCompId].reelView = ref(reelViewCompId);
+  b.doc[freeGameIntroCompId].freeGamePanel = ref(freeGameCompId);
+  b.addComponent(freeGameIntroNode, 'cc.BlockInputEvents', {});
+
   // Canvas：Slot53App + SymbolLibrary
   const appCompId = b.addComponent(canvasId, SCRIPT_TYPES.Slot53App, {
     topBar: ref(topBarCompId),
@@ -1528,6 +1821,7 @@ function buildScene() {
     bannerAmount: ref(bannerAmount.compId),
     bannerHint: ref(bannerHint.compId),
     skipCatcher: ref(skipCatcherId),
+    freeGameIntro: ref(freeGameIntroCompId),
   });
   const symbolLibraryCompId = b.addComponent(canvasId, SCRIPT_TYPES.SymbolLibrary, {
     planet: spriteFrameRef('symbol_planet'),

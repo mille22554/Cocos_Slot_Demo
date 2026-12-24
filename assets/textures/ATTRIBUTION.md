@@ -50,6 +50,17 @@
 | `ui/fx_port.png` | 128×48 | 上下投射光口 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/fx_particle_cyan.png` | 32×32 | 青白星塵粒子 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/fx_particle_purple.png` | 32×32 | 青白＋電紫星塵粒子（強階） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_card_bg.png` | 128×128 | 免費遊戲報獎宣告卡底板（9-slice，深藍半透明） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_card_border.png` | 128×128 | 免費遊戲報獎宣告卡雙層細金邊（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_corner.png` | 40×40 | 宣告卡菱形飾角 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_gold_line.png` | 256×8 | 宣告卡左右漸隱金線 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_star_disc.png` | 360×360 | 報獎待機旋轉星盤 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_vignette.png` | 1280×720 | 報獎暗角遮罩（盤面徑向暗角、右側面板較淺；packable=false 獨立） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_stardust.png` | 24×24 | 報獎星塵粒子 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_star_trail.png` | 64×16 | 星軌發光細條（可拉伸） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_sweep.png` | 64×320 | 宣告卡掃光條 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_gold_dot.png` | 32×32 | 飛入右側剩餘次數格金點 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fg_capsule.png` | 96×48 | 觸發派彩／待機提示膠囊底（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 
 ## 字型（`assets/fonts/`）
 

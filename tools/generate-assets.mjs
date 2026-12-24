@@ -991,4 +991,219 @@ buildFxComets();
 buildFxPort();
 buildFxParticles();
 
+// ── UI：免費遊戲報獎畫面 PNG 資產（全 PNG Sprite，不用 Graphics）──
+const FG_GOLD_RGB = [222, 185, 105];
+const FG_GOLD_LIGHT_RGB = [255, 231, 168];
+const FG_GOLD_PALE_RGB = [255, 247, 214];
+const FG_NAVY_RGB = [8, 12, 28];
+
+function buildFgCardBg() {
+  // 9-slice border 32：深藍半透明底板
+  const canvas = createCanvas(128, 128);
+  fillRoundRect(canvas, 2, 2, 124, 124, 20, hex('#0C1838', 0.9));
+  savePng(canvas, join(UI_DIR, 'fg_card_bg.png'));
+}
+
+function buildFgCardBorder() {
+  // 9-slice border 32：透明底＋雙層細金邊
+  const canvas = createCanvas(128, 128);
+  strokeRoundRect(canvas, 3, 3, 122, 122, 20, 2, hex('#DEB969', 0.95));
+  strokeRoundRect(canvas, 10, 10, 108, 108, 15, 1.5, hex('#B9975A', 0.8));
+  savePng(canvas, join(UI_DIR, 'fg_card_border.png'));
+}
+
+function buildFgCorner() {
+  // 菱形飾角 40×40
+  const canvas = createCanvas(40, 40);
+  strokeLine(canvas, 20, 5, 35, 20, 2.4, hex('#DEB969', 0.95));
+  strokeLine(canvas, 35, 20, 20, 35, 2.4, hex('#DEB969', 0.95));
+  strokeLine(canvas, 20, 35, 5, 20, 2.4, hex('#DEB969', 0.95));
+  strokeLine(canvas, 5, 20, 20, 5, 2.4, hex('#DEB969', 0.95));
+  fillPolygon(
+    canvas,
+    [
+      [20, 12],
+      [28, 20],
+      [20, 28],
+      [12, 20],
+    ],
+    hex('#DEB969', 0.9),
+  );
+  fillCircle(canvas, 20, 20, 3, hex('#FFF4CF'));
+  savePng(canvas, join(UI_DIR, 'fg_corner.png'));
+}
+
+function buildFgGoldLine() {
+  // 左右漸隱金線 256×8
+  const w = 256;
+  const h = 8;
+  const canvas = makeFxCanvas(w, h, (x, y) => {
+    const nx = (x + 0.5) / w;
+    const ny = ((y + 0.5) / h) * 2 - 1;
+    const fade = Math.pow(Math.sin(Math.PI * nx), 1.4);
+    const band = Math.exp(-Math.pow(ny / 0.32, 2));
+    return [FG_GOLD_LIGHT_RGB[0], FG_GOLD_LIGHT_RGB[1], FG_GOLD_LIGHT_RGB[2], fade * band * 0.95];
+  });
+  savePng(canvas, join(UI_DIR, 'fg_gold_line.png'));
+}
+
+function buildFgStarDisc() {
+  // 星盤 360×360：同心環＋刻度＋星芒
+  const canvas = createCanvas(360, 360);
+  const cx = 180;
+  const cy = 180;
+  fillCircle(canvas, cx, cy, 124, hex('#0F2A5A', 0.22));
+  strokeCircle(canvas, cx, cy, 150, 2, hex('#DEB969', 0.45));
+  strokeCircle(canvas, cx, cy, 138, 1.5, hex('#5CE1FF', 0.32));
+  strokeCircle(canvas, cx, cy, 96, 1.5, hex('#DEB969', 0.3));
+  strokeCircle(canvas, cx, cy, 54, 1.2, hex('#5CE1FF', 0.26));
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i * Math.PI) / 6;
+    const major = i % 3 === 0;
+    strokeLine(
+      canvas,
+      cx + Math.cos(a) * 100,
+      cy + Math.sin(a) * 100,
+      cx + Math.cos(a) * 148,
+      cy + Math.sin(a) * 148,
+      major ? 2.4 : 1.2,
+      hex(major ? '#DEB969' : '#9FB2DB', major ? 0.55 : 0.35),
+    );
+  }
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i * Math.PI) / 4 + Math.PI / 8;
+    fillStar(canvas, cx + Math.cos(a) * 118, cy + Math.sin(a) * 118, 7, 2.8, 4, a, hex('#FFE7A8', 0.8));
+  }
+  sparkle(canvas, cx, cy, 14, hex('#FFF4CF', 0.85));
+  savePng(canvas, join(UI_DIR, 'fg_star_disc.png'));
+}
+
+function buildFgVignette() {
+  // 1280×720 暗角／遮罩：盤面徑向暗角、右側免費遊戲面板較淺、其餘深遮罩
+  const w = 1280;
+  const h = 720;
+  const canvas = createCanvas(w, h);
+  const boardCx = 640 - 142; // 盤面框中央（畫布像素，y 向下）
+  const boardCy = 360 - 17;
+  const halfW = 391;
+  const halfH = 233;
+  const panelCx = 640 + 486;
+  const panelCy = 360 - (17 + 129);
+  const panelHalfW = 130;
+  const panelHalfH = 122;
+  const deep = 0.8;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const px = x + 0.5;
+      const py = y + 0.5;
+      let alpha = deep;
+      const dx = px - boardCx;
+      const dy = py - boardCy;
+      const edge = Math.max(Math.abs(dx) / halfW, Math.abs(dy) / halfH);
+      if (edge <= 1.08) {
+        const r = Math.min(1, Math.hypot(dx / halfW, dy / halfH));
+        const radial = 0.08 + 0.8 * fxSmooth(r);
+        const blend = 1 - fxSmooth((edge - 0.98) / 0.1);
+        alpha = radial * blend + deep * (1 - blend);
+      }
+      const pdx = Math.max(Math.abs(px - panelCx) - panelHalfW, 0);
+      const pdy = Math.max(Math.abs(py - panelCy) - panelHalfH, 0);
+      const panelMask = 1 - fxSmooth(Math.hypot(pdx, pdy) / 18);
+      if (panelMask > 0) {
+        alpha = alpha * (1 - panelMask) + 0.34 * panelMask;
+      }
+      const idx = (y * w + x) * 4;
+      canvas.data[idx] = FG_NAVY_RGB[0];
+      canvas.data[idx + 1] = FG_NAVY_RGB[1];
+      canvas.data[idx + 2] = FG_NAVY_RGB[2];
+      canvas.data[idx + 3] = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
+    }
+  }
+  savePng(canvas, join(UI_DIR, 'fg_vignette.png'));
+}
+
+function buildFgStardust() {
+  // 星塵 24×24
+  const w = 24;
+  const h = 24;
+  const canvas = makeFxCanvas(w, h, (x, y) => {
+    const nx = ((x + 0.5) / w) * 2 - 1;
+    const ny = ((y + 0.5) / h) * 2 - 1;
+    const r = Math.hypot(nx, ny);
+    const halo = Math.exp(-r * r * 3.2);
+    const core = Math.exp(-r * r * 16);
+    const rgb = fxMix(FG_GOLD_RGB, FG_GOLD_PALE_RGB, Math.min(1, core * 1.3));
+    return [rgb[0], rgb[1], rgb[2], Math.min(1, 0.45 * halo + 0.85 * core)];
+  });
+  savePng(canvas, join(UI_DIR, 'fg_stardust.png'));
+}
+
+function buildFgStarTrail() {
+  // 星軌發光細條 64×16（可拉伸）
+  const w = 64;
+  const h = 16;
+  const canvas = makeFxCanvas(w, h, (x, y) => {
+    const nx = (x + 0.5) / w;
+    const ny = ((y + 0.5) / h) * 2 - 1;
+    const ends = Math.pow(Math.sin(Math.PI * nx), 0.9);
+    const halo = Math.exp(-Math.pow(ny / 0.55, 2));
+    const core = Math.exp(-Math.pow(ny / 0.2, 2));
+    const rgb = fxMix(FG_GOLD_RGB, FG_GOLD_PALE_RGB, Math.min(1, core));
+    return [rgb[0], rgb[1], rgb[2], Math.min(1, ends * (0.45 * halo + 0.6 * core))];
+  });
+  savePng(canvas, join(UI_DIR, 'fg_star_trail.png'));
+}
+
+function buildFgSweep() {
+  // 掃光條 64×320（斜向柔光）
+  const w = 64;
+  const h = 320;
+  const canvas = makeFxCanvas(w, h, (x, y) => {
+    const nx = ((x + 0.5) / w) * 2 - 1;
+    const ny = ((y + 0.5) / h) * 2 - 1;
+    const slant = nx + ny * 0.35;
+    const band = Math.exp(-Math.pow(slant / 0.28, 2));
+    const vert = 1 - fxSmooth((Math.abs(ny) - 0.82) / 0.18);
+    const rgb = fxMix(FG_GOLD_LIGHT_RGB, [255, 255, 255], Math.min(1, band * 0.6));
+    return [rgb[0], rgb[1], rgb[2], Math.min(1, band * vert * 0.8)];
+  });
+  savePng(canvas, join(UI_DIR, 'fg_sweep.png'));
+}
+
+function buildFgGoldDot() {
+  // 飛入金點 32×32
+  const w = 32;
+  const h = 32;
+  const canvas = makeFxCanvas(w, h, (x, y) => {
+    const nx = ((x + 0.5) / w) * 2 - 1;
+    const ny = ((y + 0.5) / h) * 2 - 1;
+    const r = Math.hypot(nx, ny);
+    const halo = Math.exp(-r * r * 3);
+    const core = Math.exp(-r * r * 18);
+    const rgb = fxMix(FG_GOLD_RGB, FG_GOLD_PALE_RGB, Math.min(1, core * 1.4));
+    return [rgb[0], rgb[1], rgb[2], Math.min(1, 0.5 * halo + 0.9 * core)];
+  });
+  savePng(canvas, join(UI_DIR, 'fg_gold_dot.png'));
+}
+
+function buildFgCapsule() {
+  // 9-slice border 20：膠囊底（觸發派彩／待機提示共用）
+  const canvas = createCanvas(96, 48);
+  fillRoundRect(canvas, 2, 2, 92, 44, 22, hex('#0C1838', 0.88));
+  strokeRoundRect(canvas, 2, 2, 92, 44, 22, 1.6, hex('#DEB969', 0.85));
+  savePng(canvas, join(UI_DIR, 'fg_capsule.png'));
+}
+
+buildFgCardBg();
+buildFgCardBorder();
+buildFgCorner();
+buildFgGoldLine();
+buildFgStarDisc();
+buildFgVignette();
+buildFgStardust();
+buildFgStarTrail();
+buildFgSweep();
+buildFgGoldDot();
+buildFgCapsule();
+
 console.log('done.');

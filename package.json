@@ -7,7 +7,7 @@
   },
   "type": "module",
   "scripts": {
-    "test": "node --import ./tests/setup.mjs --test tests/paytable.test.ts tests/server.test.ts tests/reelStrip.test.ts tests/speedTiers.test.ts tests/anticipation.test.ts",
+    "test": "node --import ./tests/setup.mjs --test tests/paytable.test.ts tests/server.test.ts tests/reelStrip.test.ts tests/speedTiers.test.ts tests/anticipation.test.ts tests/freeGameIntro.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "simulate": "node --import ./tests/setup.mjs tests/simulate.ts"
   },

@@ -21,6 +21,7 @@ const SCRIPT_NAMES = [
   'ControlBar',
   'FreeGamePanel',
   'HelpOverlay',
+  'FreeGameIntro',
   'Slot53App',
 ];
 
@@ -139,6 +140,9 @@ const EXPECTED_BORDERS = {
   button_primary_disabled: 28,
   progress_bar_bg: 8,
   progress_fill: 8,
+  fg_card_bg: 32,
+  fg_card_border: 32,
+  fg_capsule: 20,
 };
 const imageMetaByName = {};
 for (const file of metaFiles) {
@@ -518,7 +522,7 @@ for (const name of PREFAB_NAMES) {
 
 if (sceneDoc) {
   const canvasId = findChildByName(sceneDoc, 1, 'Canvas');
-  const expectedScene = `${sceneDoc[1]._name}(Canvas(Camera, Background, TopBar(Bg, Title, TitleEn, BalanceCard(Name, Value), BetCard(Name, Value), WinCard(Name, Value)), ReelFrame, ReelView(ColumnsRoot), LineWinLabel, Sidebar(FreeGamePanel(Bg, Title, RemainingName, RemainingValue, MultiplierName, MultiplierValue, TotalWinName, TotalWinValue, ProgressLabel, ProgressBar(ProgressFill), Note), BetInfoCard(Title, BetName, BetValue, LineName, LineValue, LinesName, LinesValue, Note)), SkipCatcher, ControlBar(Bg, BetMinus(Label), BetPill(Caption, Value), BetPlus(Label), StartButton(Label), AutoButton(Label), SpeedButton(Label), SoundButton(Label), HelpButton(Label)), Toast(Label), HelpOverlay(Mask, Panel(Title, LineContent, PaytableContent, RulesContent, CloseButton(Label))), BannerOverlay(Mask, Title, Amount, Hint)))`;
+  const expectedScene = `${sceneDoc[1]._name}(Canvas(Camera, Background, TopBar(Bg, Title, TitleEn, BalanceCard(Name, Value), BetCard(Name, Value), WinCard(Name, Value)), ReelFrame, ReelView(ColumnsRoot), LineWinLabel, Sidebar(FreeGamePanel(Bg, Title, RemainingName, RemainingValue, MultiplierName, MultiplierValue, TotalWinName, TotalWinValue, ProgressLabel, ProgressBar(ProgressFill), Note), BetInfoCard(Title, BetName, BetValue, LineName, LineValue, LinesName, LinesValue, Note)), SkipCatcher, ControlBar(Bg, BetMinus(Label), BetPill(Caption, Value), BetPlus(Label), StartButton(Label), AutoButton(Label), SpeedButton(Label), SoundButton(Label), HelpButton(Label)), Toast(Label), HelpOverlay(Mask, Panel(Title, LineContent, PaytableContent, RulesContent, CloseButton(Label))), BannerOverlay(Mask, Title, Amount, Hint), FreeGameIntro(Dim, Trails, StarDisc, Card(Bg, Border, CornerTL, CornerTR, CornerBL, CornerBR, LeftLine, RightLine, Eyebrow, Title, CountNumber, CountSuffix, RuleText, PayoutPill(Bg, Label), HintPill(Bg, Label)), Sweep, Stardust, GoldDots, RetriggerBanner(Bg, Label))))`;
   const actualScene = treeNames(sceneDoc, 1);
   check(actualScene === expectedScene, `Slot53.scene 節點階層不符\n  預期: ${expectedScene}\n  實際: ${actualScene}`);
   void canvasId;
@@ -681,6 +685,17 @@ if (sceneDoc) {
     expectNode(sceneDoc, 1, label, ['Canvas', 'BannerOverlay', 'Title'], { w: 1000, h: 70, x: 0, y: 80 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'BannerOverlay', 'Amount'], { w: 1000, h: 70, x: 0, y: -10 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'BannerOverlay', 'Hint'], { w: 800, h: 30, x: 0, y: -100 });
+    // 免費遊戲報獎畫面（初始隱藏；靜態版面以盤面框中央 -142,17 對齊，執行時再由 reelView 動態換算）
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro'], { w: 1280, h: 720, x: 0, y: 0, active: false });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Dim'], { w: 1280, h: 720, x: 0, y: 0 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card'], { w: 560, h: 300, x: -142, y: 17 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'Bg'], { w: 560, h: 300, x: 0, y: 0 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'Border'], { w: 560, h: 300, x: 0, y: 0 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'LeftLine'], { w: 110, h: 8, x: -340, y: 0 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'RightLine'], { w: 110, h: 8, x: 340, y: 0 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'PayoutPill'], { w: 260, h: 44, x: 0, y: -90, active: false });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'HintPill'], { w: 320, h: 36, x: 0, y: -128 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'RetriggerBanner'], { w: 420, h: 64, x: -142, y: 17, active: false });
   }
 }
 
@@ -716,6 +731,7 @@ const SCHEMAS = {
       freeGamePanel: 'FreeGamePanel',
       helpOverlay: 'HelpOverlay',
       symbolLibrary: 'SymbolLibrary',
+      freeGameIntro: 'FreeGameIntro',
     },
     labelRefs: [
       'betInfoBetLabel',
@@ -730,6 +746,27 @@ const SCHEMAS = {
       toastNode: 'Toast',
       bannerOverlay: 'BannerOverlay',
       skipCatcher: 'SkipCatcher',
+    },
+  },
+  FreeGameIntro: {
+    componentRefs: { reelView: 'ReelView', freeGamePanel: 'FreeGamePanel' },
+    labelRefs: ['countLabel', 'payoutLabel', 'retriggerLabel'],
+    nodeRefs: {
+      dimNode: 'Dim',
+      trailsRoot: 'Trails',
+      starDiscNode: 'StarDisc',
+      cardNode: 'Card',
+      sweepNode: 'Sweep',
+      stardustRoot: 'Stardust',
+      goldDotsRoot: 'GoldDots',
+      payoutPill: 'PayoutPill',
+      hintPill: 'HintPill',
+      retriggerBanner: 'RetriggerBanner',
+    },
+    spriteFrameRefs: {
+      trailFrame: 'fg_star_trail',
+      stardustFrame: 'fg_stardust',
+      goldDotFrame: 'fg_gold_dot',
     },
   },
   SymbolLibrary: {
@@ -913,6 +950,7 @@ const EXPECTED_SCRIPT_COUNTS = {
     ControlBar: 1,
     FreeGamePanel: 1,
     HelpOverlay: 1,
+    FreeGameIntro: 1,
   },
 };
 for (const [file, expected] of Object.entries(EXPECTED_SCRIPT_COUNTS)) {
@@ -1071,6 +1109,16 @@ if (sceneDoc) {
     [['BannerOverlay', 'Amount'], '0'],
     [['BannerOverlay', 'Hint'], '點擊或按空白鍵跳過'],
   ]);
+  checkLabelTexts(SCENE_PATH, getPath(sceneDoc, 1, ['Canvas', 'FreeGameIntro']), [
+    [['Card', 'Eyebrow'], 'FREE GAMES'],
+    [['Card', 'Title'], '免費遊戲'],
+    [['Card', 'CountNumber'], '0'],
+    [['Card', 'CountSuffix'], '次免費旋轉'],
+    [['Card', 'RuleText'], '收集星幣升倍率（上限 ×10）'],
+    [['Card', 'PayoutPill', 'Label'], '觸發派彩 +0'],
+    [['Card', 'HintPill', 'Label'], '點擊畫面／空白鍵開始'],
+    [['RetriggerBanner', 'Label'], '+0 次免費旋轉'],
+  ]);
 }
 
 // ── 10. 文字清晰化 / CacheMode / 字型 / 粗體 / 溢出 / Sorting2D / 圖集 ──
@@ -1150,6 +1198,14 @@ const SCENE_EXTRA_LABEL_SPECS = {
   'BannerOverlay/Title': labelSpec(30, 38, 1000, 70, true),
   'BannerOverlay/Amount': labelSpec(30, 38, 1000, 70, true),
   'BannerOverlay/Hint': labelSpec(15, 20, 800, 30, false),
+  'FreeGameIntro/Card/Eyebrow': labelSpec(13, 16, 360, 18, false),
+  'FreeGameIntro/Card/Title': labelSpec(30, 36, 360, 40, true),
+  'FreeGameIntro/Card/CountNumber': labelSpec(45, 52, 120, 56, true),
+  'FreeGameIntro/Card/CountSuffix': labelSpec(15, 20, 150, 30, false),
+  'FreeGameIntro/Card/RuleText': labelSpec(15, 20, 440, 24, false),
+  'FreeGameIntro/Card/PayoutPill/Label': labelSpec(20, 24, 230, 30, true),
+  'FreeGameIntro/Card/HintPill/Label': labelSpec(15, 20, 290, 24, false),
+  'FreeGameIntro/RetriggerBanner/Label': labelSpec(24, 30, 380, 36, true),
 };
 
 function collectPaths(doc, nodeId, base, map) {
@@ -1161,10 +1217,10 @@ function collectPaths(doc, nodeId, base, map) {
   }
 }
 
-const MAX_LABEL_FONT_SIZE = 60; // 統一後最大邏輯字級 30 × 2
-const MAX_LABEL_LINE_HEIGHT = 76; // 規格最大邏輯行高 38 × 2
+const MAX_LABEL_FONT_SIZE = 90; // 最大邏輯字級 45（報獎次數數字＝內文 15 的 3 倍）× 2
+const MAX_LABEL_LINE_HEIGHT = 104; // 規格最大邏輯行高 52 × 2
 // CHAR 字元圖集最佳化：統一邏輯字級與文字色票（與 tools/build-slot53-assets.mjs 一致）
-const ALLOWED_LABEL_LOGICAL_SIZES = new Set([13, 15, 16, 20, 24, 30]);
+const ALLOWED_LABEL_LOGICAL_SIZES = new Set([13, 15, 16, 20, 24, 30, 45]);
 const ALLOWED_LABEL_COLORS = new Set(['#F4F7FF', '#9FB2DB', '#6F82AD', '#DEB969', '#1F1500']);
 const observedLabelCombos = new Set();
 let observedMaxFontSize = 0;
@@ -1774,6 +1830,165 @@ check(
     !reelSrcForStrip.includes("getFrame('SCATTER')"),
   'ReelView 舊矩形框、四角角標、徽章、SCATTER 期待文字與 boldFont 需移除（無殘留）',
 );
+// ── 免費遊戲報獎畫面（宣告卡／再觸發橫幅）檢查 ─────────────
+const fgIntroSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'FreeGameIntro.ts'), 'utf8');
+const fgCommonSrc = readFileSync(join(ASSETS, 'scripts', 'common', 'freeGameIntro.ts'), 'utf8');
+const controlBarSrcForFg = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ControlBar.ts'), 'utf8');
+const symbolViewSrcForFg = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
+const freeGamePanelSrcForFg = readFileSync(join(ASSETS, 'scripts', 'slot53', 'FreeGamePanel.ts'), 'utf8');
+check(
+  !/addComponent\(Graphics\)|new Graphics|Graphics\.Line/.test(fgIntroSrc) &&
+    !/addComponent\(Graphics\)|new Graphics|Graphics\.Line/.test(fgCommonSrc),
+  '免費遊戲報獎畫面需全 PNG Sprite，不得使用 Graphics',
+);
+check(
+  fgIntroSrc.includes('convertToNodeSpaceAR') && !fgIntroSrc.includes('-142'),
+  '報獎卡需對齊盤面中央並由節點座標動態換算，不可寫死像素',
+);
+{
+  const layerNum = (key) => {
+    const m = fgCommonSrc.match(new RegExp(`${key}:\\s*(\\d+)`));
+    return m ? Number(m[1]) : NaN;
+  };
+  check(
+    layerNum('card') > layerNum('scatter') &&
+      layerNum('scatter') > layerNum('dim') &&
+      layerNum('trail') > layerNum('scatter') &&
+      layerNum('disc') > layerNum('trail') &&
+      layerNum('card') > layerNum('disc') &&
+      layerNum('goldDot') > layerNum('card') &&
+      layerNum('skipButton') > layerNum('dim'),
+    '報獎層級需為 盤面/一般符號 → 暗角 → 高亮SCATTER → 星軌 → 星盤 → 宣告卡 → 掃光/星塵/金點（最上層）',
+  );
+}
+check(
+  symbolViewSrcForFg.includes('FREE_GAME_LAYERS.scatter') &&
+    symbolViewSrcForFg.includes('setRewardElevated(') &&
+    reelSrcForStrip.includes('presentFreeGameScatters(') &&
+    reelSrcForStrip.includes('setRewardElevated('),
+  '高亮 SCATTER 需提升至暗角之上（≤1.08 脈動）並由 ReelView 依命中格設定',
+);
+for (const fgName of [
+  'fg_card_bg',
+  'fg_card_border',
+  'fg_corner',
+  'fg_gold_line',
+  'fg_star_disc',
+  'fg_vignette',
+  'fg_stardust',
+  'fg_star_trail',
+  'fg_sweep',
+  'fg_gold_dot',
+  'fg_capsule',
+]) {
+  check(
+    existsSync(join(ASSETS, 'textures', 'slot53', 'ui', `${fgName}.png`)) &&
+      existsSync(join(ASSETS, 'textures', 'slot53', 'ui', `${fgName}.png.meta`)),
+    `缺少免費遊戲報獎 PNG 資產：${fgName}.png／.meta`,
+  );
+}
+if (sceneDoc) {
+  const reelFrameId = findChildByName(sceneDoc, 1, 'ReelFrame');
+  const reelViewId = findChildByName(sceneDoc, 1, 'ReelView');
+  const cardId = getPath(sceneDoc, 1, ['Canvas', 'FreeGameIntro', 'Card']);
+  if (reelFrameId !== null && reelViewId !== null && cardId !== null) {
+    const framePos = sceneDoc[reelFrameId]._lpos;
+    const viewPos = sceneDoc[reelViewId]._lpos;
+    const cardPos = sceneDoc[cardId]._lpos;
+    check(
+      cardPos.x === framePos.x && cardPos.y === framePos.y && cardPos.x === viewPos.x && cardPos.y === viewPos.y,
+      '報獎卡靜態位置需對齊盤面框中央（與 ReelFrame／ReelView 同座標）',
+    );
+  }
+  const numberId = getPath(sceneDoc, 1, ['Canvas', 'FreeGameIntro', 'Card', 'CountNumber']);
+  const suffixId = getPath(sceneDoc, 1, ['Canvas', 'FreeGameIntro', 'Card', 'CountSuffix']);
+  if (numberId !== null && suffixId !== null) {
+    const numLabel = sceneDoc[componentOfType(sceneDoc, numberId, 'cc.Label')];
+    const sufLabel = sceneDoc[componentOfType(sceneDoc, suffixId, 'cc.Label')];
+    check(numberId !== suffixId, '次數數字需為獨立節點（與「次免費旋轉」分開）');
+    check(
+      numLabel && sufLabel && numLabel._fontSize === sufLabel._fontSize * 3,
+      '次數數字字級需約為內文 3 倍（獨立放大）',
+    );
+  }
+}
+check(
+  fgIntroSrc.includes('freeGamePayoutPillText(opts.scatterWin)') &&
+    fgCommonSrc.includes("typeof scatterWin !== 'number'") &&
+    !fgCommonSrc.includes('totalWin'),
+  '觸發派彩膠囊只讀後端 scatterWin（純 SCATTER 派彩），0／缺欄位隱藏，不得以 totalWin 頂替',
+);
+check(
+  appSrc.includes('showFreeGameIntro') &&
+    appSrc.includes('showFreeGameRetrigger') &&
+    appSrc.includes("hasOwnProperty.call(result, 'scatterWin')") &&
+    appSrc.includes('await this.showFreeGameRetrigger(') &&
+    !appSrc.includes('再觸發！剩餘'),
+  '免費遊戲觸發／再觸發需改走新報獎宣告卡與輕量橫幅（移除舊 toast）',
+);
+check(
+  fgIntroSrc.includes('showRetrigger(') &&
+    fgIntroSrc.includes('freeGameRetriggerText(remaining)') &&
+    fgCommonSrc.includes('次免費旋轉') &&
+    fgIntroSrc.includes('retriggerBanner') &&
+    fgIntroSrc.includes('hideDialogParts()'),
+  '再觸發橫幅需顯示「+N 次免費旋轉」，無星軌／金點',
+);
+check(
+  fgIntroSrc.includes('TOUCH_END') &&
+    fgIntroSrc.includes('press()') &&
+    fgCommonSrc.includes('lastPressFrame === this.frame') &&
+    appSrc.includes('this.freeGameIntro?.isDialogActive()') &&
+    appSrc.includes('this.freeGameIntro?.isRetriggerActive()') &&
+    appSrc.includes('this.freeGameIntro.press()'),
+  '全畫面點擊層與跳過鈕／空白鍵需共用同一入口且同幀只觸發一次；再觸發期間忽略',
+);
+check(
+  appSrc.includes('autoClose: this.autoActive') &&
+    fgCommonSrc.includes('triggerBannerMs') &&
+    fgCommonSrc.includes('FG_AUTO_CLOSE_FALLBACK_MS'),
+  '自動模式報獎關閉需沿用既有秒數（缺值退回 1200/900/600ms），自落定待機起算',
+);
+check(
+  controlBarSrcForFg.includes('setSkipElevated(') &&
+    controlBarSrcForFg.includes('fgSkipButtonSortingOrder(false') &&
+    appSrc.includes('setSkipElevated(true)') &&
+    appSrc.includes('setSkipElevated(false)'),
+  '跳過鈕需提至遮罩上保持可辨識，退場恢復原層級',
+);
+check(
+  appSrc.includes('setRoundWinHiddenForIntro(true)') &&
+    appSrc.includes('setRoundWinHiddenForIntro(false)') &&
+    appSrc.includes('hideRoundWinForIntro(') &&
+    appSrc.includes('restoreRoundWinFromIntro(') &&
+    !appSrc
+      .slice(appSrc.indexOf('private async showFreeGameRetrigger'), appSrc.indexOf('private setRoundWinHiddenForIntro'))
+      .includes('setRoundWinHiddenForIntro'),
+  '報獎期間僅隱藏盤面下方「本局贏分」不動計算，退場恢復；再觸發期間不隱藏',
+);
+const guardCalls = (appSrc.match(/fgActionGuardUntil\(Date\.now\(\)\)/g) || []).length;
+check(guardCalls >= 2, '退場交接下一轉與再觸發橫幅結束需設 ACTION_GUARD 防誤觸');
+check(
+  fgIntroSrc.includes('clearPools()') &&
+    fgIntroSrc.includes('removeAllChildren()') &&
+    fgIntroSrc.includes('destroy()') &&
+    fgIntroSrc.includes('FREE_GAME_LAYERS.trail') &&
+    fgIntroSrc.includes('FREE_GAME_LAYERS.stardust') &&
+    fgIntroSrc.includes('FREE_GAME_LAYERS.goldDot'),
+  '星軌／星塵／金點需動態建立並於退場清物件池，無殘留',
+);
+check(
+  freeGamePanelSrcForFg.includes('pulseRemaining(') &&
+    fgIntroSrc.includes('pulseRemaining()') &&
+    fgIntroSrc.includes('convertToNodeSpaceAR(labelNode.worldPosition)'),
+  '金點需飛向右側剩餘次數格（座標由節點動態計算）並觸發暖金脈衝',
+);
+check(
+  existsSync(join(ROOT, 'tests', 'freeGameIntro.test.ts')) &&
+    readFileSync(join(ROOT, 'package.json'), 'utf8').includes('tests/freeGameIntro.test.ts'),
+  '缺少免費遊戲報獎測試 tests/freeGameIntro.test.ts 或未納入 npm test',
+);
+
 for (const name of readdirSync(join(ASSETS, 'scripts', 'server'))) {
   if (!name.endsWith('.ts')) {
     continue;
@@ -1946,6 +2161,28 @@ if (sceneDoc) {
     'BannerOverlay/Title': 440,
     'BannerOverlay/Amount': 441,
     'BannerOverlay/Hint': 442,
+    'FreeGameIntro/Dim': 450,
+    'FreeGameIntro/StarDisc': 480,
+    'FreeGameIntro/Card/Bg': 490,
+    'FreeGameIntro/Card/Border': 491,
+    'FreeGameIntro/Card/CornerTL': 492,
+    'FreeGameIntro/Card/CornerTR': 492,
+    'FreeGameIntro/Card/CornerBL': 492,
+    'FreeGameIntro/Card/CornerBR': 492,
+    'FreeGameIntro/Card/LeftLine': 492,
+    'FreeGameIntro/Card/RightLine': 492,
+    'FreeGameIntro/Card/Eyebrow': 500,
+    'FreeGameIntro/Card/Title': 500,
+    'FreeGameIntro/Card/CountNumber': 500,
+    'FreeGameIntro/Card/CountSuffix': 500,
+    'FreeGameIntro/Card/RuleText': 500,
+    'FreeGameIntro/Card/PayoutPill/Bg': 493,
+    'FreeGameIntro/Card/PayoutPill/Label': 500,
+    'FreeGameIntro/Card/HintPill/Bg': 493,
+    'FreeGameIntro/Card/HintPill/Label': 500,
+    'FreeGameIntro/Sweep': 515,
+    'FreeGameIntro/RetriggerBanner/Bg': 490,
+    'FreeGameIntro/RetriggerBanner/Label': 500,
   };
   for (const [prefabName, prefix] of [
     ['TopBar', 'TopBar'],
@@ -2062,8 +2299,9 @@ for (const metaPath of referencedFrames) {
   const userData = meta.subMetas[sfKey].userData;
   const baseName = metaPath.replace(/\\/g, '/').split('/').pop().replace(/\.png\.meta$/, '');
   const dir = dirname(metaPath);
-  if (baseName === 'bg_stars') {
-    check(userData.packable === false, 'bg_stars.png 應設 packable=false（背景獨立不進圖集）');
+  const standaloneNames = new Set(['bg_stars', 'fg_vignette']);
+  if (standaloneNames.has(baseName)) {
+    check(userData.packable === false, `${baseName}.png 應設 packable=false（超過圖集上限獨立不進圖集）`);
     standaloneFrames.push(baseName);
   } else {
     const pacExists = readdirSync(dir).some((f) => f.endsWith('.pac'));
@@ -2072,12 +2310,13 @@ for (const metaPath of referencedFrames) {
     packedFrames.add(baseName);
   }
 }
+const STANDALONE_IMAGE_NAMES = new Set(['bg_stars', 'fg_vignette']);
 for (const name of Object.keys(imageMetaByName)) {
   const meta = imageMetaByName[name].meta;
   const sfKey = Object.keys(meta.subMetas).find((key) => meta.subMetas[key].importer === 'sprite-frame');
   const userData = meta.subMetas[sfKey].userData;
-  if (name === 'bg_stars') {
-    check(userData.packable === false, 'bg_stars.png.meta 應 packable=false');
+  if (STANDALONE_IMAGE_NAMES.has(name)) {
+    check(userData.packable === false, `${name}.png.meta 應 packable=false`);
   } else {
     check(userData.packable === true, `${name}.png.meta 應 packable=true`);
   }

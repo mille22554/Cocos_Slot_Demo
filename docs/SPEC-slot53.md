@@ -30,7 +30,7 @@ assets/
   scripts/
     common/    共用：設定檔（slot53Config.ts）、配色（theme.ts）、純工具（uiKit.ts）、狀態機基底、事件、音效合成、操作列 UI
     server/    假後端：RNG、盤面生成、判定、錢包、免費遊戲狀態（禁止 import cc）
-    slot53/    本款前端：Slot53App、ReelView、SymbolView、SymbolLibrary、TopBar、ControlBar、HelpOverlay、FreeGamePanel
+    slot53/    本款前端：Slot53App、ReelView、SymbolView、SymbolLibrary、TopBar、ControlBar、HelpOverlay、FreeGamePanel、FreeGameIntro
   prefabs/slot53/  prefab：Symbol、TopBar、ControlBar、FreeGamePanel、HelpOverlay
   scenes/     主場景：Slot53.scene
   textures/slot53/ PNG 素材（symbols/、ui/）、Auto Atlas `.pac` 與 ATTRIBUTION.md
@@ -197,7 +197,7 @@ interface SpinResult {
 - CacheMode：全部 Label `cacheMode = CHAR`（引擎 `Label.CacheMode.CHAR = 2`）。
   - CHAR 圖集容量：stock 引擎 `cocos/2d/assembler/label/letter-font.ts` 固定單一 `LetterAtlas(1024, 1024)`，與 `dynamicAtlasManager`（僅 SpriteFrame／BITMAP）無關；在高 `view.getScaleX()` 預覽下 2x 字級會填滿並出現 warning 12100（控制列文字消失）。**本專案採用自訂引擎**（`<cocos-install>`），只把 `letter-font.ts` 的 `_atlasWidth`／`_atlasHeight` 改為 2048（其餘引擎邏輯不動）；修改後需於編輯器 **開發者 → 編譯引擎** 重編再預覽。調查、估算（調整前後組合數與快取項目數）與重編步驟見 `docs/notes/CHAR-ATLAS-CAPACITY.md`；不得以改 cache mode 繞過。
 - 字型：Noto Sans TC（OFL 1.1）可變字型以 fontTools 實例化 Regular(400)／Bold(700) 並子集化為 TTF（`assets/fonts/NotoSansTC-Regular.ttf`、`NotoSansTC-Bold.ttf`，各約 270 KB；`tools/build-fonts.mjs` 可重跑）。標題／數值／按鈕／符號名稱等粗體標籤直接參照 Bold 字型檔，不用 `isBold` 假粗體或描邊；一般標籤用 Regular。授權與來源記在 `assets/textures/ATTRIBUTION.md` 與 `docs/licenses/OFL-NotoSansTC.txt`。
-- Sorting2D（`cc.Sorting2D`，引擎 3.8.8 API：`sortingLayer`＋`sortingOrder`，內建 sorting layer 只有 default id 0）：全部 Sprite 與 Label 掛 Sorting2D，以 default layer + sortingOrder 分層：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130／填充 131；符號圖示 200；期待能量通道分層（PNG Sprite）：光幕 195、速度紋 196、引力連線 208、已停 SCATTER 220、雙軌光束 270、彗星 271、投射光口 272、粒子 274、暖金閃光 276；文字 300；彈窗依序遮罩 400、面板 410、關閉按鈕 415、彈窗文字 420／關閉按鈕文字 425（動態連線小圖 Graphics 415）。視覺前後關係不變，按鈕事件仍由程式綁定不受影響。
+- Sorting2D（`cc.Sorting2D`，引擎 3.8.8 API：`sortingLayer`＋`sortingOrder`，內建 sorting layer 只有 default id 0）：全部 Sprite 與 Label 掛 Sorting2D，以 default layer + sortingOrder 分層：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130／填充 131；符號圖示 200；期待能量通道分層（PNG Sprite）：光幕 195、速度紋 196、引力連線 208、已停 SCATTER 220、雙軌光束 270、彗星 271、投射光口 272、粒子 274、暖金閃光 276；文字 300；彈窗依序遮罩 400、面板 410、關閉按鈕 415、彈窗文字 420／關閉按鈕文字 425（動態連線小圖 Graphics 415）；免費遊戲報獎畫面：暗角 450、高亮 SCATTER 460／文字 462、星軌 470、星盤 480、宣告卡 490／飾角金線 491–492／膠囊 493／卡片文字 500、掃光 515、星塵 525、飛入金點 530、提至遮罩上的跳過鈕 540。視覺前後關係不變，按鈕事件仍由程式綁定不受影響。
 - 模組啟用：Feature Cropping 的 2D Rendering Sorting 模組 key 為 `"sorting-2d"`（引擎 `editor/engine-features/render-config.json`／`cc.config.json`），必須列在 `settings/v2/packages/engine.json` 的 `modules.includeModules`（依賴 `"2d"`）；否則 runtime 會找不到 `cc.Sorting2D` 並移除元件。`tools/verify-refs.mjs` 會檢查模組啟用狀態與 Sorting2D 元件一致，未啟用即失敗。
 - Auto Atlas：`symbols/slot53-symbols.pac`（11 符號）與 `ui/slot53-ui.pac`（14 UI 圖，不含背景），max 1024×1024、padding 2、MaxRects、不允許旋轉；`bg_stars.png` 設 `packable=false` 獨立不進圖集。9-slice border 保存在 PNG 的 SpriteFrame userData，Auto Atlas 打包後保留。`tools/build-atlas.mjs` 可重跑。
 - 注意：Cocos Creator 3.8 Auto Atlas 於**建置**時才實際合圖，編輯器預覽仍使用碎圖（官方文件）；預覽 Stats 的 DC 量測以 Sorting2D 分層後同材質合批為準，圖集合批效果需建置後觀察。
@@ -264,7 +264,7 @@ interface SpinResult {
 - REQUESTING：已扣注顯示、轉輪已開始轉，等假後端回傳；操作鎖定（開始鍵為停止）。
 - SPINNING：收到回應後等待最短轉動時間並依序停輪；可按急停播放短時收輪動畫（一般速度逐欄錯開、快／急速同時收，含小幅回彈；不再瞬移到結果）。
 - PRESENTING_WIN：連線輪播／星幣收集／Scatter／BIG WIN／MEGA WIN 演出，可跳過；結束後餘額更新為後端 `balanceAfter`。
-- BANNER：免費遊戲觸發提示／免費遊戲結算全屏橫幅，可點擊或空白鍵跳過。
+- BANNER：免費遊戲觸發改播 `FreeGameIntro` 報獎宣告卡（入場 → 待機 → 退場金點飛向剩餘次數格；入場中點擊／空白只略過入場落定待機，待機再點退場，退場中忽略；退場完成才交接下一轉並設 ACTION_GUARD）；免費遊戲結算與 BIG／MEGA WIN 仍用全屏橫幅，可點擊或空白鍵跳過；再觸發改播輕量橫幅「+N 次免費旋轉」。
 - FREE_GAME_WAIT：免費局間隔一般 0.5 秒、快 0.3 秒、急速 0.15 秒，之後自動送下一局免費轉動（每局開始重新鎖定加速檔位）。
 - 免費遊戲期間自動連續進行，下注鎖定觸發金額、不扣餘額；任何狀態下重複按開始不得重複送請求。
 
@@ -334,6 +334,7 @@ interface SpinResult {
 - **Debug 面板（步驟 4 追加）**：`?debug=1`／本機預覽顯示 DOM 浮層（可收合）；固定種子、強制情境佇列（4 種情境、顯示／移除／清空）、加點、加速與自動快速切換；狀態即時顯示；開啟面板時 server `debugMode: true`；不改 prefab／scene。
 - **急停立即落位（對照 sample 新版）**：急停改採 sample 新版 `snapToFrames` 概念，不再播短程收輪／回彈；`ReelView.snapToResult` 清掉期待框／壓暗／脈動與符號殘留 tween，將全部欄位（含起轉延遲、停輪中、期待鏈中、已停妥）用 `quickStopPlan` 立即對齊 `grid`，並讓 pending 停輪 Promise 立即收尾；`startQuickStop` 先 `AnticipationController.onQuickStop()` 取消接棒與期待狀態，再同步落位；`speedTiers` 移除已無用途的 `quickStopMs`／`quickStopStaggerMs`；最終盤面 3+ SCATTER 仍走既有觸發流程。急停手感補強：`REQUESTING` 期間按急停會呼叫假後端 `hurryDelay()` 立即結束 pending 模擬延遲，結果一到即落位；急停／跳過後加入 300ms 輸入防護（`ACTION_GUARD_MS`），避免連點第二下在回到 IDLE 後誤觸下一轉或重複觸發。
 - **Scatter 期待垂直能量通道視覺重做（純 PNG/Sprite）**：廢除矩形框與四角角標（刪除 `anticipation_frame.png` 與 `ReelView.anticipationFrame`、舊徽章零殘留），改以 Mask 外 `Effects` 層 PNG Sprite 顯示垂直能量通道（不使用 Graphics）：`fx_curtain`＋`fx_streak` 半透明青藍光幕（兩側／上下偏亮、中央透深藍）＋順捲動速度紋；`fx_rail_cyan`／`fx_rail_purple` 欄間縫隙雙軌（白亮核心＋青藍外暈、全程直線，第 5 欄右軌不內縮），`fx_comet_cyan`／`fx_comet_purple` 1–2 段彗星拖尾追逐；`fx_port` 上下內緣投射光口取代橫線；`fx_particle_cyan`／`fx_particle_purple` 星塵粒子單欄 ≤12 顆不等速漂移；`fx_arc_line` 細亮引力弧線段繞開 SCATTER 本體連向近側光軌；聚焦欄符號中心微縮 5% 平滑復原；已停 SCATTER 提升至連線之上、光束之下。最末欄強階：雙軌與粒子切換青白＋電紫 PNG、光束更密更快（光幕／光口維持青藍）；`fx_warm_flash` 暖金短暫閃光與淡出、壓暗解除、脈動回 1.0 同步；新增純視覺 `AnticipationFxTimeline`：正常淡出／空檔淡出 ≤ 空檔且連線立刻關閉、集滿閃光同步退場；急停／強制中斷接 `onQuickStop` 入口，0ms `clearImmediate` 立即隱藏全部 FX Sprite、停止所有 tween、壓暗／脈動／微縮硬復原無殘留。邏輯與 `speedTiers` 參數不變。
+- **免費遊戲報獎畫面重做（純 PNG Sprite）**：觸發免費遊戲時以 `FreeGameIntro` 宣告卡取代舊觸發橫幅（不改派彩數學、狀態機結果、音效與期待光效）。宣告卡深藍半透明底板＋雙層細金邊＋菱形飾角＋左右漸隱金線（不超出盤面框寬、不侵入右側面板），動態對齊 5×3 盤面框中央（`reelView` 節點世界座標換算）；眉標 FREE GAMES、大標「免費遊戲」暖金粗體、次數數字獨立節點（邏輯 45＝內文 15 的 3 倍，亮白＋暖金外暈，動態讀 `freeGame.remaining`）旁接「次免費旋轉」、「收集星幣升倍率（上限 ×10）」、膠囊「觸發派彩 +N」（只取後端 `scatterWin` 純 SCATTER 派彩，千分位沿用 `formatAmount`，0／缺欄位隱藏，不以 `totalWin` 頂替；報獎期間隱藏盤面下方「本局贏分」但不動其計算，退場恢復，再觸發期間不隱藏）、待機膠囊「點擊畫面／空白鍵開始」。層級：盤面與一般符號 → 暗角（盤面徑向暗角、右側免費遊戲面板較淺、其餘深遮罩）→ 高亮 SCATTER 脈動 ≤1.08（提升至 460）→ 星軌（依實際命中 3/4/5 顆動態生成，中央格不畫線）→ 星盤 → 宣告卡 → 掃光／星塵／飛入金點（最上層，高於右側面板遮罩）；全部資產 PNG：`fg_card_bg`／`fg_card_border`／`fg_capsule` 9-slice，`fg_corner`／`fg_gold_line`／`fg_star_disc`／`fg_vignette`（獨立不進圖集）／`fg_stardust`／`fg_star_trail`／`fg_sweep`／`fg_gold_dot`。節奏：入場 450／300／180ms（下限 180）、退場淡出 300／220／150ms 與金點飛行 450／350／250ms（下限 200）並行，較長者完成才解除並清物件池；待機星盤旋轉與呼吸固定速度；自動模式待機自動關閉沿用既有 `triggerBannerMs`（缺值 1200／900／600ms），手動退場清計時器；金點飛向右側剩餘次數格（節點座標動態計算）抵達觸發暖金脈衝不改面板時機。互動：點擊、空白鍵、跳過鈕與全畫面點擊層共用 `FreeGameIntro.press()` 同幀只觸發一次，擋底部按鈕；跳過鈕（開始鍵）提至遮罩上，退場復原 Sorting2D 層級；ACTION_GUARD 只用於退場交接下一轉。再觸發：輕量橫幅「+N 次免費旋轉」對齊盤面中央，總時長 900／650／450ms 含淡入淡出，期間忽略點擊／空白／跳過，無星軌／金點，結束 ACTION_GUARD。
 - **步驟 5**：音效、debug 面板其餘工具、細節打磨（按鈕狀態、錯誤提示、補點）。
 - **步驟 6**：模擬複驗（用最終種子重跑並核對目標區間）、Web 建置、README（架構說明、玩法、測試指令、模擬結果、截圖）、公開前檢查。
 

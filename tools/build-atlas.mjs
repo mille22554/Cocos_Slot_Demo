@@ -1,6 +1,6 @@
 // 產生 Cocos Creator 3.8.8 Auto Atlas（.pac）設定與 PNG .meta 的 packable 標記
 // - 符號圖（symbols/）打包成一個自動圖集
-// - UI 圖（ui/）打包成一個自動圖集；背景大圖 bg_stars.png 設 packable=false 獨立不進圖集
+// - UI 圖（ui/）打包成一個自動圖集；超過圖集上限的大圖（bg_stars、fg_vignette）設 packable=false 獨立不進圖集
 // - 9-slice border 保留在各 PNG 的 SpriteFrame userData，Auto Atlas 打包後會沿用
 // 執行：node tools/build-atlas.mjs
 import { createHash } from 'node:crypto';
@@ -156,7 +156,7 @@ const symbolPac = writePac(symbolsDir, 'slot53-symbols', buildAtlasConfig(1024, 
 const uiPac = writePac(uiDir, 'slot53-ui', buildAtlasConfig(1024, 1024));
 
 const symbolResult = updatePngPackable(symbolsDir, new Set());
-const uiResult = updatePngPackable(uiDir, new Set(['bg_stars']));
+const uiResult = updatePngPackable(uiDir, new Set(['bg_stars', 'fg_vignette']));
 const trimDisabled = disableSpriteTrim(symbolsDir);
 
 console.log('Auto Atlas 設定已寫入：');

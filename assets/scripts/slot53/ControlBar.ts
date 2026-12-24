@@ -1,5 +1,6 @@
 // 下方操作列（prefab 參照）：按鈕事件在程式碼綁定，不用編輯器 Click Events
-import { _decorator, Button, Component, Label, sys } from 'cc';
+import { _decorator, Button, Component, Label, Sorting2D, sys } from 'cc';
+import { fgSkipButtonSortingOrder } from '../common/freeGameIntro';
 import { THEME } from '../common/theme';
 import { formatAmount, hexColor } from '../common/uiKit';
 import { nextSpeedTier, normalizeSpeedTier, SPEED_TIER_LABELS } from '../common/speedTiers';
@@ -45,6 +46,7 @@ export class ControlBar extends Component {
   private atMin = false;
   private atMax = false;
   private initialized = false;
+  private skipElevationSaved: { spriteOrder: number; labelOrder: number } | null = null;
 
   onLoad(): void {
     this.ensureInitialized();
@@ -90,6 +92,45 @@ export class ControlBar extends Component {
     this.autoActive = active;
     this.applyAutoVisual();
     this.refreshInteractivity();
+  }
+
+  /**
+   * 免費遊戲報獎宣告卡：把開始鍵（忙碌時顯示「跳過」）提至遮罩上保持可辨識；
+   * 退場時復原開始鍵與標籤原本的 Sorting2D 層級（不殘留）。
+   */
+  setSkipElevated(on: boolean): void {
+    const button = this.startButton;
+    if (!button) {
+      return;
+    }
+    const spriteSorting = button.node.getComponent(Sorting2D);
+    const labelNode = this.startLabel?.node ?? button.node.getChildByName('Label');
+    const labelSorting = labelNode?.getComponent(Sorting2D) ?? null;
+    if (on) {
+      if (!this.skipElevationSaved) {
+        this.skipElevationSaved = {
+          spriteOrder: spriteSorting ? spriteSorting.sortingOrder : 120,
+          labelOrder: labelSorting ? labelSorting.sortingOrder : 300,
+        };
+      }
+      if (spriteSorting) {
+        spriteSorting.sortingOrder = fgSkipButtonSortingOrder(true, this.skipElevationSaved.spriteOrder);
+      }
+      if (labelSorting) {
+        labelSorting.sortingOrder = fgSkipButtonSortingOrder(true, this.skipElevationSaved.labelOrder);
+      }
+      return;
+    }
+    if (!this.skipElevationSaved) {
+      return;
+    }
+    if (spriteSorting) {
+      spriteSorting.sortingOrder = fgSkipButtonSortingOrder(false, this.skipElevationSaved.spriteOrder);
+    }
+    if (labelSorting) {
+      labelSorting.sortingOrder = fgSkipButtonSortingOrder(false, this.skipElevationSaved.labelOrder);
+    }
+    this.skipElevationSaved = null;
   }
 
   /** 玩家目前選的加速檔位（0 一般／1 快／2 急速）；實際生效由轉動開始時鎖定 */

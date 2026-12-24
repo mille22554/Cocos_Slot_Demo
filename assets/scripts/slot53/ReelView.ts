@@ -1007,6 +1007,33 @@ export class ReelView extends Component {
         }
         view.setHighlight(on);
         view.setDimmed(!on);
+        view.setRewardElevated(false);
+      }
+    }
+  }
+
+  /**
+   * 免費遊戲報獎：依實際命中 SCATTER 高亮脈動（≤1.08）並提升排序到暗角之上、星軌之下；
+   * 其餘符號壓暗。cards 由 Slot53App 依後端 grid 命中格傳入。
+   */
+  presentFreeGameScatters(cells: readonly (readonly [number, number])[]): void {
+    if (!this.built) {
+      return;
+    }
+    const keys = new Set<string>();
+    for (const [col, row] of cells) {
+      keys.add(`${col},${row}`);
+    }
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      for (let row = 0; row < BOARD_ROWS; row += 1) {
+        const view = this.rowViews[col]?.[row] ?? null;
+        if (!view) {
+          continue;
+        }
+        const on = keys.has(`${col},${row}`);
+        view.setDimmed(!on);
+        view.setHighlight(on);
+        view.setRewardElevated(on);
       }
     }
   }
@@ -1016,6 +1043,7 @@ export class ReelView extends Component {
       for (const view of column.symbols) {
         view.setHighlight(false);
         view.setDimmed(false);
+        view.setRewardElevated(false);
       }
     }
   }

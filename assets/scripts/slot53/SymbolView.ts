@@ -3,6 +3,7 @@ import { _decorator, Color, Component, Label, Node, Sorting2D, Sprite, Vec3, twe
 import type { SpriteFrame, Tween } from 'cc';
 import type { Cell } from '../server/types';
 import { DEFAULT_BET } from '../common/slot53Config';
+import { FREE_GAME_LAYERS } from '../common/freeGameIntro';
 import { formatAmount } from '../common/uiKit';
 
 const { ccclass, property } = _decorator;
@@ -52,6 +53,8 @@ export class SymbolView extends Component {
   private anticipationPulseStrong = false;
   private anticipationShrunk = false;
   private elevated = false;
+  /** 免費遊戲報獎：命中 SCATTER 提升到暗角之上（卡片之下） */
+  private rewardElevated = false;
   private iconSorting: Sorting2D | null = null;
   private labelSorting: Sorting2D | null = null;
   private iconBaseSortingOrder = 200;
@@ -71,6 +74,7 @@ export class SymbolView extends Component {
     this.anticipationPulseStrong = false;
     this.anticipationShrunk = false;
     this.elevated = false;
+    this.rewardElevated = false;
     this.captureSortingTargets();
     this.node.setScale(1, 1, 1);
     this.captureBaseColors();
@@ -160,12 +164,32 @@ export class SymbolView extends Component {
   }
 
   private applySortingElevation(): void {
+    const iconOrder = this.rewardElevated
+      ? FREE_GAME_LAYERS.scatter
+      : this.elevated
+        ? ELEVATED_ICON_SORTING_ORDER
+        : this.iconBaseSortingOrder;
+    const labelOrder = this.rewardElevated
+      ? FREE_GAME_LAYERS.scatterLabel
+      : this.elevated
+        ? ELEVATED_LABEL_SORTING_ORDER
+        : this.labelBaseSortingOrder;
     if (this.iconSorting) {
-      this.iconSorting.sortingOrder = this.elevated ? ELEVATED_ICON_SORTING_ORDER : this.iconBaseSortingOrder;
+      this.iconSorting.sortingOrder = iconOrder;
     }
     if (this.labelSorting) {
-      this.labelSorting.sortingOrder = this.elevated ? ELEVATED_LABEL_SORTING_ORDER : this.labelBaseSortingOrder;
+      this.labelSorting.sortingOrder = labelOrder;
     }
+  }
+
+  /** 免費遊戲報獎：命中 SCATTER 提升到暗角之上、星軌／卡片之下 */
+  setRewardElevated(on: boolean): void {
+    if (this.rewardElevated === on) {
+      return;
+    }
+    this.captureSortingTargets();
+    this.rewardElevated = on;
+    this.applySortingElevation();
   }
 
   private resetVisualState(): void {
@@ -176,8 +200,9 @@ export class SymbolView extends Component {
     this.anticipationPulse = false;
     this.anticipationPulseStrong = false;
     this.anticipationShrunk = false;
-    if (this.elevated) {
+    if (this.elevated || this.rewardElevated) {
       this.elevated = false;
+      this.rewardElevated = false;
       this.applySortingElevation();
     }
     this.node.setScale(1, 1, 1);

@@ -3,8 +3,8 @@
 本文件是 `docs/SPEC-slot53.md` v1.2 步驟 2.5～2.6 的**節點與數值規格依據**，不再是使用者的手動組裝清單。
 
 **步驟 2.6 序列化補充（本文件表格的尺寸／字級為邏輯視覺值，產生器會換算）**：
-- 所有 Label：節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸 = 表格值的 2 倍（位置不變）、`cacheMode = CHAR(2)`、`overflow = SHRINK(2)`；字型檔用 `NotoSansTC-Regular.ttf` 或 `NotoSansTC-Bold.ttf`（粗體標籤：所有按鈕文字、TopBar 標題與數值、卡片/面板標題、FreeGamePanel 數值、HelpOverlay 標題與關閉按鈕、下注資訊數值、Symbol 金額），`isBold = false`、`isSystemFontUsed = false`。HelpOverlay 動態標籤走同一規則。邏輯字級統一為 13／15／16／20／24／30、文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#DEB969`（強調金）／`#1F1500`（步驟 3.10 扁平單色風，見 `docs/notes/CHAR-ATLAS-CAPACITY.md`）。
-- 全部 Sprite 與 Label 節點加 `cc.Sorting2D`（default layer 0）：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130、填充 131；符號 Icon 200、Highlight 260；文字 300；彈窗 Mask 400、Panel 410、關閉按鈕 415、彈窗文字 420、關閉按鈕文字 425（動態連線小圖 Graphics 415）。
+- 所有 Label：節點 scale = 0.5、fontSize／lineHeight／UITransform 尺寸 = 表格值的 2 倍（位置不變）、`cacheMode = CHAR(2)`、`overflow = SHRINK(2)`；字型檔用 `NotoSansTC-Regular.ttf` 或 `NotoSansTC-Bold.ttf`（粗體標籤：所有按鈕文字、TopBar 標題與數值、卡片/面板標題、FreeGamePanel 數值、HelpOverlay 標題與關閉按鈕、下注資訊數值、Symbol 金額），`isBold = false`、`isSystemFontUsed = false`。HelpOverlay 動態標籤走同一規則。邏輯字級統一為 13／15／16／20／24／30／45（45 僅用於免費遊戲報獎宣告卡次數數字＝內文 15 的 3 倍）、文字色票統一為 `#F4F7FF`／`#9FB2DB`／`#6F82AD`／`#DEB969`（強調金）／`#1F1500`（步驟 3.10 扁平單色風，見 `docs/notes/CHAR-ATLAS-CAPACITY.md`）。
+- 全部 Sprite 與 Label 節點加 `cc.Sorting2D`（default layer 0）：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130、填充 131；符號 Icon 200、Highlight 260；文字 300；彈窗 Mask 400、Panel 410、關閉按鈕 415、彈窗文字 420、關閉按鈕文字 425（動態連線小圖 Graphics 415）；免費遊戲報獎畫面（純 PNG Sprite）：暗角 450、高亮 SCATTER 460／462、星軌 470、星盤 480、宣告卡 490（飾角金線 491–492、膠囊 493、文字 500）、掃光 515、星塵 525、飛入金點 530、提至遮罩上的跳過鈕 540。
 - 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png` packable=false 獨立。
 - 步驟 3 符號無文字化：`Symbol.prefab` 移除 `NameLabel`（不再顯示星球／WILD／SCATTER 等名稱），`Icon` 150×150 填滿格子，只保留 `AmountLabel`（MONEY 金額）；說明彈窗賠付表的符號名稱仍保留。
 分工：**prefab／scene／.meta 序列化檔已由 opencode 依本文件以 `tools/build-slot53-assets.mjs` 產生**（以編輯器既有 `Slot53.scene` 與 `.meta` 為範本對照 3.8.8 序列化格式），並以 `tools/verify-refs.mjs` 驗證；使用者只需在 Cocos Creator 開啟主場景預覽驗證。下列路徑已存在：
@@ -252,6 +252,7 @@
 - 場景根層只有 `Canvas`（附 `Camera` 子節點、`cc.Canvas`、`cc.Widget`、`Slot53App`、`SymbolLibrary`）。
 - `Canvas` 的 local (0,0) 為畫面中心，節點位置如下；全部 UI 節點 Layer = `UI_2D`。
 - `TopBar`／`ControlBar`／`FreeGamePanel`／`HelpOverlay` 節點內容與同名 prefab 相同；`FreeGamePanel` 與 `HelpOverlay` 的 Active 為 false。
+- `FreeGameIntro`（免費遊戲報獎宣告卡／再觸發橫幅，放在 Canvas 最後、預設 Active false，附 `BlockInputEvents` 與全畫面點擊入口）節點樹：`Dim`、`Trails`、`StarDisc`、`Card`（`Bg`、`Border`、`CornerTL/TR/BL/BR`、`LeftLine`、`RightLine`、`Eyebrow`、`Title`、`CountNumber`、`CountSuffix`、`RuleText`、`PayoutPill(Bg, Label)`、`HintPill(Bg, Label)`）、`Sweep`、`Stardust`、`GoldDots`、`RetriggerBanner(Bg, Label)`；`FreeGameIntro` 元件 @property 指向 `reelView`、`freeGamePanel`、上述節點、`countLabel`／`payoutLabel`／`retriggerLabel` 與 `trailFrame`（fg_star_trail）／`stardustFrame`（fg_stardust）／`goldDotFrame`（fg_gold_dot）。星軌／星塵／金點由程式動態建立於容器並在退場清除；卡片與星盤執行時依 `reelView` 節點座標動態對齊盤面中央。
 - 在 Canvas 下依序建立下列節點（**順序即為子節點順序，`Background` 必須最底層**）：
 
 | 節點 | 類型 | 元件 | 尺寸 | 相對 Canvas 位置 | 內容 / 設定 |
@@ -278,7 +279,7 @@
 | `Toast` | 節點 + `Sprite` | Sprite | 520×64 | (0, 0) | `panel_alt.png`；SLICED、CUSTOM；提示訊息底板；**Active false（預設隱藏）** |
 | `Toast/Label` | `Label` | Label | 480×40 | (0, 0) | 提示文字（餘額不足／再觸發／倍率升級）；字級 24、Line Height 28、顏色 `#FFD166`、粗體 |
 | `HelpOverlay` | 節點（內容同 HelpOverlay.prefab） | HelpOverlay | 1280×720 | (0, 0) | **Active false（預設隱藏）** |
-| `BannerOverlay` | 空 Node | 無 | 1280×720 | (0, 0) | 全屏演出橫幅（BIG WIN／MEGA WIN／免費遊戲觸發與結算）；**Active false（預設隱藏）** |
+| `BannerOverlay` | 空 Node | 無 | 1280×720 | (0, 0) | 全屏演出橫幅（BIG WIN／MEGA WIN／免費遊戲結算）；**Active false（預設隱藏）** |
 | `BannerOverlay/Mask` | `Sprite` | Sprite | 1280×720 | (0, 0) | `mask.png`；SIMPLE、CUSTOM |
 | `BannerOverlay/Title` | `Label` | Label | 1000×70 | (0, 80) | 標題（`BIG WIN`／`MEGA WIN`／`免費遊戲`／`免費遊戲結束`）；字級 30、Line Height 38、顏色 `#FFD166`、粗體 |
 | `BannerOverlay/Amount` | `Label` | Label | 1000×70 | (0, -10) | 金額／次數文字；字級 30、Line Height 38、顏色 `#F4F7FF`、粗體 |

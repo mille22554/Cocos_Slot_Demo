@@ -40,9 +40,17 @@ export interface SpeedProfile {
   freeGameGapMs: number;
   /** 自動模式：單局演出完全結束後到下一局開始的間隔（毫秒） */
   autoNextSpinGapMs: number;
-  /** 免費遊戲觸發／結算橫幅停留（毫秒） */
+  /** 免費遊戲觸發／結算橫幅停留（毫秒）；報獎宣告卡自動關閉沿用 triggerBannerMs */
   triggerBannerMs: number;
   endBannerMs: number;
+  /** 免費遊戲報獎宣告卡：入場時長（毫秒，下限 180） */
+  freeGameIntroEnterMs: number;
+  /** 報獎宣告卡退場淡出（毫秒） */
+  freeGameIntroExitMs: number;
+  /** 報獎退場金點飛行（毫秒，下限 200） */
+  freeGameGoldDotMs: number;
+  /** 再觸發輕量橫幅總時長（毫秒，含淡入淡出） */
+  freeGameRetriggerMs: number;
   /** 提示訊息停留（毫秒） */
   toastMs: number;
 }
@@ -75,6 +83,10 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     autoNextSpinGapMs: 700,
     triggerBannerMs: 1500,
     endBannerMs: 1800,
+    freeGameIntroEnterMs: 450,
+    freeGameIntroExitMs: 300,
+    freeGameGoldDotMs: 450,
+    freeGameRetriggerMs: 900,
     toastMs: 1400,
   },
   {
@@ -96,6 +108,10 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     autoNextSpinGapMs: 450,
     triggerBannerMs: 750,
     endBannerMs: 900,
+    freeGameIntroEnterMs: 300,
+    freeGameIntroExitMs: 220,
+    freeGameGoldDotMs: 350,
+    freeGameRetriggerMs: 650,
     toastMs: 700,
   },
   {
@@ -117,6 +133,10 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     autoNextSpinGapMs: 250,
     triggerBannerMs: 500,
     endBannerMs: 600,
+    freeGameIntroEnterMs: 180,
+    freeGameIntroExitMs: 150,
+    freeGameGoldDotMs: 250,
+    freeGameRetriggerMs: 450,
     toastMs: 500,
   },
 ];
