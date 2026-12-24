@@ -96,8 +96,8 @@
 |---|---|---|---|---|---|
 | `TopBar`（根） | — | `TopBar` | 1280×76 | (0,0) | 見 @property |
 | `Bg` | `TopBar` | `Sprite` | 1256×76 | (0,0) | `panel_panel.png`；SLICED、CUSTOM |
-| `Title` | `TopBar` | `Label` | 230×40 | (-500, 4) | `星礦工坊`；字級 30、Line Height 38、顏色 `#F4F7FF`、CENTER/CENTER、Overflow SHRINK |
-| `TitleEn` | `TopBar` | `Label` | 230×18 | (-500, -24) | `Star Ore Workshop`；字級 15、Line Height 16、顏色 `#9FB2DB`、CENTER/CENTER、SHRINK |
+| `Title` | `TopBar` | `Label` | 230×40 | (-500, 10) | `星礦工坊`；字級 30、Line Height 38、顏色 `#F4F7FF`、CENTER/CENTER、Overflow SHRINK；與 TitleEn 依 TopBar 高 76 整組垂直置中（間距 2、上下邊距各 8） |
+| `TitleEn` | `TopBar` | `Label` | 230×18 | (-500, -21) | `Star Ore Workshop`；字級 15、Line Height 16、顏色 `#9FB2DB`、CENTER/CENTER、SHRINK；與 Title 同組垂直置中 |
 | `BalanceCard` | `TopBar` | `Sprite` | 280×58 | (-215, 0) | `panel_alt.png`；SLICED、CUSTOM |
 | `BalanceCard/Name` | `BalanceCard` | `Label` | 100×24 | (-80, 0) | `餘額`；字級 15、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER、SHRINK |
 | `BalanceCard/Value` | `BalanceCard` | `Label` | 160×36 | (48, 0) | `10,000`；字級 30、Line Height 34、顏色 `#F4F7FF`、RIGHT/CENTER、SHRINK |

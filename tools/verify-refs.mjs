@@ -908,6 +908,34 @@ for (const [file, rootId] of [[join(PREFAB_DIR, 'TopBar.prefab'), 1], [SCENE_PAT
     [['WinCard', 'Name'], '贏分'],
     [['WinCard', 'Value'], '0'],
   ]);
+  // 標題組垂直置中：Title + TitleEn（含間距）在 TopBar 高度內上下邊距相等（容差 1px）
+  const doc = docs[file];
+  const topBarNode = doc[rootId];
+  const topBarUi = doc[componentOfType(doc, rootId, 'cc.UITransform')];
+  const titleId = getPath(doc, rootId, ['Title']);
+  const titleEnId = getPath(doc, rootId, ['TitleEn']);
+  if (topBarUi && titleId !== null && titleEnId !== null) {
+    const tag = `${rel(file)} 標題組垂直置中`;
+    const topBarH = topBarUi._contentSize.height * topBarNode._lscale.y;
+    const bounds = (nodeId) => {
+      const node = doc[nodeId];
+      const ui = doc[componentOfType(doc, nodeId, 'cc.UITransform')];
+      const h = ui._contentSize.height * node._lscale.y;
+      const anchorY = ui._anchorPoint.y;
+      return { bottom: node._lpos.y - anchorY * h, top: node._lpos.y + (1 - anchorY) * h };
+    };
+    const titleBounds = bounds(titleId);
+    const titleEnBounds = bounds(titleEnId);
+    const groupTop = Math.max(titleBounds.top, titleEnBounds.top);
+    const groupBottom = Math.min(titleBounds.bottom, titleEnBounds.bottom);
+    const topMargin = topBarH / 2 - groupTop;
+    const bottomMargin = groupBottom + topBarH / 2;
+    check(
+      Math.abs(topMargin - bottomMargin) <= 1,
+      `${tag}: 上下邊距應相等（容差 1px；上 ${topMargin.toFixed(2)}、下 ${bottomMargin.toFixed(2)}，TopBar 高 ${topBarH}）`,
+    );
+    check(topMargin >= 0 && bottomMargin >= 0, `${tag}: 標題組不可超出 TopBar（上 ${topMargin.toFixed(2)}、下 ${bottomMargin.toFixed(2)}）`);
+  }
 }
 
 for (const [file, rootId] of [[join(PREFAB_DIR, 'ControlBar.prefab'), 1], [SCENE_PATH, getPath(sceneDoc || [], 1, ['Canvas', 'ControlBar'])]]) {

@@ -577,22 +577,32 @@ function createStatCard(b, parentId, name, title, value, x) {
 }
 
 function buildTopBarContent(b, rootId) {
+  const topBarHeight = 76;
   createSpriteNode(b, rootId, {
     name: 'Bg',
     x: 0,
     y: 0,
     w: 1256,
-    h: 76,
+    h: topBarHeight,
     frame: 'panel_panel',
     sliced: true,
     sortingOrder: 100,
   });
+  // 標題組（Title + 間距 + TitleEn）依 TopBar 高度垂直置中，上下留白相等，不單獨調任一 Label
+  const titleHeight = 40;
+  const titleEnHeight = 18;
+  const titleGap = 2;
+  const titleGroupHeight = titleHeight + titleGap + titleEnHeight;
+  const titleTopMargin = (topBarHeight - titleGroupHeight) / 2;
+  const titleTop = topBarHeight / 2 - titleTopMargin;
+  const titleY = titleTop - titleHeight / 2;
+  const titleEnY = titleTop - titleHeight - titleGap - titleEnHeight / 2;
   createLabelNode(b, rootId, {
     name: 'Title',
     x: -500,
-    y: 4,
+    y: titleY,
     w: 230,
-    h: 40,
+    h: titleHeight,
     text: '星礦工坊',
     fontSize: 30,
     lineHeight: 38,
@@ -603,9 +613,9 @@ function buildTopBarContent(b, rootId) {
   createLabelNode(b, rootId, {
     name: 'TitleEn',
     x: -500,
-    y: -24,
+    y: titleEnY,
     w: 230,
-    h: 18,
+    h: titleEnHeight,
     text: 'Star Ore Workshop',
     fontSize: 15,
     lineHeight: 16,
