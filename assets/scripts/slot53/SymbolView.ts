@@ -1,5 +1,5 @@
 // 單一符號格視覺（prefab 參照）：無文字圖示、MONEY 金額；高亮框由 ReelView 特效層管理
-import { _decorator, Color, Component, Label, Node, Sprite, Vec3, tween } from 'cc';
+import { _decorator, Color, Component, Label, Node, Sorting2D, Sprite, Vec3, tween } from 'cc';
 import type { SpriteFrame, Tween } from 'cc';
 import type { Cell } from '../server/types';
 import { DEFAULT_BET } from '../common/slot53Config';
@@ -22,6 +22,12 @@ const ANTICIPATION_PULSE_STRONG_SCALE = 1.08;
 const ANTICIPATION_PULSE_UP_SEC = 0.32;
 const ANTICIPATION_PULSE_DOWN_SEC = 0.32;
 const ANTICIPATION_PULSE_FADE_SEC = 0.2;
+// 期待通道聚焦欄符號中心微縮 5%（4–6% 規格內；取消急停時硬復原）
+const ANTICIPATION_SHRINK_SCALE = 0.95;
+const ANTICIPATION_SHRINK_SEC = 0.22;
+// 已停 SCATTER 疊在引力連線（208）之上、雙軌光束（270）之下
+const ELEVATED_ICON_SORTING_ORDER = 220;
+const ELEVATED_LABEL_SORTING_ORDER = 222;
 // 集滿第 3 顆的單顆閃光（短促放大回彈，維持 ≤1.08）
 const FLASH_UP_SEC = 0.1;
 const FLASH_DOWN_SEC = 0.18;
@@ -31,7 +37,7 @@ const SHRUNK_ICON_SCALE = 0.78;
 const SHRUNK_ICON_Y = 17;
 
 export type AnticipationDimLevel = 0 | 1 | 2;
-type ScaleOwner = 'none' | 'highlight' | 'pulse' | 'flash';
+type ScaleOwner = 'none' | 'highlight' | 'pulse' | 'flash' | 'shrink';
 
 @ccclass('SymbolView')
 export class SymbolView extends Component {
@@ -44,6 +50,12 @@ export class SymbolView extends Component {
   private anticipationDim: AnticipationDimLevel = 0;
   private anticipationPulse = false;
   private anticipationPulseStrong = false;
+  private anticipationShrunk = false;
+  private elevated = false;
+  private iconSorting: Sorting2D | null = null;
+  private labelSorting: Sorting2D | null = null;
+  private iconBaseSortingOrder = 200;
+  private labelBaseSortingOrder = 300;
   private currentCell: Cell | null = null;
   private scaleTween: Tween<Node> | null = null;
   private scaleOwner: ScaleOwner = 'none';
@@ -57,6 +69,9 @@ export class SymbolView extends Component {
     this.anticipationDim = 0;
     this.anticipationPulse = false;
     this.anticipationPulseStrong = false;
+    this.anticipationShrunk = false;
+    this.elevated = false;
+    this.captureSortingTargets();
     this.node.setScale(1, 1, 1);
     this.captureBaseColors();
   }
@@ -129,6 +144,30 @@ export class SymbolView extends Component {
     this.scaleOwner = 'none';
   }
 
+  private captureSortingTargets(): void {
+    if (!this.iconSorting && this.icon) {
+      this.iconSorting = this.icon.node.getComponent(Sorting2D);
+      if (this.iconSorting) {
+        this.iconBaseSortingOrder = this.iconSorting.sortingOrder;
+      }
+    }
+    if (!this.labelSorting && this.specialLabel) {
+      this.labelSorting = this.specialLabel.node.getComponent(Sorting2D);
+      if (this.labelSorting) {
+        this.labelBaseSortingOrder = this.labelSorting.sortingOrder;
+      }
+    }
+  }
+
+  private applySortingElevation(): void {
+    if (this.iconSorting) {
+      this.iconSorting.sortingOrder = this.elevated ? ELEVATED_ICON_SORTING_ORDER : this.iconBaseSortingOrder;
+    }
+    if (this.labelSorting) {
+      this.labelSorting.sortingOrder = this.elevated ? ELEVATED_LABEL_SORTING_ORDER : this.labelBaseSortingOrder;
+    }
+  }
+
   private resetVisualState(): void {
     this.stopScaleTween();
     this.highlighted = false;
@@ -136,6 +175,11 @@ export class SymbolView extends Component {
     this.anticipationDim = 0;
     this.anticipationPulse = false;
     this.anticipationPulseStrong = false;
+    this.anticipationShrunk = false;
+    if (this.elevated) {
+      this.elevated = false;
+      this.applySortingElevation();
+    }
     this.node.setScale(1, 1, 1);
     this.applyColors();
   }
@@ -150,6 +194,7 @@ export class SymbolView extends Component {
       this.stopScaleTween();
       this.anticipationPulse = false;
       this.anticipationPulseStrong = false;
+      this.anticipationShrunk = false;
       this.node.setScale(1, 1, 1);
       this.scaleOwner = 'highlight';
       this.scaleTween = tween(this.node)
@@ -198,6 +243,7 @@ export class SymbolView extends Component {
       }
       this.stopScaleTween();
       this.highlighted = false;
+      this.anticipationShrunk = false;
       this.anticipationPulse = true;
       this.anticipationPulseStrong = strong;
       const target = strong ? ANTICIPATION_PULSE_STRONG_SCALE : ANTICIPATION_PULSE_SCALE;
@@ -244,12 +290,52 @@ export class SymbolView extends Component {
       .start();
   }
 
+  /** 期待通道聚焦欄：符號中心平滑微縮 5%；取消／急停 instant 立即硬復原 */
+  setAnticipationShrink(on: boolean, instant = false): void {
+    const target = on ? ANTICIPATION_SHRINK_SCALE : 1;
+    if (this.anticipationShrunk === on) {
+      if (instant && this.scaleOwner === 'shrink') {
+        this.stopScaleTween();
+        this.node.setScale(target, target, 1);
+      }
+      return;
+    }
+    this.anticipationShrunk = on;
+    if (this.anticipationPulse || this.highlighted || this.scaleOwner === 'flash') {
+      return;
+    }
+    this.stopScaleTween();
+    if (instant || !this.node.isValid) {
+      this.node.setScale(target, target, 1);
+      return;
+    }
+    this.scaleOwner = 'shrink';
+    this.scaleTween = tween(this.node)
+      .to(ANTICIPATION_SHRINK_SEC, { scale: new Vec3(target, target, 1) })
+      .call(() => {
+        this.scaleTween = null;
+        this.scaleOwner = 'none';
+      })
+      .start();
+  }
+
+  /** 已停 SCATTER 在期待期間提升排序：疊在引力連線之上、雙軌光束之下 */
+  setAnticipationElevated(on: boolean): void {
+    if (this.elevated === on) {
+      return;
+    }
+    this.captureSortingTargets();
+    this.elevated = on;
+    this.applySortingElevation();
+  }
+
   /** 集滿第 3 顆的單顆閃光（短促放大回彈） */
   flashScatter(): void {
     this.stopScaleTween();
     this.highlighted = false;
     this.anticipationPulse = false;
     this.anticipationPulseStrong = false;
+    this.anticipationShrunk = false;
     this.node.setScale(1, 1, 1);
     this.scaleOwner = 'flash';
     this.scaleTween = tween(this.node)

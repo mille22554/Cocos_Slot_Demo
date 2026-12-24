@@ -764,40 +764,6 @@ makeFlatPanel('panel_overlay.png', 96, UI_RADIUS, UI_COLORS.panel, UI_COLORS.bor
 // 盤面框：3px 金色細框，深藍底，不做粗金框與漸層
 makeFlatPanel('panel_frame.png', 128, UI_RADIUS, UI_COLORS.bg, UI_COLORS.accent, 3);
 
-// Scatter 期待框：青藍色 5px 粗框＋外發光＋四角強化（透明中心、9-slice border 24），不遮符號主體
-function buildAnticipationFrame() {
-  const size = 96;
-  const inset = 8;
-  const rect = size - inset * 2;
-  const radius = 12;
-  const cyan = '#35E0FF';
-  const cyanLight = '#C8FAFF';
-  const canvas = createCanvas(size, size);
-  // 外發光：由外而內疊兩層半透明青藍描邊（外緣落在像素 2..93，與 meta trim 對齊）
-  strokeRoundRect(canvas, inset, inset, rect, rect, radius, 12, hex(cyan, 0.12));
-  strokeRoundRect(canvas, inset, inset, rect, rect, radius, 8, hex(cyan, 0.25));
-  // 主框：5px 青藍粗框（規格 4–6px）
-  strokeRoundRect(canvas, inset, inset, rect, rect, radius, 5, hex(cyan, 1));
-  // 內側亮線，強化發光層次
-  strokeRoundRect(canvas, inset + 4, inset + 4, rect - 8, rect - 8, radius - 3, 1.5, hex(cyanLight, 0.45));
-  // 四角強化：四角亮色 L 形支架（全部落在 9-slice 24px 角區內）
-  const near = inset;
-  const far = size - inset;
-  const arm = 10;
-  const cornerWidth = 3;
-  const cornerColor = hex(cyanLight, 0.95);
-  strokeLine(canvas, near, near, near + arm, near, cornerWidth, cornerColor);
-  strokeLine(canvas, near, near, near, near + arm, cornerWidth, cornerColor);
-  strokeLine(canvas, far, near, far - arm, near, cornerWidth, cornerColor);
-  strokeLine(canvas, far, near, far, near + arm, cornerWidth, cornerColor);
-  strokeLine(canvas, near, far, near + arm, far, cornerWidth, cornerColor);
-  strokeLine(canvas, near, far, near, far - arm, cornerWidth, cornerColor);
-  strokeLine(canvas, far, far, far - arm, far, cornerWidth, cornerColor);
-  strokeLine(canvas, far, far, far, far - arm, cornerWidth, cornerColor);
-  savePng(canvas, join(UI_DIR, 'anticipation_frame.png'));
-}
-buildAnticipationFrame();
-
 function makeFlatButton(fileName, fill, border) {
   const size = 96;
   const canvas = createCanvas(size, size);

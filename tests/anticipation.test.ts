@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ANTICIPATION_FX_DEFAULT_FADE_MS,
   AnticipationController,
+  AnticipationFxTimeline,
   anticipationStopEase,
   findAnticipationTriggerCol,
   gridScatterCount,
@@ -279,6 +281,69 @@ test('最終欄落空：空檔維持聚光燈／脈動，收尾三者歸零且�
   assert.equal(finalState.pulse, false);
   assert.equal(finalState.strong, false);
   assert.equal(finalState.scatterCount, 2);
+});
+
+test('光效時間軸：正常淡出／空檔不指舊欄、集滿暖金閃光退場、急停 0ms 硬復原無殘留', () => {
+  const timeline = new AnticipationFxTimeline();
+  const ctrl = new AnticipationController(COLS);
+  ctrl.onColumnSettled(0, columnWithScatter(2), 150);
+  timeline.sync(ctrl.getViewState());
+  assert.equal(timeline.getAlpha(), 1);
+  assert.equal(timeline.getFocusCol(), 1);
+  assert.equal(timeline.isArcsOn(), true);
+  assert.equal(timeline.hasResidual(), true);
+
+  // 空檔：連線立刻關閉不指舊欄，其餘光效淡出 ≤ 空檔長度
+  const miss = ctrl.onColumnSettled(1, noScatterColumn(), 150);
+  assert.equal(miss.type, 'gap');
+  timeline.sync(ctrl.getViewState(), { fadeMs: 150 });
+  assert.equal(timeline.isArcsOn(), false, '空檔期間引力連線不得指舊欄');
+  assert.equal(timeline.getAlpha(), 1, '淡出起點仍為 1');
+  timeline.tick(75);
+  assert.ok(Math.abs(timeline.getAlpha() - 0.5) < 1e-6, '淡出中段應約 0.5');
+  timeline.tick(75);
+  assert.equal(timeline.getAlpha(), 0);
+  assert.equal(timeline.getFocusCol(), -1, '淡出結束後不得殘留舊欄');
+  assert.equal(timeline.hasResidual(), false);
+
+  // 急速空檔 fadeMs=0：直接熄滅，不殘留
+  timeline.sync({ ...ctrl.getViewState(), phase: 'focus', active: true, focusCol: 2, frameCol: 2 });
+  assert.equal(timeline.getAlpha(), 1);
+  timeline.sync({ ...ctrl.getViewState(), phase: 'gap', active: true, focusCol: -1, frameCol: -1 }, { fadeMs: 0 });
+  assert.equal(timeline.getAlpha(), 0);
+  assert.equal(timeline.getFocusCol(), -1);
+  assert.equal(timeline.isArcsOn(), false);
+  assert.equal(timeline.hasResidual(), false);
+
+  // 集滿 3 顆：暖金閃光與光效淡出同步退場
+  timeline.sync({ ...ctrl.getViewState(), phase: 'focus', active: true, focusCol: 2, frameCol: 2 });
+  timeline.sync({ ...ctrl.getViewState(), phase: 'complete', active: false, focusCol: -1, frameCol: -1 });
+  assert.ok(timeline.getFlashAlpha() > 0, '集滿時應觸發暖金閃光');
+  assert.equal(timeline.getFlashCol(), 2);
+  timeline.tick(ANTICIPATION_FX_DEFAULT_FADE_MS / 2);
+  assert.ok(timeline.getAlpha() > 0 && timeline.getAlpha() < 1, '正常集滿維持淡出');
+  assert.ok(timeline.getFlashAlpha() > 0 && timeline.getFlashAlpha() < 1, '暖金閃光同步退場');
+  timeline.tick(ANTICIPATION_FX_DEFAULT_FADE_MS);
+  assert.equal(timeline.getAlpha(), 0);
+  assert.equal(timeline.getFlashAlpha(), 0);
+  assert.equal(timeline.getFlashCol(), -1);
+  assert.equal(timeline.hasResidual(), false);
+
+  // 急停／強制中斷：0ms 硬復原，全部殘留立即為 0
+  timeline.sync({ ...ctrl.getViewState(), phase: 'focus', active: true, focusCol: 3, frameCol: 3, strong: true });
+  assert.equal(timeline.getAlpha(), 1);
+  assert.equal(timeline.isStrong(), true);
+  timeline.sync({ ...ctrl.getViewState(), phase: 'cancelled', active: false }, { instant: true });
+  assert.equal(timeline.getAlpha(), 0, '急停 0ms 後光效 alpha 必為 0');
+  assert.equal(timeline.getFocusCol(), -1, '急停 0ms 後不得殘留欄位');
+  assert.equal(timeline.isStrong(), false, '急停 0ms 後強階狀態清除');
+  assert.equal(timeline.isArcsOn(), false, '急停 0ms 後連線清除');
+  assert.equal(timeline.getFlashAlpha(), 0, '急停 0ms 後閃光清除');
+  assert.equal(timeline.getFlashCol(), -1);
+  assert.equal(timeline.hasResidual(), false, '急停 0ms 硬復原無殘留');
+  // 之後 tick 也不能再長出任何光效
+  timeline.tick(1000);
+  assert.equal(timeline.hasResidual(), false);
 });
 
 test('期待停輪進度曲線：0→1 單調遞增，前段中高速、尾段煞車，急速單段減速', () => {

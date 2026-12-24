@@ -268,3 +268,149 @@ export function anticipationStopEase(t: number, turbo = false): number {
   }
   return 1;
 }
+
+/** 正常集滿／落空收尾的光效淡出時長（毫秒） */
+export const ANTICIPATION_FX_DEFAULT_FADE_MS = 220;
+/** 集滿第 3 顆時的成功暖金閃光時長（毫秒，與光效淡出、脈動回 1.0 同步） */
+export const ANTICIPATION_FX_COMPLETE_FLASH_MS = 220;
+
+export interface AnticipationFxOptions {
+  /** 熄光效淡出（毫秒；≤0 立即熄滅，用於空檔淡出 ≤ 空檔長度與急速直接熄滅） */
+  fadeMs?: number;
+  /** 急停／強制中斷：0ms 中斷所有狀態與淡出，硬復原無殘留 */
+  instant?: boolean;
+}
+
+/**
+ * 期待光效時間軸（純視覺狀態，不影響 AnticipationController 邏輯）：
+ * - 聚焦：光效 alpha=1、引力連線開啟；
+ * - 空檔：連線立刻關閉（不指舊欄），其餘光效在 fadeMs 內淡出，結束時 focusCol 清為 -1；
+ * - 集滿：暖金閃光與光效淡出、脈動回 1.0 同步退場；
+ * - 急停／強制中斷：clearImmediate / instant 0ms 硬復原，hasResidual() 必為 false。
+ */
+export class AnticipationFxTimeline {
+  private alpha = 0;
+  private focusCol = -1;
+  private strong = false;
+  private arcsOn = false;
+  private fadeRemainingMs = 0;
+  private fadeTotalMs = 0;
+  private fadeStartAlpha = 0;
+  private flashRemainingMs = 0;
+  private flashTotalMs = ANTICIPATION_FX_COMPLETE_FLASH_MS;
+  private flashCol = -1;
+
+  sync(state: AnticipationViewState, opts: AnticipationFxOptions = {}): void {
+    if (opts.instant) {
+      this.clearImmediate();
+      return;
+    }
+    if (state.active) {
+      if (state.frameCol >= 0) {
+        // 新聚焦欄：立即點亮光效與連線（單欄，不與舊欄重疊）
+        this.focusCol = state.frameCol;
+        this.strong = state.strong;
+        this.alpha = 1;
+        this.fadeRemainingMs = 0;
+        this.fadeTotalMs = 0;
+        this.fadeStartAlpha = 1;
+        this.arcsOn = true;
+        this.flashRemainingMs = 0;
+        this.flashCol = -1;
+        return;
+      }
+      // 空檔：只熄光效；引力連線立刻關閉不指舊欄，其餘淡出 ≤ 空檔長度
+      this.arcsOn = false;
+      this.beginFade(Math.max(0, opts.fadeMs ?? 0));
+      return;
+    }
+    this.arcsOn = false;
+    if (state.phase === 'complete') {
+      // 成功暖金短暫閃光：與光效淡出、壓暗解除、脈動回 1.0 同步
+      this.flashCol = this.focusCol;
+      this.flashTotalMs = ANTICIPATION_FX_COMPLETE_FLASH_MS;
+      this.flashRemainingMs = ANTICIPATION_FX_COMPLETE_FLASH_MS;
+      this.beginFade(Math.max(0, opts.fadeMs ?? ANTICIPATION_FX_DEFAULT_FADE_MS));
+      return;
+    }
+    this.flashRemainingMs = 0;
+    this.flashCol = -1;
+    this.beginFade(Math.max(0, opts.fadeMs ?? 0));
+  }
+
+  tick(dtMs: number): void {
+    if (this.fadeRemainingMs > 0) {
+      this.fadeRemainingMs = Math.max(0, this.fadeRemainingMs - dtMs);
+      this.alpha = this.fadeTotalMs > 0 ? this.fadeStartAlpha * (this.fadeRemainingMs / this.fadeTotalMs) : 0;
+      if (this.fadeRemainingMs <= 0) {
+        this.alpha = 0;
+        this.focusCol = -1;
+        this.strong = false;
+        this.arcsOn = false;
+      }
+    }
+    if (this.flashRemainingMs > 0) {
+      this.flashRemainingMs = Math.max(0, this.flashRemainingMs - dtMs);
+      if (this.flashRemainingMs <= 0) {
+        this.flashCol = -1;
+      }
+    }
+  }
+
+  clearImmediate(): void {
+    this.alpha = 0;
+    this.focusCol = -1;
+    this.strong = false;
+    this.arcsOn = false;
+    this.fadeRemainingMs = 0;
+    this.fadeTotalMs = 0;
+    this.fadeStartAlpha = 0;
+    this.flashRemainingMs = 0;
+    this.flashCol = -1;
+  }
+
+  getAlpha(): number {
+    return this.alpha;
+  }
+
+  getFocusCol(): number {
+    return this.focusCol;
+  }
+
+  isStrong(): boolean {
+    return this.strong;
+  }
+
+  isArcsOn(): boolean {
+    return this.arcsOn;
+  }
+
+  getFlashAlpha(): number {
+    return this.flashTotalMs > 0 ? this.flashRemainingMs / this.flashTotalMs : 0;
+  }
+
+  getFlashCol(): number {
+    return this.flashCol;
+  }
+
+  /** 是否仍有任何光效／閃光／連線殘留（急停硬復原後必為 false） */
+  hasResidual(): boolean {
+    return this.alpha > 0 || this.flashRemainingMs > 0 || this.focusCol >= 0 || this.arcsOn;
+  }
+
+  private beginFade(fadeMs: number): void {
+    if (fadeMs <= 0 || this.alpha <= 0 || this.focusCol < 0) {
+      this.alpha = 0;
+      this.focusCol = -1;
+      this.strong = false;
+      this.arcsOn = false;
+      this.fadeRemainingMs = 0;
+      this.fadeTotalMs = 0;
+      this.fadeStartAlpha = 0;
+      return;
+    }
+    this.fadeTotalMs = fadeMs;
+    this.fadeRemainingMs = fadeMs;
+    this.fadeStartAlpha = this.alpha;
+  }
+}

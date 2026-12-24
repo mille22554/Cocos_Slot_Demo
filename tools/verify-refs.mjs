@@ -130,7 +130,6 @@ const EXPECTED_BORDERS = {
   panel_panel: 28,
   panel_alt: 28,
   panel_frame: 44,
-  anticipation_frame: 24,
   panel_overlay: 32,
   button_normal: 24,
   button_pressed: 24,
@@ -740,7 +739,6 @@ const SCHEMAS = {
     prefabRefs: { symbolPrefab: 'Symbol' },
     nodeRefs: { columnsRoot: 'ColumnsRoot' },
     componentRefs: { symbolLibrary: 'SymbolLibrary' },
-    spriteFrameRefs: { anticipationFrame: 'anticipation_frame' },
   },
   SymbolView: {
     componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label', specialLabel: 'cc.Label' },
@@ -1428,17 +1426,89 @@ if (sceneDoc) {
   }
 }
 
-// 步驟 3.5：中獎改無框呈現（符號脈動＋非中獎壓暗）；期待框在 Mask 外且內縮不重疊
+// 步驟 3.5：中獎改無框呈現；SCATTER 期待改垂直能量通道（全程序繪製，無矩形框／徽章）
 {
   const reelSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
   check(reelSrc.includes("new Node('Effects')"), 'ReelView 需建立獨立 Effects 特效層');
-  check(reelSrc.includes('effects.addChild(frame)'), 'ReelView 期待框需掛在 Effects 特效層（不在 Mask 下）');
-  check(!/container\.addChild\([^)]*(highlight|anticipation)/i.test(reelSrc), 'ReelView 不可把期待框加進 Mask 容器');
+  check(!/container\.addChild\([^)]*(highlight|anticipation|Fx)/i.test(reelSrc), 'ReelView 期待光效不可加進 Mask 容器');
   check(!reelSrc.includes('highlightFrame') && !reelSrc.includes('Highlight_'), '中獎高亮改無框呈現，ReelView 不應再建立 highlightFrame 矩形框');
   check(reelSrc.includes('presentWinningCells') && reelSrc.includes('setDimmed(!on)'), 'ReelView 需以中獎符號原亮度脈動＋其餘符號壓暗呈現');
   check(
-    reelSrc.includes('REEL_CELL_SIZE - ANTICIPATION_INSET_X * 2') && reelSrc.includes('reelGridHeight() - ANTICIPATION_INSET_Y * 2'),
-    '期待框尺寸需內縮在單欄範圍內（不與鄰欄重疊）',
+    !reelSrc.includes('anticipationFrame') &&
+      !reelSrc.includes('anticipation_frame') &&
+      !reelSrc.includes('Anticipation_') &&
+      !reelSrc.includes('AnticipationBadge') &&
+      !reelSrc.includes('boldFont') &&
+      !reelSrc.includes('SCATTER 期待'),
+    '舊期待矩形框、四角角標、徽章與 boldFont 需完全移除（無殘留死碼）',
+  );
+  check(
+    reelSrc.includes('createFxLayer(') &&
+      reelSrc.includes("createFxLayer(effects, 'FxCurtain', FX_LAYER_CURTAIN)") &&
+      reelSrc.includes("createFxLayer(effects, 'FxGravityArcs', FX_LAYER_ARCS)") &&
+      reelSrc.includes("createFxLayer(effects, 'FxDualBeams', FX_LAYER_BEAMS)") &&
+      reelSrc.includes("createFxLayer(effects, 'FxProjectorPorts', FX_LAYER_PORTS)") &&
+      reelSrc.includes("createFxLayer(effects, 'FxParticles', FX_LAYER_PARTICLES)") &&
+      reelSrc.includes("createFxLayer(effects, 'FxWarmFlash', FX_LAYER_FLASH)"),
+    'ReelView 需建立光幕／引力連線／雙軌光束／投射光口／粒子／暖金閃光分層',
+  );
+  check(
+    reelSrc.includes('FX_LAYER_CURTAIN = 195') &&
+      reelSrc.includes('FX_LAYER_ARCS = 208') &&
+      reelSrc.includes('FX_LAYER_BEAMS = 270') &&
+      reelSrc.includes('FX_LAYER_PORTS = 272') &&
+      reelSrc.includes('FX_LAYER_PARTICLES = 274') &&
+      reelSrc.includes('FX_LAYER_FLASH = 276'),
+    '期待光效圖層順序需為：光幕(195)→符號(200)→連線(208)→已停SCATTER(220)→光束(270)→光口(272)→粒子(274)→暖金(276)',
+  );
+  check(
+    reelSrc.includes('drawFxCurtain(') &&
+      reelSrc.includes('drawFxStreaks(') &&
+      reelSrc.includes('drawFxArcs(') &&
+      reelSrc.includes('drawFxBeams(') &&
+      reelSrc.includes('drawFxPorts(') &&
+      reelSrc.includes('drawFxParticles(') &&
+      reelSrc.includes('drawFxFlash('),
+    'ReelView 需繪製光幕速度紋、引力連線、雙軌光束、投射光口、粒子與成功暖金閃光',
+  );
+  check(
+    reelSrc.includes('FX_PARTICLE_COUNT = 12') &&
+      /FX_PARTICLE_COUNT\s*=\s*(?:[1-9]|1[0-2])\b/.test(reelSrc) &&
+      reelSrc.includes('Math.min(this.fxParticleSeeds.length, FX_PARTICLE_COUNT)'),
+    '單欄粒子同時 ≤12 顆',
+  );
+  check(
+    reelSrc.includes('FX_ELECTRIC_PURPLE') &&
+      reelSrc.includes('FX_CYAN') &&
+      reelSrc.includes('FX_GOLD') &&
+      reelSrc.includes('strong ? FX_ELECTRIC_PURPLE : FX_CYAN') &&
+      reelSrc.includes('FX_RAIL_CORNER_ZONE') &&
+      reelSrc.includes('FX_RAIL_CORNER_INSET') &&
+      reelSrc.includes("col === BOARD_COLUMNS - 1 && side === 'right'"),
+    '最後欄強階需轉青白+電紫且第 5 欄右軌順圓角內縮；成功使用暖金閃光',
+  );
+  check(
+    reelSrc.includes('FX_ARC_BODY_RADIUS') &&
+      reelSrc.includes("const side: 'left' | 'right' = src.x < focusX ? 'left' : 'right'") &&
+      reelSrc.includes('isArcsOn()') &&
+      reelSrc.includes('buildFxArcPoints('),
+    '引力連線需繞開 SCATTER 本體、連向近側光軌，空檔不指舊欄',
+  );
+  check(
+    reelSrc.includes('syncAnticipation') &&
+      reelSrc.includes('clearAnticipationImmediate') &&
+      reelSrc.includes('isColumnSpinning') &&
+      reelSrc.includes('flashScatterCells') &&
+      reelSrc.includes('anticipationStopEase') &&
+      reelSrc.includes('AnticipationFxTimeline'),
+    'ReelView 需支援單欄聚焦期待同步、急停清除、接棒轉動檢查、單顆閃光與期待停輪曲線',
+  );
+  check(
+    reelSrc.includes('fxTimeline.sync(state, { fadeMs: opts.frameFadeMs })') &&
+      reelSrc.includes('if (opts.pulseInstant)') &&
+      reelSrc.includes('this.fxTimeline.clearImmediate()') &&
+      reelSrc.includes('this.clearFxGraphics()'),
+    '光效清除需接既有取消入口：急停/強制中斷 0ms clearImmediate＋清空 Graphics；正常退場走淡出',
   );
   const symbolSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
   check(symbolSrc.includes('PULSE_SCALE') && symbolSrc.includes('repeatForever'), '中獎符號需輕微放大脈動（repeatForever）');
@@ -1448,30 +1518,31 @@ if (sceneDoc) {
       symbolSrc.includes('ANTICIPATION_PULSE_SCALE') &&
       symbolSrc.includes('ANTICIPATION_PULSE_STRONG_SCALE') &&
       symbolSrc.includes('ANTICIPATION_DIM_STRONG_COLOR') &&
+      symbolSrc.includes('setAnticipationShrink') &&
+      symbolSrc.includes('ANTICIPATION_SHRINK_SCALE = 0.95') &&
+      symbolSrc.includes('setAnticipationElevated') &&
       symbolSrc.includes('flashScatter') &&
       symbolSrc.includes('clearTransientState'),
-    'SymbolView 需支援期待壓暗一般／強階、已停 SCATTER 脈動（≤1.08）、單顆閃光',
+    'SymbolView 需支援期待壓暗一般／強階、已停 SCATTER 脈動（≤1.08）、中心微縮 5%、圖層提升、單顆閃光',
   );
   check(
     /ANTICIPATION_PULSE_STRONG_SCALE\s*=\s*1\.0[0-8]/.test(symbolSrc) && /ANTICIPATION_PULSE_SCALE\s*=\s*1\.0[0-8]/.test(symbolSrc),
     '期待 SCATTER 脈動縮放需 ≤1.08',
   );
   check(
-    reelSrc.includes('syncAnticipation') &&
-      reelSrc.includes('clearAnticipationImmediate') &&
-      reelSrc.includes('isColumnSpinning') &&
-      reelSrc.includes('flashScatterCells') &&
-      reelSrc.includes('anticipationStopEase'),
-    'ReelView 需支援單欄聚焦期待同步、急停清除、接棒轉動檢查、單顆閃光與期待停輪曲線',
-  );
-  check(
-    !reelSrc.includes('SCATTER 期待') &&
-      !reelSrc.includes('AnticipationBadge') &&
-      !reelSrc.includes('boldFont') &&
-      !reelSrc.includes('createAnticipationBadge'),
-    '期待徽章與 boldFont 需完全移除（死碼清乾淨）',
+    /ANTICIPATION_SHRINK_SCALE\s*=\s*0\.9[4-6]/.test(symbolSrc),
+    '期待欄符號中心微縮需在 4–6%（0.94–0.96）',
   );
   const anticSrc = readFileSync(join(ASSETS, 'scripts', 'common', 'anticipation.ts'), 'utf8');
+  check(
+    anticSrc.includes('class AnticipationFxTimeline') &&
+      anticSrc.includes('clearImmediate()') &&
+      anticSrc.includes('hasResidual()') &&
+      anticSrc.includes('ANTICIPATION_FX_DEFAULT_FADE_MS') &&
+      anticSrc.includes('ANTICIPATION_FX_COMPLETE_FLASH_MS') &&
+      anticSrc.includes("state.phase === 'complete'"),
+    'anticipation.ts 需提供光效時間軸（淡出、暖金閃光、0ms clearImmediate、hasResidual）',
+  );
   check(
     anticSrc.includes('class AnticipationController') &&
       anticSrc.includes('onColumnSettled') &&
@@ -1642,9 +1713,11 @@ check(reelSrcForStrip.includes('planStop(') && reelSrcForStrip.includes('quickSt
 check(
   !reelSrcForStrip.includes('SCATTER 期待') &&
     !reelSrcForStrip.includes('AnticipationBadge') &&
+    !reelSrcForStrip.includes('anticipationFrame') &&
+    !reelSrcForStrip.includes('anticipation_frame') &&
     !reelSrcForStrip.includes('boldFont') &&
     !reelSrcForStrip.includes("getFrame('SCATTER')"),
-  'ReelView 期待徽章、SCATTER 期待文字與 boldFont 需移除（無殘留）',
+  'ReelView 舊矩形框、四角角標、徽章、SCATTER 期待文字與 boldFont 需移除（無殘留）',
 );
 for (const name of readdirSync(join(ASSETS, 'scripts', 'server'))) {
   if (!name.endsWith('.ts')) {

@@ -132,7 +132,6 @@ const NINE_SLICE_BORDERS = {
   panel_panel: 28,
   panel_alt: 28,
   panel_frame: 44,
-  anticipation_frame: 24,
   panel_overlay: 32,
   button_normal: 24,
   button_pressed: 24,
@@ -1229,7 +1228,6 @@ function buildScene() {
     symbolPrefab: { __uuid__: PREFAB_UUIDS.Symbol, __expectedType__: 'cc.Prefab' },
     columnsRoot: ref(columnsRoot),
     symbolLibrary: null,
-    anticipationFrame: spriteFrameRef('anticipation_frame'),
   });
 
   // 中獎線文字（停輪後輪播每線贏分；預設隱藏）
