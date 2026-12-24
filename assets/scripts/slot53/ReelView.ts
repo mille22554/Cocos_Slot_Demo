@@ -19,7 +19,7 @@ import {
 import type { Tween } from 'cc';
 import type { Cell } from '../server/types';
 import { BOARD_COLUMNS, BOARD_ROWS, DEFAULT_BET, SYMBOL_IDS } from '../common/slot53Config';
-import { advanceStrip, planSpinStart, planStop, quickStopPlan } from '../common/reelStrip';
+import { advanceStrip, createStripState, planSpinStart, planStop, quickStopPlan } from '../common/reelStrip';
 import type { StripState } from '../common/reelStrip';
 import { SymbolLibrary } from './SymbolLibrary';
 import { SymbolView } from './SymbolView';
@@ -78,7 +78,6 @@ export class ReelView extends Component {
   private highlightFrames: Node[][] = [];
   private anticipationFrames: Node[] = [];
   private anticipationTweens: (Tween<Node> | null)[] = [];
-  private effectLayer: Node | null = null;
   private built = false;
   private spinSpeed = 1600;
   private currentBet = DEFAULT_BET;
@@ -143,7 +142,6 @@ export class ReelView extends Component {
     effectsUi.setAnchorPoint(0.5, 0.5);
     effects.setPosition(0, 0, 0);
     root.addChild(effects);
-    this.effectLayer = effects;
 
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       const columnFrames: Node[] = [];

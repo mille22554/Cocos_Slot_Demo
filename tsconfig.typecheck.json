@@ -1,0 +1,33 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "node",
+    "lib": ["ES2020", "DOM"],
+    "strict": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": false,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "types": [
+      "./temp/declarations/cc.custom-macro",
+      "./temp/declarations/jsb",
+      "./temp/declarations/cc",
+      "./temp/declarations/cc.env",
+      "node"
+    ]
+  },
+  "include": [
+    "assets/scripts/**/*.ts",
+    "tests/**/*.ts"
+  ],
+  "exclude": [
+    "sample",
+    "node_modules",
+    "library",
+    "temp",
+    "build"
+  ]
+}

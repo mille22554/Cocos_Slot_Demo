@@ -5,7 +5,6 @@ import {
   BIG_WIN_THRESHOLD,
   DEFAULT_BET,
   INITIAL_BALANCE,
-  MAX_FREE_MULTIPLIER,
   TOPUP_AMOUNT,
 } from '../assets/scripts/common/slot53Config';
 import { Slot53Server } from '../assets/scripts/server/slot53Server';

@@ -275,6 +275,10 @@ interface SpinResult {
 7. 模擬：兩個種子各跑 10 萬局基本局（含免費局），輸出連線命中率、任意中獎率、免費觸發率、基本局／免費局 RTP 分拆、平均每次免費遊戲局數與總贏（倍數）、總 RTP。免費派彩計入分子、分母只計基本局下注。目標區間見步驟 1.5。
 8. debug 情境：`big-win` 的 `totalWin / 總下注 ≥ 15` 必須成立（數值調整後仍需成立）。
 
+### 型別／引用檢查（步驟 3.3 補強）
+
+- `npm run typecheck`（`tsc --noEmit -p tsconfig.typecheck.json`）：真正的 TypeScript 型別與識別字解析，涵蓋 `assets/scripts/**/*.ts` 與 `tests/**/*.ts`（排除 `sample/`）；使用 `temp/declarations` 的 Cocos 型別宣告、`skipLibCheck` 避開引擎 `.d.ts` 自身錯誤、`lib` 補 ES2020＋DOM、`@types/node` 供測試使用；可抓未定義識別字、漏 import、匯出成員不存在與改名後殘留引用。先前僅做 `stripTypeScriptTypes` 語法解析，抓不到 `ReferenceError: createStripState is not defined` 這類漏 import；步驟 3.3 已補回 `ReelView.ts` 的 `createStripState` import，並以 `--noUnusedLocals`／`--noUnusedParameters` 掃過全專案無殘留未用符號（引擎宣告層除外）。之後每步報告都要附 `npm run typecheck` 結果。
+
 ### 序列化參照驗證（步驟 2.5 後半）
 
 - `node tools/verify-refs.mjs`：掃描 `Slot53.scene` 與 5 個 prefab，檢查所有 `__id__`／`__uuid__` 參照、`@property` 非空指派、Button 三態、節點階層與 EDITOR-ASSEMBLY.md 一致、隱藏節點與空容器（HelpOverlay 動態內容）狀態、PNG meta sprite-frame 與 9-slice border；步驟 2.6 另檢查全部 Label scale=0.5／fontSize=原值×2／cacheMode=CHAR／Regular 或 Bold 字型正確／邏輯字級與文字顏色在統一表內／視覺不超出父面板、符號名稱標籤寬度不超格、Sorting2D 100% 覆蓋與分層順序、Auto Atlas `.pac` 與 SpriteFrame 覆蓋（背景獨立）、字型子集檔與 meta。必須 PASS。
@@ -312,6 +316,7 @@ interface SpinResult {
 - **步驟 3.1**：符號圖示重新產生（透明底無框、無名牌／無文字、圖形置中填滿；MONEY 金額文字描邊）；輪帶停輪位置映射抽成純邏輯 `reelStrip.ts` 並加測試，停輪後不再替換可見符號；高亮框移到 Mask 外 `Effects` 特效層（期待框、星幣飛行同層處理）。
 - **步驟 3.2**：修正符號圖示拉伸（SpriteFrame trim 後非正方形 rect 被 Icon 150×150 固定尺寸拉伸）；11 張符號 meta 關閉 trim 並保留完整 raw 256×256 正方形，Icon `_isTrimmedMode=false`；verify-refs 檢查 meta trim 設定與所有符號 Sprite 顯示長寬比。
 - **步驟 3.3**：對照 `sample/` 寫法修正流程缺陷：快速停輪旗標未清除導致報獎演出被瞬間跳過；五欄起轉錯開、期待依盤面前綴逐欄判定（原僅檢查前兩欄，強制情境永遠不亮）；物件池重用時清除舊符號高亮縮放殘留、轉動中 MONEY 不顯示假金額；`ReelView.onDestroy` 收尾停輪 Promise 與期待 tween；狀態機重複轉移防護；`findAnticipationTriggerCol`、`planSpinStart` 補測試。
+- **步驟 3.3（預覽崩潰修正）**：`ReelView.ts` 漏 import `createStripState` 造成預覽 `ReferenceError: createStripState is not defined`；已補齊 `reelStrip` 全部 import，並以 tsc 型別檢查掃全專案，清掉未使用的 `effectLayer` 與測試未用 import，加入 `tsconfig.typecheck.json`＋`npm run typecheck`（取代只做語法解析的舊檢查），之後每步驗證須附 `npm test`、`npm run typecheck`、`verify-refs`。
 - **步驟 3.3（實測修正）**：(1) 連線高亮糊在一起：根因是 `Highlight_*` 建立時先指派 `spriteFrame` 才設 `sizeMode = CUSTOM`，Sprite 預設 TRIMMED 把 UITransform 改成 trim 後 232×232，框約 1.5 格大並壓到鄰格；改為先 CUSTOM 再指派並以 174×174 置中對齊格子，逐線輪播用 `focusCells` 只亮該線、其餘符號壓暗，輪播完才全亮；線贏分文字移到盤面下方間隙並提高排序。(2) 按開始盤面跳變：`ReelView.startSpin` 不再重置輪帶／替換可見符號，改用 `planSpinStart` 保留目前可見 3 格直接捲動、緩衝槽由頂部捲入，停輪後仍與後端 grid 一致；`reelStrip` 測試擴充「起轉前後可見符號不變」。`sample/` 加入 `.gitignore` 不進版控。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
