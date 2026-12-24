@@ -509,22 +509,11 @@ function buildSymbolContent(b, rootId) {
     sortingOrder: 200,
   });
   // 符號無文字化：不建名稱標籤、不建高亮框（高亮框改由 ReelView 特效層在 Mask 外管理）
-  // MONEY 金額加深色半透明圓角底（amount_bg.png，Sorting2D 290），文字壓在底上（300），不直接壓在圖示上
-  const amountBg = createSpriteNode(b, rootId, {
-    name: 'AmountBg',
-    x: 0,
-    y: -46,
-    w: 128,
-    h: 36,
-    frame: 'amount_bg',
-    sliced: false,
-    trimmed: false,
-    sortingOrder: 290,
-  });
+  // MONEY 版面由 SymbolView 動態調整（圖示 0.78 倍上移），金額 Label 留在圖示下方格子內，金色＋深色描邊
   const amountLabel = createLabelNode(b, rootId, {
     name: 'AmountLabel',
     x: 0,
-    y: -46,
+    y: -52,
     w: 120,
     h: 34,
     text: '0',
@@ -542,7 +531,6 @@ function buildSymbolContent(b, rootId) {
   });
   b.addComponent(rootId, SCRIPT_TYPES.SymbolView, {
     icon: ref(icon.compId),
-    amountBg: ref(amountBg.nodeId),
     amountLabel: ref(amountLabel.compId),
   });
 }
@@ -962,8 +950,9 @@ function buildHelpOverlayContent(b, rootId) {
     sortingOrder: 420,
   });
   const lineContent = b.createNode(panel.nodeId, { name: 'LineContent', x: -405, y: 85, w: 290, h: 360 });
-  const paytableContent = b.createNode(panel.nodeId, { name: 'PaytableContent', x: -80, y: 55, w: 300, h: 440 });
-  const rulesContent = b.createNode(panel.nodeId, { name: 'RulesContent', x: 322, y: 15, w: 440, h: 520 });
+  // 中欄加高容納兩段 4 行說明；右欄下移至與其他欄標題同高並加高，讓所有文字留在面板內
+  const paytableContent = b.createNode(panel.nodeId, { name: 'PaytableContent', x: -80, y: 55, w: 300, h: 500 });
+  const rulesContent = b.createNode(panel.nodeId, { name: 'RulesContent', x: 322, y: 0, w: 440, h: 550 });
   const closeButton = createButtonNode(b, panel.nodeId, {
     name: 'CloseButton',
     x: 486,

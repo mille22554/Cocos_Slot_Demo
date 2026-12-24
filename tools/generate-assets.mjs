@@ -790,17 +790,6 @@ function buildHighlight() {
 }
 buildHighlight();
 
-// ── UI：星幣金額深色半透明圓角底 128×36 ───────────────────
-function buildAmountBg() {
-  const w = 128;
-  const h = 36;
-  const canvas = createCanvas(w, h);
-  fillRoundRect(canvas, 1, 1, w - 2, h - 2, UI_RADIUS, hex(UI_COLORS.bg, 0.82));
-  strokeRoundRect(canvas, 1, 1, w - 2, h - 2, UI_RADIUS, 2, hex(UI_COLORS.border, 0.9));
-  savePng(canvas, join(UI_DIR, 'amount_bg.png'));
-}
-buildAmountBg();
-
 // ── UI：進度條底與填充 48×16（9-slice border 8，扁平單色）──
 function buildProgress(fileName, fill, border) {
   const canvas = createCanvas(48, 16);

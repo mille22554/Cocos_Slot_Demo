@@ -14,11 +14,13 @@ const PULSE_SCALE = 1.04;
 const PULSE_UP_SEC = 0.38;
 const PULSE_DOWN_SEC = 0.38;
 const HIGHLIGHT_FADE_SEC = 0.1;
+// MONEY 專用版面：圖示縮小上移，金額 Label 留在下方格子內不重疊；其餘符號維持 1.0 置中
+const MONEY_ICON_SCALE = 0.78;
+const MONEY_ICON_Y = 17;
 
 @ccclass('SymbolView')
 export class SymbolView extends Component {
   @property(Sprite) icon: Sprite | null = null;
-  @property(Node) amountBg: Node | null = null;
   @property(Label) amountLabel: Label | null = null;
 
   private highlighted = false;
@@ -42,15 +44,17 @@ export class SymbolView extends Component {
     this.currentCell = cell;
     if (this.icon) {
       this.icon.spriteFrame = spriteFrame;
+      // 池重用時每次依符號重設圖示 scale / position（MONEY 縮小上移，其他符號回到 1.0 置中）
+      const isMoney = cell.symbol === 'MONEY';
+      const iconScale = isMoney ? MONEY_ICON_SCALE : 1;
+      this.icon.node.setScale(iconScale, iconScale, 1);
+      this.icon.node.setPosition(0, isMoney ? MONEY_ICON_Y : 0, 0);
     }
 
     if (this.amountLabel) {
       const mult = cell.moneyMultiplier;
       // 轉動中的隨機 MONEY 沒有金額倍數（moneyMultiplier 未定義）→ 只顯示圖示、不顯示假金額
       const showAmount = cell.symbol === 'MONEY' && typeof mult === 'number' && Number.isFinite(mult);
-      if (this.amountBg) {
-        this.amountBg.active = showAmount;
-      }
       if (showAmount) {
         this.amountLabel.node.active = true;
         this.amountLabel.string = formatAmount(bet * mult);

@@ -451,7 +451,6 @@ if (sceneDoc) {
 const SUBTREES = {
   Symbol: {
     Icon: {},
-    AmountBg: {},
     AmountLabel: {},
   },
   TopBar: {
@@ -569,8 +568,7 @@ for (const name of PREFAB_NAMES) {
   if (name === 'Symbol') {
     expectNode(doc, 1, label, [], { w: 150, h: 150, active: true });
     expectNode(doc, 1, label, ['Icon'], { w: 150, h: 150, x: 0, y: 0 });
-    expectNode(doc, 1, label, ['AmountBg'], { w: 128, h: 36, x: 0, y: -46 });
-    expectNode(doc, 1, label, ['AmountLabel'], { w: 120, h: 34, x: 0, y: -46 });
+    expectNode(doc, 1, label, ['AmountLabel'], { w: 120, h: 34, x: 0, y: -52 });
   } else if (name === 'TopBar') {
     expectNode(doc, 1, label, [], { w: 1280, h: 76 });
   } else if (name === 'ControlBar') {
@@ -584,8 +582,8 @@ for (const name of PREFAB_NAMES) {
     expectNode(doc, 1, label, [], { w: 1280, h: 720, active: true });
     expectNode(doc, 1, label, ['Panel'], { w: 1120, h: 640, x: 0, y: 0 });
     expectNode(doc, 1, label, ['Panel', 'LineContent'], { w: 290, h: 360, x: -405, y: 85 });
-    expectNode(doc, 1, label, ['Panel', 'PaytableContent'], { w: 300, h: 440, x: -80, y: 55 });
-    expectNode(doc, 1, label, ['Panel', 'RulesContent'], { w: 440, h: 520, x: 322, y: 15 });
+    expectNode(doc, 1, label, ['Panel', 'PaytableContent'], { w: 300, h: 500, x: -80, y: 55 });
+    expectNode(doc, 1, label, ['Panel', 'RulesContent'], { w: 440, h: 550, x: 322, y: 0 });
   }
 }
 
@@ -686,7 +684,6 @@ const SCHEMAS = {
   },
   SymbolView: {
     componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label' },
-    nodeRefs: { amountBg: 'AmountBg' },
   },
   TopBar: {
     labelRefs: ['balanceLabel', 'betLabel', 'winLabel'],
@@ -1218,17 +1215,10 @@ if (sceneDoc) {
   if (symbolDoc) {
     check(getPath(symbolDoc, 1, ['NameLabel']) === null, 'Symbol.prefab 不應有 NameLabel（符號無文字化）');
     check(getPath(symbolDoc, 1, ['Highlight']) === null, 'Symbol.prefab 不應有 Highlight（高亮框改由 ReelView 特效層管理，不在 Mask 下）');
-    const amountBgNode = getPath(symbolDoc, 1, ['AmountBg']);
-    check(amountBgNode !== null, 'Symbol.prefab 應有 AmountBg（星幣金額深色半透明圓角底）');
-    if (amountBgNode !== null) {
-      const bgSpriteId = componentOfType(symbolDoc, amountBgNode, 'cc.Sprite');
-      const bgSprite = bgSpriteId !== null ? symbolDoc[bgSpriteId] : null;
-      const resolved = bgSprite && bgSprite._spriteFrame && bgSprite._spriteFrame.__uuid__ ? resolveUuid(bgSprite._spriteFrame.__uuid__) : null;
-      check(
-        !!resolved && resolved.entry.path.replace(/\\/g, '/').endsWith('/ui/amount_bg.png.meta'),
-        'Symbol.prefab AmountBg 需使用 amount_bg.png SpriteFrame',
-      );
-    }
+    check(getPath(symbolDoc, 1, ['AmountBg']) === null, 'Symbol.prefab 不應有 AmountBg（MONEY 金額不加底襯）');
+    const amountUiPath = join(ASSETS, 'textures', 'slot53', 'ui');
+    check(!existsSync(join(amountUiPath, 'amount_bg.png')), 'ui/amount_bg.png 應已移除（星幣金額不加底襯）');
+    check(!existsSync(join(amountUiPath, 'amount_bg.png.meta')), 'ui/amount_bg.png.meta 應已移除（星幣金額不加底襯）');
     const amountNode = getPath(symbolDoc, 1, ['AmountLabel']);
     check(amountNode !== null, 'Symbol.prefab 應保留 AmountLabel');
     if (amountNode !== null) {
@@ -1242,14 +1232,21 @@ if (sceneDoc) {
   const symbolSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
   check(!symbolSrc.includes('nameLabel'), 'SymbolView 不應再有 nameLabel @property');
   check(
-    symbolSrc.includes('amountBg') && symbolSrc.includes('this.amountBg.active = showAmount'),
-    'SymbolView 需依是否 MONEY 開關 AmountBg（金額底色不直接壓在圖示上）',
+    !symbolSrc.includes('amountBg') && !symbolSrc.includes('amount_bg'),
+    'SymbolView 不應再參照 AmountBg／amount_bg（星幣金額不加底襯）',
+  );
+  check(
+    symbolSrc.includes('MONEY_ICON_SCALE = 0.78') &&
+      symbolSrc.includes('this.icon.node.setScale(iconScale, iconScale, 1)') &&
+      symbolSrc.includes('this.icon.node.setPosition(0, isMoney ? MONEY_ICON_Y : 0, 0)'),
+    'SymbolView 需在每次 setSymbol 重設圖示 scale/位置（MONEY 縮小約 0.78 並上移、其他符號回 1.0 置中，pool 重用不殘留）',
   );
   const genSrc = readFileSync(join(ROOT, 'tools', 'generate-assets.mjs'), 'utf8');
   check(
     !genSrc.includes('symbolManifest') && !genSrc.includes('SYMBOL_BUILDERS'),
     'generate-assets.mjs 不可再產生或覆寫 symbols/（外部 game-icons 素材）',
   );
+  check(!genSrc.includes('amount_bg'), 'generate-assets.mjs 不可再產生 amount_bg.png（星幣金額不加底襯）');
   const attributionPath = join(ASSETS, 'textures', 'ATTRIBUTION.md');
   if (check(existsSync(attributionPath), '缺少 assets/textures/ATTRIBUTION.md')) {
     const attribution = readFileSync(attributionPath, 'utf8');
@@ -1387,6 +1384,14 @@ check(helpSrc.includes('fontSize * 2') && helpSrc.includes('lineHeight * 2'), 'H
 check(helpSrc.includes('Label.CacheMode.CHAR'), 'HelpOverlay 動態 Label 需設 CacheMode.CHAR');
 check(helpSrc.includes('label.font = font') && helpSrc.includes('label.isBold = false'), 'HelpOverlay 動態 Label 需用 Bold/Regular 字型檔而非 isBold');
 check(helpSrc.includes('node.addComponent(Sorting2D)'), 'HelpOverlay 動態 Label 需加 Sorting2D');
+check(
+  helpSrc.includes('const width = 420;') &&
+    helpSrc.includes('width: 276') &&
+    helpSrc.includes('width: 266') &&
+    helpSrc.includes('（多個 WILD 不重複）。') &&
+    helpSrc.includes('（上限 ×'),
+  'HelpOverlay 欄位文字需內縮（左 266／中 276／右 420）並手動換行，避免超出面板或括號掉行',
+);
 check(helpSrc.includes('sortingOrder = 420') && helpSrc.includes('sortingOrder = 415'), 'HelpOverlay 動態排序需分層（文字 420、連線小圖與符號小圖示 415）');
 check(
   helpSrc.includes('findSymbolLibrary') && helpSrc.includes('getFrame(symbol)'),
@@ -1464,7 +1469,7 @@ if (check(existsSync(charsetPath), '缺少 tools/font-charset.txt')) {
 
 // Sorting2D 覆蓋率與順序
 const PREFAB_SORTING = {
-  Symbol: { Icon: 200, AmountBg: 290, AmountLabel: 300 },
+  Symbol: { Icon: 200, AmountLabel: 300 },
   TopBar: {
     Bg: 100,
     Title: 300,

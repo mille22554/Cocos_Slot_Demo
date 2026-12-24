@@ -73,10 +73,9 @@
 |---|---|---|---|---|---|
 | `Symbol`（根） | — | `SymbolView` | 150×150 / (0.5,0.5) | (0,0) | 見下方 @property |
 | `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`（透明底、無名牌／無文字、圖形置中填滿）；Type SIMPLE、Size Mode CUSTOM、`_isTrimmedMode=false`（不套 trim rect）；11 張符號 PNG meta 皆 `trimType=none`、保留完整 raw 256×256 正方形 |
-| `AmountBg` | `Symbol` | `Sprite` | 128×36 / (0.5,0.5) | (0,-46) | `amount_bg.png`（深色半透明圓角底，SIMPLE、CUSTOM、不套 trim）；Sorting2D 290；Active 由 `SymbolView` 依是否 MONEY 開關（與 AmountLabel 同步） |
-| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-46) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#DEB969`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 MONEY 開關） |
+| `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-52) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#DEB969`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 MONEY 開關） |
 
-> 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`。步驟 3.5：中獎改無框呈現（中獎符號原亮度＋輕微放大脈動，其餘符號乘色壓暗），`ReelView` 不再建立矩形高亮框或參照 `highlight_frame.png`；期待框在 Mask 外的 `Effects` 特效層（Sorting2D 270），尺寸內縮為 142×450 並以透明度脈動，不超出該欄、不與鄰欄重疊。
+> 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`。步驟 3.5：中獎改無框呈現（中獎符號原亮度＋輕微放大脈動，其餘符號乘色壓暗），`ReelView` 不再建立矩形高亮框或參照 `highlight_frame.png`；期待框在 Mask 外的 `Effects` 特效層（Sorting2D 270），尺寸內縮為 142×450 並以透明度脈動，不超出該欄、不與鄰欄重疊。步驟 3.10 修正：移除 `AmountBg` 底襯與 `amount_bg.png`；`SymbolView.setSymbol` 每次重設圖示 scale／位置（MONEY 圖示 0.78 倍、y=17 上移，其餘符號 1.0 倍置中，pool 重用不殘留），MONEY 金額 Label 在圖示下方（y=-52）格子內，不重疊。
 
 `Symbol` 根節點的 `SymbolView` @property 指派：
 
@@ -215,7 +214,7 @@
 
 根節點 **`HelpOverlay`**：UITransform 1280×720、anchor (0.5, 0.5)、position (0, 0)；元件 **`BlockInputEvents`** + **`HelpOverlay`**。prefab 內根節點 Active 保持勾選方便編輯（主場景實例取消勾選，程式 `setup()` 也會隱藏）。
 
-框架與標題由 prefab 節點提供；`LineContent` / `PaytableContent` / `RulesContent` 三個容器保持**空節點**（UITransform anchor 皆為 (0.5, 0.5)），內容（連線小圖、賠付表、規則文字）由 `HelpOverlay` 執行時依 `slot53Config.ts` 動態生成，座標已對齊以下容器尺寸。步驟 3.6 起賠付表 8 個一般符號列左側各有 22×22 符號小圖示（`SymbolIcon`，向 Canvas 的 `SymbolLibrary.getFrame(symbol)` 取與盤面同一批 SpriteFrame，SIMPLE／CUSTOM／Sorting2D 415），名稱文字往右對齊圖示。
+框架與標題由 prefab 節點提供；`LineContent` / `PaytableContent` / `RulesContent` 三個容器保持**空節點**（UITransform anchor 皆為 (0.5, 0.5)），內容（連線小圖、賠付表、規則文字）由 `HelpOverlay` 執行時依 `slot53Config.ts` 動態生成，座標已對齊以下容器尺寸。步驟 3.6 起賠付表 8 個一般符號列左側各有 22×22 符號小圖示（`SymbolIcon`，向 Canvas 的 `SymbolLibrary.getFrame(symbol)` 取與盤面同一批 SpriteFrame，SIMPLE／CUSTOM／Sorting2D 415），名稱文字往右對齊圖示。步驟 3.10 修正：動態文字欄寬內縮（左欄 266、中欄 276、右欄 420），中／右欄下方說明改手動換行並加大 Label 高度，括號與內容不拆行，全部留在面板內且不貼邊。
 
 | 節點 | 父節點 | 元件 | 尺寸 | 相對位置 | PNG / 文字 / 屬性 |
 |---|---|---|---|---|---|
@@ -224,8 +223,8 @@
 | `Panel` | `HelpOverlay` | `Sprite` | 1120×640 | (0,0) | `panel_overlay.png`；SLICED、CUSTOM |
 | `Panel/Title` | `Panel` | `Label` | 400×38 | (0, 288) | `玩法說明`；字級 30、Line Height 34、顏色 `#F4F7FF`、CENTER/CENTER、SHRINK |
 | `Panel/LineContent` | `Panel` | （空 Node） | 290×360 | (-405, 85) | 連線小圖動態內容容器 |
-| `Panel/PaytableContent` | `Panel` | （空 Node） | 300×440 | (-80, 55) | 賠付表動態內容容器 |
-| `Panel/RulesContent` | `Panel` | （空 Node） | 440×520 | (322, 15) | 規則文字動態內容容器 |
+| `Panel/PaytableContent` | `Panel` | （空 Node） | 300×500 | (-80, 55) | 賠付表動態內容容器 |
+| `Panel/RulesContent` | `Panel` | （空 Node） | 440×550 | (322, 0) | 規則文字動態內容容器 |
 | `Panel/CloseButton` | `Panel` | `Sprite` + `Button` | 110×42 | (486, -284) | 按鈕圖組一般（`button_normal` / `button_pressed` / `button_disabled`、SLICED、Button Transition SPRITE、Target=自己、Click Events 留空） |
 | `Panel/CloseButton/Label` | `Panel/CloseButton` | `Label` | 100×32 | (0,0) | `關閉`；字級 20、Line Height 24、顏色 `#F4F7FF`、CENTER/CENTER、SHRINK |
 

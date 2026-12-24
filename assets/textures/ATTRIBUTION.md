@@ -25,7 +25,6 @@
 | 檔案 | 尺寸 | 用途 | 來源 | 授權 |
 |---|---|---|---|---|
 | `ui/bg_stars.png` | 1280×720 | 深藍純色背景＋少量低調小星點 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
-| `ui/amount_bg.png` | 128×36 | 星幣金額深色半透明圓角底 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/panel_panel.png` | 96×96 | 主要面板（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/panel_alt.png` | 96×96 | 次面板／卡片（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/panel_frame.png` | 128×128 | 機台外框（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |

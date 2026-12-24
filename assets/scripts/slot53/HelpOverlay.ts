@@ -216,7 +216,7 @@ export class HelpOverlay extends Component {
     return createDynamicLabel(root, text, options, font);
   }
 
-  // ── 左欄：10 條連線小圖（容器 290×360）──────────────────
+  // ── 左欄：10 條連線小圖（容器 290×360，文字左右內縮）──
   private buildLineContent(): void {
     const root = this.lineContentRoot;
     if (!root) {
@@ -226,7 +226,7 @@ export class HelpOverlay extends Component {
       fontSize: 20,
       lineHeight: 26,
       color: THEME.accent,
-      width: 290,
+      width: 266,
       height: 28,
       x: 0,
       y: 165,
@@ -245,15 +245,15 @@ export class HelpOverlay extends Component {
 
     this.addLabel(
       root,
-      '亮色格為該連線經過的格子；左起連續 3 個以上相同符號派彩，每線只賠最高一組。',
+      ['亮色格為該連線經過的格子；', '左起連續 3 個以上相同符號派彩，', '每線只賠最高一組。'].join('\n'),
       {
         fontSize: 13,
         lineHeight: 18,
         color: THEME.textMuted,
-        width: 290,
-        height: 48,
+        width: 266,
+        height: 56,
         x: 0,
-        y: -151,
+        y: -147,
         align: 'left',
         valign: 'top',
         wrap: true,
@@ -306,7 +306,7 @@ export class HelpOverlay extends Component {
     }
   }
 
-  // ── 中欄：符號賠付表（容器 300×440）────────────────────
+  // ── 中欄：符號賠付表（容器 300×500，文字左右內縮）──────
   private buildPaytableContent(): void {
     const root = this.paytableContentRoot;
     if (!root) {
@@ -316,7 +316,7 @@ export class HelpOverlay extends Component {
       fontSize: 20,
       lineHeight: 26,
       color: THEME.accent,
-      width: 300,
+      width: 276,
       height: 28,
       x: 0,
       y: 195,
@@ -390,15 +390,20 @@ export class HelpOverlay extends Component {
 
     this.addLabel(
       root,
-      'WILD 核心能源：代替一般符號，不代替 SCATTER／MONEY。整線 5 個 WILD 以星球 5 連計；同線同時可判時取金額高者。',
+      [
+        'WILD 核心能源：代替一般符號，',
+        '不代替 SCATTER／MONEY。整線 5 個',
+        'WILD 以星球 5 連計；同線同時可判時',
+        '取金額高者。',
+      ].join('\n'),
       {
         fontSize: 15,
         lineHeight: 17,
         color: THEME.textSecondary,
-        width: 300,
-        height: 58,
+        width: 276,
+        height: 72,
         x: 0,
-        y: -117,
+        y: -124,
         align: 'left',
         valign: 'top',
         wrap: true,
@@ -407,15 +412,20 @@ export class HelpOverlay extends Component {
 
     this.addLabel(
       root,
-      'MONEY 星幣：金額 = 總下注 × 倍數。基本局需盤面有至少 1 個 WILD 才收集全部星幣（多個 WILD 不重複）；免費局自動收集。',
+      [
+        'MONEY 星幣：金額 = 總下注 × 倍數。',
+        '基本局需盤面有至少 1 個 WILD 才收集',
+        '全部星幣（多個 WILD 不重複）；',
+        '免費局自動收集。',
+      ].join('\n'),
       {
         fontSize: 15,
         lineHeight: 17,
         color: THEME.textSecondary,
-        width: 300,
-        height: 58,
+        width: 276,
+        height: 72,
         x: 0,
-        y: -183,
+        y: -204,
         align: 'left',
         valign: 'top',
         wrap: true,
@@ -423,40 +433,45 @@ export class HelpOverlay extends Component {
     );
   }
 
-  // ── 右欄：規則文字（容器 440×520）──────────────────────
+  // ── 右欄：規則文字（容器 440×550，標籤寬度 420 留左右內距）──
   private buildRulesContent(): void {
     const root = this.rulesContentRoot;
     if (!root) {
       return;
     }
-    const width = 440;
+    const width = 420;
+    const bodyLineHeight = 18;
+    const bodyHeight = (lines: number): number => lines * bodyLineHeight + 2;
 
     this.addLabel(root, 'Scatter 與免費遊戲', {
       fontSize: 20,
       lineHeight: 24,
       color: THEME.accent,
       width,
-      height: 26,
+      height: 24,
       x: 0,
-      y: 235,
+      y: 252,
       align: 'left',
       bold: true,
     });
+    // 手動換行：每行留足右側內距，括號與其內容不拆行
+    const scatterLines = SCATTER_AWARDS.map(
+      (award) => `・${award.count} 個：總下注 ×${award.payMultiplier}，免費遊戲 ${award.freeSpins} 次`,
+    );
     const scatterText = [
-      ...SCATTER_AWARDS.map(
-        (award) => `・${award.count} 個：總下注 ×${award.payMultiplier}，免費遊戲 ${award.freeSpins} 次`,
-      ),
-      '・免費遊戲中再出現 3 個以上：再觸發，次數累加，派彩照付。',
+      ...scatterLines,
+      '・免費遊戲中再出現 3 個以上：',
+      '再觸發，次數累加，派彩照付。',
       '・免費局不扣款，下注沿用觸發當局（期間不可改下注）。',
     ].join('\n');
     this.addLabel(root, scatterText, {
       fontSize: 15,
-      lineHeight: 18,
+      lineHeight: bodyLineHeight,
       color: THEME.textSecondary,
       width,
-      height: 96,
+      height: bodyHeight(scatterLines.length + 3),
       x: 0,
-      y: 169,
+      y: 179,
       align: 'left',
       valign: 'top',
       wrap: true,
@@ -469,27 +484,30 @@ export class HelpOverlay extends Component {
       width,
       height: 24,
       x: 0,
-      y: 103,
+      y: 102,
       align: 'left',
       bold: true,
     });
-    const multiplierList = MONEY_MULTIPLIERS.map((item) => `${item.multiplier}（${item.weight}%）`).join('、');
+    const multiplierEntries = MONEY_MULTIPLIERS.map((item) => `${item.multiplier}（${item.weight}%）`);
     const moneyText = [
-      `・倍數（權重）：${multiplierList}`,
+      `・倍數（權重）：${multiplierEntries.slice(0, 2).join('、')}、`,
+      multiplierEntries.slice(2).join('、'),
       '・金額 = 總下注 × 倍數。',
-      '・基本局：盤面有至少 1 個 WILD 才收集全部星幣（多個 WILD 不重複）。',
-      `・免費局：自動收集；每個星幣進度 +1，滿 ${MULTIPLIER_UPGRADE_PROGRESS} 倍率 +1（上限 ×${MAX_FREE_MULTIPLIER}），下一局套用、進度歸零。`,
+      '・基本局：盤面有至少 1 個 WILD 才收集',
+      '全部星幣（多個 WILD 不重複）。',
+      `・免費局：自動收集；每個星幣進度 +1，`,
+      `滿 ${MULTIPLIER_UPGRADE_PROGRESS} 倍率 +1（上限 ×${MAX_FREE_MULTIPLIER}），下一局套用、進度歸零。`,
       '・免費局倍率只套用連線與 Scatter，不套用收集金額。',
       '・基本局倍率固定 ×1，進度不累積。',
     ].join('\n');
     this.addLabel(root, moneyText, {
       fontSize: 15,
-      lineHeight: 18,
+      lineHeight: bodyLineHeight,
       color: THEME.textSecondary,
       width,
-      height: 138,
+      height: bodyHeight(9),
       x: 0,
-      y: 16,
+      y: 2,
       align: 'left',
       valign: 'top',
       wrap: true,
@@ -502,23 +520,24 @@ export class HelpOverlay extends Component {
       width,
       height: 24,
       x: 0,
-      y: -73,
+      y: -102,
       align: 'left',
       bold: true,
     });
     const lineText = [
       '・左起連續 3 個以上相同符號派彩，每線只賠最高一組。',
       `・線注 = 總下注 ÷ ${LINE_BET_DIVISOR}；共 ${LINE_COUNT} 條連線。`,
-      '・WILD 代替一般符號，不代替 SCATTER／MONEY；整線 5 個 WILD 以星球 5 連計，同線取金額高者。',
+      '・WILD 代替一般符號，不代替 SCATTER／MONEY；',
+      '整線 5 個 WILD 以星球 5 連計，同線取金額高者。',
     ].join('\n');
     this.addLabel(root, lineText, {
       fontSize: 15,
-      lineHeight: 18,
+      lineHeight: bodyLineHeight,
       color: THEME.textSecondary,
       width,
-      height: 90,
+      height: bodyHeight(4),
       x: 0,
-      y: -131,
+      y: -157,
       align: 'left',
       valign: 'top',
       wrap: true,
@@ -531,21 +550,21 @@ export class HelpOverlay extends Component {
       width,
       height: 24,
       x: 0,
-      y: -195,
+      y: -216,
       align: 'left',
       bold: true,
     });
     this.addLabel(
       root,
-      `・本局派彩 ÷ 總下注 ≥ ${BIG_WIN_THRESHOLD}：BIG WIN；≥ ${MEGA_WIN_THRESHOLD}：MEGA WIN。`,
+      `・本局派彩÷總下注≥${BIG_WIN_THRESHOLD}：BIG WIN；≥${MEGA_WIN_THRESHOLD}：MEGA WIN。`,
       {
         fontSize: 15,
-        lineHeight: 18,
+        lineHeight: bodyLineHeight,
         color: THEME.textSecondary,
         width,
-        height: 38,
+        height: bodyHeight(1),
         x: 0,
-        y: -229,
+        y: -244,
         align: 'left',
         valign: 'top',
         wrap: true,
