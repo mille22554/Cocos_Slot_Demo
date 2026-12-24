@@ -573,57 +573,86 @@ function drawSilver(canvas) {
   sparkle(canvas, 212, 154, 6, hex('#FFFFFF', 0.85));
 }
 
-/** 銅管單根：斜向圓管＋暗描邊＋反光條＋管口環形截面與深色管孔 */
-function drawCopperPipe(canvas, sx, sy, ex, ey) {
-  const outline = '#5A2811';
-  const mid = '#C25F2E';
-  const bright = '#F29A5C';
-  const light = '#FFD0A6';
-  const hole = '#341408';
-  const dx = ex - sx;
-  const dy = ey - sy;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  // 垂直向量（指向上側）用來偏移反光條與畫管束接環
-  const ox = uy;
-  const oy = -ux;
-  // 暗描邊底管＋銅管本體＋亮面
-  strokeLine(canvas, sx, sy, ex, ey, 42, hex(outline));
-  strokeLine(canvas, sx, sy, ex, ey, 34, hex(mid));
-  strokeLine(canvas, sx, sy, ex, ey, 22, hex(bright));
-  // 上側長條反光（壓暗仍看得出圓管光澤）
-  strokeLine(
-    canvas,
-    sx + ox * 9,
-    sy + oy * 9,
-    ex - ux * 12 + ox * 9,
-    ey - uy * 12 + oy * 9,
-    5,
-    hex(light, 0.9),
-  );
-  // 管口前一道接環（截面環帶）
-  const fx = ex - ux * 28;
-  const fy = ey - uy * 28;
-  strokeLine(canvas, fx - ox * 20, fy - oy * 20, fx + ox * 20, fy + oy * 20, 9, hex(outline));
-  strokeLine(canvas, fx - ox * 18, fy - oy * 18, fx + ox * 18, fy + oy * 18, 4, hex(light, 0.75));
-  // 管口：外圈暗描邊 → 銅環 → 中空深色管孔 → 內緣反光
-  fillCircle(canvas, ex, ey, 25, hex(outline));
-  fillCircle(canvas, ex, ey, 21, hex(bright));
-  strokeCircle(canvas, ex, ey, 17, 4, hex(mid));
-  fillCircle(canvas, ex, ey, 15, hex(hole));
-  drawEllipse(canvas, ex - 8, ey - 8, 7, 4, -0.6, hex('#FFE0C4', 0.85), 2);
+/** 銅礦礦脈：暗底描邊＋銅橙主線＋亮銅反光（折線段） */
+function drawCopperVein(canvas, points, width) {
+  for (let i = 1; i < points.length; i += 1) {
+    const [x1, y1] = points[i - 1];
+    const [x2, y2] = points[i];
+    strokeLine(canvas, x1, y1, x2, y2, width + 6, hex('#2A1B12'));
+  }
+  for (let i = 1; i < points.length; i += 1) {
+    const [x1, y1] = points[i - 1];
+    const [x2, y2] = points[i];
+    strokeLine(canvas, x1, y1, x2, y2, width, hex('#F08A45'));
+  }
+  for (let i = 1; i < points.length; i += 1) {
+    const [x1, y1] = points[i - 1];
+    const [x2, y2] = points[i];
+    strokeLine(canvas, x1, y1, x2, y2, Math.max(3, width * 0.42), hex('#FFC58F', 0.9));
+  }
 }
 
-/** 銅礦：三根斜放銅管束（管口圓形截面可見，與金磚堆／銀錠不同形） */
+/** 銅色礦粒：不規則多邊形銅塊＋暗描邊＋亮面 */
+function drawCopperNugget(canvas, cx, cy, size, rotation) {
+  const ring = (scale) => {
+    const pts = [];
+    for (let i = 0; i < 6; i += 1) {
+      const r = size * scale * (i % 2 === 0 ? 1 : 0.78);
+      const a = rotation + (Math.PI * 2 * i) / 6;
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+    return pts;
+  };
+  const inner = ring(1);
+  fillPolygon(canvas, ring(1.24), hex('#2A1B12'));
+  fillPolygon(canvas, inner, hex('#D97736'));
+  fillPolygon(canvas, [inner[0], inner[1], [cx, cy], inner[5]], hex('#F5A15F'));
+  fillPolygon(canvas, [[cx, cy], inner[2], inner[3]], hex('#FFD0A6', 0.7));
+}
+
+/** 銅礦：不規則多邊形深灰岩塊＋明亮銅橙礦脈與銅色礦粒（壓暗仍可辨形狀與礦脈） */
 function drawCopper(canvas) {
-  drawCopperPipe(canvas, 64, 86, 180, 44);
-  drawCopperPipe(canvas, 60, 136, 178, 94);
-  drawCopperPipe(canvas, 64, 186, 180, 144);
-  // 銅管束角落反光
-  sparkle(canvas, 42, 42, 10, hex('#FFFFFF', 0.95));
-  sparkle(canvas, 210, 112, 7, hex('#FFD0A6', 0.9));
-  sparkle(canvas, 210, 170, 6, hex('#FFFFFF', 0.8));
+  // 外輪廓暗描邊（不規則九邊形岩塊，與金磚梯形、銀錠規則形、水晶尖簇不同）
+  fillPolygon(
+    canvas,
+    [[34, 120], [68, 54], [126, 28], [190, 48], [226, 102], [210, 170], [160, 210], [90, 204], [46, 168]],
+    hex('#1C2029'),
+  );
+  // 岩塊主體（深灰但不至於全黑）
+  fillPolygon(
+    canvas,
+    [[46, 122], [76, 66], [126, 42], [180, 60], [212, 106], [198, 162], [154, 196], [96, 190], [58, 160]],
+    hex('#5F697D'),
+  );
+  // 多邊形切面：左上亮面、右側中暗面、底部暗面
+  fillPolygon(canvas, [[76, 66], [126, 42], [180, 60], [150, 96], [96, 104], [58, 132]], hex('#7C879D'));
+  fillPolygon(canvas, [[180, 60], [212, 106], [198, 162], [168, 140], [150, 96]], hex('#4C5568'));
+  fillPolygon(
+    canvas,
+    [[58, 160], [96, 190], [154, 196], [198, 162], [168, 140], [100, 144]],
+    hex('#444D5F'),
+  );
+  // 岩石稜線與亮邊
+  strokeLine(canvas, 76, 66, 126, 42, 4, hex('#A7B2C6', 0.7));
+  strokeLine(canvas, 126, 42, 180, 60, 4, hex('#909DB4', 0.6));
+  strokeLine(canvas, 58, 132, 96, 104, 4, hex('#2F3646', 0.75));
+  strokeLine(canvas, 96, 104, 150, 96, 4, hex('#2F3646', 0.7));
+  strokeLine(canvas, 150, 96, 168, 140, 4, hex('#2F3646', 0.75));
+  strokeLine(canvas, 168, 140, 100, 144, 4, hex('#2F3646', 0.65));
+  // 明亮銅橙礦脈（主脈、分支、左上支脈、底部分支）
+  drawCopperVein(canvas, [[68, 150], [96, 128], [122, 136], [148, 108], [174, 100], [198, 118]], 8);
+  drawCopperVein(canvas, [[122, 136], [134, 162], [160, 170], [172, 182]], 5);
+  drawCopperVein(canvas, [[96, 128], [92, 100], [114, 82]], 5);
+  drawCopperVein(canvas, [[96, 190], [110, 172], [134, 162]], 4);
+  // 鑲嵌銅色礦粒
+  drawCopperNugget(canvas, 86, 108, 11, 0.35);
+  drawCopperNugget(canvas, 162, 132, 12, 0.9);
+  drawCopperNugget(canvas, 126, 78, 9, 0.2);
+  drawCopperNugget(canvas, 150, 178, 10, 0.6);
+  drawCopperNugget(canvas, 74, 172, 7, 0.5);
+  // 星點反光
+  sparkle(canvas, 52, 70, 9, hex('#FFFFFF', 0.9));
+  sparkle(canvas, 208, 92, 7, hex('#FFD0A6', 0.9));
 }
 
 function drawWild(canvas) {
