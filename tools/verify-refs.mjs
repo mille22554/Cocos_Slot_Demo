@@ -680,7 +680,7 @@ const SCHEMAS = {
     prefabRefs: { symbolPrefab: 'Symbol' },
     nodeRefs: { columnsRoot: 'ColumnsRoot' },
     componentRefs: { symbolLibrary: 'SymbolLibrary' },
-    spriteFrameRefs: { anticipationFrame: 'panel_frame', highlightFrame: 'highlight_frame' },
+    spriteFrameRefs: { anticipationFrame: 'panel_frame' },
   },
   SymbolView: {
     componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label' },
@@ -1298,13 +1298,22 @@ if (sceneDoc) {
   }
 }
 
-// 高亮／期待特效層不在 Mask 之下（ReelView 動態建立 Effects 層；Symbol prefab 已無 Highlight）
+// 步驟 3.5：中獎改無框呈現（符號脈動＋非中獎壓暗）；期待框在 Mask 外且內縮不重疊
 {
   const reelSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
   check(reelSrc.includes("new Node('Effects')"), 'ReelView 需建立獨立 Effects 特效層');
-  check(reelSrc.includes('effects.addChild(frame)'), 'ReelView 高亮框／期待框需掛在 Effects 特效層（不在 Mask 下）');
-  check(!/container\.addChild\([^)]*(highlight|anticipation)/i.test(reelSrc), 'ReelView 不可把高亮框／期待框加進 Mask 容器');
-  check(reelSrc.includes('highlightFrame'), 'ReelView 需有 highlightFrame SpriteFrame 參照');
+  check(reelSrc.includes('effects.addChild(frame)'), 'ReelView 期待框需掛在 Effects 特效層（不在 Mask 下）');
+  check(!/container\.addChild\([^)]*(highlight|anticipation)/i.test(reelSrc), 'ReelView 不可把期待框加進 Mask 容器');
+  check(!reelSrc.includes('highlightFrame') && !reelSrc.includes('Highlight_'), '中獎高亮改無框呈現，ReelView 不應再建立 highlightFrame 矩形框');
+  check(reelSrc.includes('presentWinningCells') && reelSrc.includes('setDimmed(!on)'), 'ReelView 需以中獎符號原亮度脈動＋其餘符號壓暗呈現');
+  check(
+    reelSrc.includes('REEL_CELL_SIZE - ANTICIPATION_INSET_X * 2') && reelSrc.includes('reelGridHeight() - ANTICIPATION_INSET_Y * 2'),
+    '期待框尺寸需內縮在單欄範圍內（不與鄰欄重疊）',
+  );
+  const symbolSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
+  check(symbolSrc.includes('PULSE_SCALE') && symbolSrc.includes('repeatForever'), '中獎符號需輕微放大脈動（repeatForever）');
+  const appSrcForWin = readFileSync(join(ASSETS, 'scripts', 'slot53', 'Slot53App.ts'), 'utf8');
+  check(!appSrcForWin.includes('setHighlight(') && appSrcForWin.includes('presentWinningCells'), 'Slot53App 中獎演出需統一呼叫 presentWinningCells');
 }
 
 // HelpOverlay 動態生成標籤原始碼檢查（統一 helper、scale 0.5、CHAR、字型、Sorting2D）

@@ -29,7 +29,7 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
 5 個 prefab、主場景 `assets/scenes/Slot53.scene` 與全部 `.meta` 已依 `docs/EDITOR-ASSEMBLY.md` 規格產生（沿用既有 `.meta` UUID，PNG `.meta` 含 sprite-frame 與 9-slice border）。
 
 - 文字：全部 Label scale 0.5、fontSize／lineHeight／UITransform 加倍（視覺不變）、`cacheMode = CHAR`、Noto Sans TC Regular／Bold 子集 TTF（OFL 1.1，粗體用 Bold 字型檔不用 `isBold`）。字級統一為邏輯 13／15／16／20／24／30、文字色票統一為 6 色，以減少 CHAR 字元快取組合；CHAR 字元圖集容量調查與調整見 `docs/notes/CHAR-ATLAS-CAPACITY.md`。
-- 排序：全部 Sprite／Label 掛 `cc.Sorting2D`（default layer + sortingOrder 分層：背景 0、面板 100–131、符號 200／高亮 260、文字 300、彈窗 400–425）。
+- 排序：全部 Sprite／Label 掛 `cc.Sorting2D`（default layer + sortingOrder 分層：背景 0、面板 100–131、符號 200／期待框 270、文字 300、彈窗 400–425）。
 - 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png` 設 `packable=false` 獨立。Cocos Auto Atlas 於建置時才合圖，編輯器預覽仍用碎圖。
 - 素材重新產生：`node tools/generate-assets.mjs`（全部由程式自製，來源與授權見 `assets/textures/ATTRIBUTION.md`）。
 - 字型子集：`node tools/build-fonts.mjs`；圖集設定：`node tools/build-atlas.mjs`；序列化檔重新產生：`node tools/build-slot53-assets.mjs`。
@@ -111,6 +111,7 @@ npm run simulate -- 20261224    # 指定種子
 - 步驟 3：符號無文字化、串假後端（Promise＋150–400ms 延遲）、轉輪滾動／依序停輪／回彈、Scatter 期待演出、中獎線輪播、星幣收集飛行、BIG/MEGA WIN、免費遊戲自動連續轉動／再觸發／倍率升級／結算、加速、快速停輪、餘額不足提示；改產生腳本重新產生 prefab/scene 並擴充 `verify-refs`
 - 步驟 3.1：符號圖示重新產生（透明底無框、無名牌／無文字、圖形置中填滿；MONEY 金額文字描邊）；輪帶停輪位置映射抽成 `common/reelStrip.ts` 並加測試（停輪後不再替換可見符號）；高亮框移到 Mask 外 `Effects` 特效層（期待框、星幣飛行同層處理）
 - 步驟 3.2：修正符號圖示拉伸（SpriteFrame trim 後非正方形 rect 被 Icon 150×150 拉伸）；11 張符號 meta 關閉 trim（`trimType=none`、完整 raw 256×256）、Icon `_isTrimmedMode=false`；verify-refs 檢查 trim 設定與所有符號 Sprite 顯示長寬比
+- 步驟 3.3–3.5：依 sample 對齊流程（停輪同步、期待判定、起轉保留盤面）、三段加速（一般／快／急速，參數集中 `common/speedTiers.ts`、每轉鎖定）、中獎改無框呈現（中獎符號原亮度＋脈動、其餘壓暗；期待框內縮不重疊）
 - 步驟 4 起：音效、自動模式跨免費遊戲、debug 面板、Web 建置與 README 完整化
 
 ### 操作與測試

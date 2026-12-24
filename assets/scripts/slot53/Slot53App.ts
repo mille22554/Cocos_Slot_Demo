@@ -479,6 +479,7 @@ export class Slot53App extends Component {
     this.topBar?.setWin(0);
     const lineWins = result.lineWins;
     let lineSum = 0;
+    let shownCells: [number, number][] = [];
     for (const win of lineWins) {
       lineSum += win.amount;
     }
@@ -489,8 +490,8 @@ export class Slot53App extends Component {
           break;
         }
         const win = lineWins[i];
-        // 逐線輪播：只亮該線符號，其餘壓暗
-        this.reelView?.focusCells(win.cells);
+        // 逐線輪播：只亮該線符號（原亮度＋脈動），其餘明顯壓暗
+        this.reelView?.presentWinningCells(win.cells);
         this.showLineWin(
           `第 ${win.lineIndex + 1} 線 ${SYMBOL_LABELS[win.symbol]} ×${win.count}  +${formatAmount(win.amount)}`,
         );
@@ -507,7 +508,13 @@ export class Slot53App extends Component {
         }
         await this.runTimed(this.speedProfile.lineWinGapMs, () => {}, true);
       }
-      this.highlightCells(lineWins.flatMap((win) => win.cells));
+      for (const win of lineWins) {
+        for (const [col, row] of win.cells) {
+          shownCells.push([col, row]);
+        }
+      }
+      // 全亮階段：全部中獎線符號一起亮＋脈動，非中獎符號維持壓暗
+      this.reelView?.presentWinningCells(shownCells);
       this.showLineWin(`共 ${lineWins.length} 線中獎 +${formatAmount(lineSum)}`);
     }
 
@@ -518,9 +525,8 @@ export class Slot53App extends Component {
 
     if (result.collectedMoney > 0) {
       const moneyCells = this.findCells(result.grid, 'MONEY');
-      for (const [col, row] of moneyCells) {
-        this.reelView?.setHighlight(col, row, true);
-      }
+      shownCells = shownCells.concat(moneyCells);
+      this.reelView?.presentWinningCells(shownCells);
       const from = displayedWin;
       const target = displayedWin + result.collectedMoney;
       const count = Math.max(1, moneyCells.length);
@@ -561,9 +567,8 @@ export class Slot53App extends Component {
 
     if (result.scatterCount >= 3) {
       const scatterCells = this.findCells(result.grid, 'SCATTER');
-      for (const [col, row] of scatterCells) {
-        this.reelView?.setHighlight(col, row, true);
-      }
+      shownCells = shownCells.concat(scatterCells);
+      this.reelView?.presentWinningCells(shownCells);
       if (result.scatterWin > 0) {
         this.showLineWin(`SCATTER ×${result.scatterCount}  +${formatAmount(result.scatterWin)}`);
         const from = displayedWin;
@@ -597,7 +602,12 @@ export class Slot53App extends Component {
 
   private finishWinPresentation(result: SpinResult): void {
     this.topBar?.setWin(result.totalWin);
-    this.highlightAllWinning(result);
+    const winningCells = this.collectWinningCells(result);
+    if (winningCells.length > 0) {
+      this.reelView?.presentWinningCells(winningCells);
+    } else {
+      this.reelView?.clearHighlights();
+    }
     if (result.totalWin > 0) {
       this.showLineWin(`本局贏分 +${formatAmount(result.totalWin)}`);
     } else {
@@ -605,35 +615,33 @@ export class Slot53App extends Component {
     }
   }
 
-  private highlightCells(cells: [number, number][]): void {
-    this.reelView?.clearHighlights();
-    for (const [col, row] of cells) {
-      this.reelView?.setHighlight(col, row, true);
-    }
-  }
-
-  private highlightAllWinning(result: SpinResult): void {
-    const cells = new Set<string>();
+  /** 本局全部中獎格（連線＋Scatter＋收集到的星幣），供全亮階段維持中獎亮、其餘壓暗 */
+  private collectWinningCells(result: SpinResult): [number, number][] {
+    const seen = new Set<string>();
+    const out: [number, number][] = [];
+    const add = (col: number, row: number): void => {
+      const key = `${col},${row}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push([col, row]);
+      }
+    };
     for (const win of result.lineWins) {
       for (const [col, row] of win.cells) {
-        cells.add(`${col},${row}`);
+        add(col, row);
       }
     }
     if (result.scatterCount >= 3) {
       for (const [col, row] of this.findCells(result.grid, 'SCATTER')) {
-        cells.add(`${col},${row}`);
+        add(col, row);
       }
     }
     if (result.collectedMoney > 0) {
       for (const [col, row] of this.findCells(result.grid, 'MONEY')) {
-        cells.add(`${col},${row}`);
+        add(col, row);
       }
     }
-    this.reelView?.clearHighlights();
-    for (const key of cells) {
-      const [col, row] = key.split(',').map(Number);
-      this.reelView?.setHighlight(col, row, true);
-    }
+    return out;
   }
 
   private findCells(grid: Cell[][], symbol: SymbolId): [number, number][] {

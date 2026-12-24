@@ -13,8 +13,8 @@ import {
   Sprite,
   SpriteFrame,
   tween,
+  UIOpacity,
   UITransform,
-  Vec3,
 } from 'cc';
 import type { Tween } from 'cc';
 import type { Cell } from '../server/types';
@@ -31,8 +31,10 @@ const { ccclass, property } = _decorator;
 export const REEL_CELL_SIZE = 150;
 export const REEL_CELL_GAP = 8;
 export const REEL_PITCH = REEL_CELL_SIZE + REEL_CELL_GAP;
-// 高亮框貼圖框線只佔 220/256（外圈為透明光暈），節點略放大讓框線約與 150 格同尺寸
-export const HIGHLIGHT_FRAME_SIZE = REEL_CELL_SIZE + 24;
+// 期待框內縮在單欄範圍內（寬 142 < 150、高 450 < 466），不與鄰欄重疊
+const ANTICIPATION_INSET_X = 4;
+const ANTICIPATION_INSET_Y = 8;
+const ANTICIPATION_MIN_OPACITY = 140;
 const STRIP_LENGTH = 8; // 3 可見列 + 上下緩衝，物件池重用
 const OFFSCREEN_LIMIT = reelGridHeight() / 2 + REEL_CELL_SIZE / 2; // 308：格子中心超出即完全在可視區外
 const STOP_EXTRA_TURNS = 4; // 停輪前至少再轉 4 格，確保最終符號在可視區上方（delta > 3*pitch）
@@ -73,13 +75,12 @@ export class ReelView extends Component {
   @property(Node) columnsRoot: Node | null = null;
   @property(SymbolLibrary) symbolLibrary: SymbolLibrary | null = null;
   @property(SpriteFrame) anticipationFrame: SpriteFrame | null = null;
-  @property(SpriteFrame) highlightFrame: SpriteFrame | null = null;
 
   private columns: ColumnState[] = [];
   private rowViews: SymbolView[][] = [];
-  private highlightFrames: Node[][] = [];
   private anticipationFrames: Node[] = [];
-  private anticipationTweens: (Tween<Node> | null)[] = [];
+  private anticipationOpacities: UIOpacity[] = [];
+  private anticipationTweens: (Tween<UIOpacity> | null)[] = [];
   private built = false;
   private spinSpeed = 1600;
   private currentBet = DEFAULT_BET;
@@ -136,7 +137,7 @@ export class ReelView extends Component {
       nextRowViews.push([symbols[0], symbols[1], symbols[2]]);
     }
 
-    // 特效層：不在任何 Mask 之下，高亮框與期待框完整顯示
+    // 特效層：不在任何 Mask 之下，期待框完整顯示（中獎改符號脈動＋壓暗，不建立矩形高亮框）
     const effects = new Node('Effects');
     effects.layer = Layers.Enum.UI_2D;
     const effectsUi = effects.addComponent(UITransform);
@@ -146,47 +147,27 @@ export class ReelView extends Component {
     root.addChild(effects);
 
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
-      const columnFrames: Node[] = [];
-      for (let row = 0; row < BOARD_ROWS; row += 1) {
-        const frame = new Node(`Highlight_${col}_${row}`);
-        frame.layer = Layers.Enum.UI_2D;
-        const ui = frame.addComponent(UITransform);
-        ui.setAnchorPoint(0.5, 0.5);
-        frame.setPosition((col - (BOARD_COLUMNS - 1) / 2) * pitch, (1 - row) * pitch, 0);
-        const sprite = frame.addComponent(Sprite);
-        // 必須先設 CUSTOM 再指派 spriteFrame：預設 TRIMMED 會在指派當下把 UITransform 改成 trim 後尺寸
-        sprite.type = Sprite.Type.SIMPLE;
-        sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-        sprite.spriteFrame = this.highlightFrame;
-        ui.setContentSize(HIGHLIGHT_FRAME_SIZE, HIGHLIGHT_FRAME_SIZE);
-        const sorting = frame.addComponent(Sorting2D);
-        sorting.sortingLayer = 0;
-        sorting.sortingOrder = 260;
-        frame.active = false;
-        effects.addChild(frame);
-        columnFrames.push(frame);
-      }
-      this.highlightFrames.push(columnFrames);
-    }
-
-    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       const frame = new Node(`Anticipation_${col}`);
       frame.layer = Layers.Enum.UI_2D;
       const ui = frame.addComponent(UITransform);
       ui.setAnchorPoint(0.5, 0.5);
       frame.setPosition((col - (BOARD_COLUMNS - 1) / 2) * pitch, 0, 0);
       const sprite = frame.addComponent(Sprite);
+      // 必須先設 CUSTOM 再指派 spriteFrame：預設 TRIMMED 會在指派當下把 UITransform 改成 trim 後尺寸
       sprite.type = Sprite.Type.SLICED;
       sprite.sizeMode = Sprite.SizeMode.CUSTOM;
       sprite.spriteFrame = this.anticipationFrame;
       sprite.color = new Color(255, 209, 102, 255);
-      ui.setContentSize(REEL_CELL_SIZE + 12, reelGridHeight() + 12);
+      ui.setContentSize(REEL_CELL_SIZE - ANTICIPATION_INSET_X * 2, reelGridHeight() - ANTICIPATION_INSET_Y * 2);
+      const opacity = frame.addComponent(UIOpacity);
+      opacity.opacity = 255;
       const sorting = frame.addComponent(Sorting2D);
       sorting.sortingLayer = 0;
       sorting.sortingOrder = 270;
       frame.active = false;
       effects.addChild(frame);
       this.anticipationFrames.push(frame);
+      this.anticipationOpacities.push(opacity);
       this.anticipationTweens.push(null);
     }
 
@@ -211,6 +192,7 @@ export class ReelView extends Component {
       tw?.stop();
     }
     this.anticipationTweens = [];
+    this.anticipationOpacities = [];
     this.built = false;
   }
 
@@ -338,15 +320,19 @@ export class ReelView extends Component {
         continue;
       }
       const show = on && cols.includes(col);
+      const opacity = this.anticipationOpacities[col] ?? null;
       if (show) {
         frame.active = true;
-        frame.setScale(1, 1, 1);
-        if (!this.anticipationTweens[col]) {
-          this.anticipationTweens[col] = tween(frame)
+        if (opacity) {
+          opacity.opacity = 255;
+        }
+        if (!this.anticipationTweens[col] && opacity) {
+          // 以透明度脈動取代縮放：框固定內縮在該欄範圍內，不會吃到鄰欄
+          this.anticipationTweens[col] = tween(opacity)
             .repeatForever(
               tween()
-                .to(0.25, { scale: new Vec3(1.04, 1.02, 1) })
-                .to(0.25, { scale: new Vec3(1, 1, 1) }),
+                .to(0.45, { opacity: ANTICIPATION_MIN_OPACITY })
+                .to(0.45, { opacity: 255 }),
             )
             .start();
         }
@@ -354,21 +340,11 @@ export class ReelView extends Component {
         frame.active = false;
         this.anticipationTweens[col]?.stop();
         this.anticipationTweens[col] = null;
-        frame.setScale(1, 1, 1);
+        if (opacity) {
+          opacity.opacity = 255;
+        }
       }
     }
-  }
-
-  /** 高亮指定格：發光框在 Mask 外特效層，符號本身只做放大 */
-  setHighlight(col: number, row: number, on: boolean): void {
-    if (!this.built || col < 0 || col >= BOARD_COLUMNS || row < 0 || row >= BOARD_ROWS) {
-      return;
-    }
-    const frame = this.highlightFrames[col]?.[row];
-    if (frame) {
-      frame.active = on;
-    }
-    this.rowViews[col]?.[row]?.setHighlight(on);
   }
 
   getSymbolView(col: number, row: number): SymbolView | null {
@@ -378,38 +354,36 @@ export class ReelView extends Component {
     return this.rowViews[col]?.[row] ?? null;
   }
 
-  /** 逐線輪播：只亮 cells 的框與符號，其餘符號壓暗 */
-  focusCells(cells: readonly (readonly [number, number])[]): void {
+  /**
+   * 中獎呈現（無框）：cells 內的符號保持原亮度並輕微放大脈動，
+   * 其餘可見符號明顯壓暗；cells 為空時全部還原。
+   */
+  presentWinningCells(cells: readonly (readonly [number, number])[]): void {
     if (!this.built) {
       return;
     }
-    this.clearHighlights();
     const keys = new Set<string>();
     for (const [col, row] of cells) {
       keys.add(`${col},${row}`);
     }
+    if (keys.size === 0) {
+      this.clearHighlights();
+      return;
+    }
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       for (let row = 0; row < BOARD_ROWS; row += 1) {
         const on = keys.has(`${col},${row}`);
-        const frame = this.highlightFrames[col]?.[row];
-        if (on && frame) {
-          frame.active = true;
-        }
         const view = this.rowViews[col]?.[row] ?? null;
-        if (view) {
-          view.setHighlight(on);
-          view.setDimmed(!on);
+        if (!view) {
+          continue;
         }
+        view.setHighlight(on);
+        view.setDimmed(!on);
       }
     }
   }
 
   clearHighlights(): void {
-    for (const columnFrames of this.highlightFrames) {
-      for (const frame of columnFrames) {
-        frame.active = false;
-      }
-    }
     for (const column of this.columns) {
       for (const view of column.symbols) {
         view.setHighlight(false);

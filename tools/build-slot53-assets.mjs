@@ -1194,7 +1194,6 @@ function buildScene() {
     columnsRoot: ref(columnsRoot),
     symbolLibrary: null,
     anticipationFrame: spriteFrameRef('panel_frame'),
-    highlightFrame: spriteFrameRef('highlight_frame'),
   });
 
   // 中獎線文字（停輪後輪播每線贏分；預設隱藏）

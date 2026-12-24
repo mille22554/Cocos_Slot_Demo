@@ -7,8 +7,13 @@ import { formatAmount } from '../common/uiKit';
 
 const { ccclass, property } = _decorator;
 
-// 非中獎符號壓暗用的乘色（保留輪廓，不純黑）
-const DIM_COLOR = new Color(88, 96, 118, 255);
+// 非中獎符號壓暗用的乘色（明顯變暗但保留輪廓）
+const DIM_COLOR = new Color(60, 64, 80, 255);
+// 中獎符號脈動：150×1.04＝156，仍小於格距 158，相鄰中獎格不重疊
+const PULSE_SCALE = 1.04;
+const PULSE_UP_SEC = 0.38;
+const PULSE_DOWN_SEC = 0.38;
+const HIGHLIGHT_FADE_SEC = 0.1;
 
 @ccclass('SymbolView')
 export class SymbolView extends Component {
@@ -73,17 +78,31 @@ export class SymbolView extends Component {
     this.applyDim(false);
   }
 
-  /** 高亮時符號放大（發光框由 ReelView 的 Mask 外特效層顯示） */
+  /** 中獎符號：保持原亮度（不壓暗）並輕微放大脈動；無矩形高亮框 */
   setHighlight(on: boolean): void {
     if (this.highlighted === on) {
       return;
     }
     this.highlighted = on;
     this.scaleTween?.stop();
-    const targetScale = on ? 1.06 : 1;
-    this.scaleTween = tween(this.node)
-      .to(0.12, { scale: new Vec3(targetScale, targetScale, 1) })
-      .start();
+    this.scaleTween = null;
+    if (on) {
+      this.node.setScale(1, 1, 1);
+      this.scaleTween = tween(this.node)
+        .repeatForever(
+          tween()
+            .to(PULSE_UP_SEC, { scale: new Vec3(PULSE_SCALE, PULSE_SCALE, 1) })
+            .to(PULSE_DOWN_SEC, { scale: new Vec3(1, 1, 1) }),
+        )
+        .start();
+    } else {
+      this.scaleTween = tween(this.node)
+        .to(HIGHLIGHT_FADE_SEC, { scale: new Vec3(1, 1, 1) })
+        .call(() => {
+          this.scaleTween = null;
+        })
+        .start();
+    }
   }
 
   /** 逐線輪播時把非該線符號壓暗；off 立即還原原色 */

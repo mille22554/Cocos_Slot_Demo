@@ -54,7 +54,7 @@
 | `button_primary_disabled.png` | 96×96 | 28 / 28 / 28 / 28 | SLICED |
 | `progress_bar_bg.png` | 48×16 | 8 / 8 / 8 / 8 | SLICED |
 | `progress_fill.png` | 48×16 | 8 / 8 / 8 / 8 | SLICED |
-| `highlight_frame.png` | 256×256 | 不需 border | SIMPLE |
+| `highlight_frame.png` | 256×256 | 不需 border | SIMPLE（步驟 3.5 後保留素材、中獎改無框未使用） |
 | `bg_stars.png` | 1280×720 | 不需 border | SIMPLE |
 | `mask.png` | 64×64 | 不需 border | SIMPLE |
 | `symbols/symbol_*.png`（11 張） | 256×256 | 不需 border | SIMPLE |
@@ -75,7 +75,7 @@
 | `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`（透明底、無名牌／無文字、圖形置中填滿）；Type SIMPLE、Size Mode CUSTOM、`_isTrimmedMode=false`（不套 trim rect）；11 張符號 PNG meta 皆 `trimType=none`、保留完整 raw 256×256 正方形 |
 | `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-46) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#FFD166`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 MONEY 開關） |
 
-> 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`；高亮框改由 `ReelView` 在 Mask 外的 `Effects` 特效層動態建立（`highlight_frame.png`，Sorting2D 260），不裁切。
+> 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`。步驟 3.5：中獎改無框呈現（中獎符號原亮度＋輕微放大脈動，其餘符號乘色壓暗），`ReelView` 不再建立矩形高亮框或參照 `highlight_frame.png`；期待框在 Mask 外的 `Effects` 特效層（Sorting2D 270），尺寸內縮為 142×450 並以透明度脈動，不超出該欄、不與鄰欄重疊。
 
 `Symbol` 根節點的 `SymbolView` @property 指派：
 
@@ -256,8 +256,8 @@
 | `Background` | 節點 + `Sprite` | Sprite | 1280×720 | (0, 0) | `bg_stars.png`；SIMPLE、CUSTOM（放在最前面、所有 UI 之下） |
 | `TopBar` | 節點（內容同 TopBar.prefab） | TopBar | 1280×76 | (0, 322) | 根節點位置 |
 | `ReelFrame` | 節點 + `Sprite` | Sprite | 818×502 | (-142, 17) | `panel_frame.png`；SLICED、CUSTOM（Border 44） |
-| `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary`；`anticipationFrame` = `panel_frame.png` SpriteFrame；`highlightFrame` = `highlight_frame.png` SpriteFrame |
-| `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態建立 5 欄符號帶（每欄 8 個 Symbol 物件池 + Mask 裁切）與 Mask 外的 `Effects` 特效層（15 個高亮框 + 5 個期待框） |
+| `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary`；`anticipationFrame` = `panel_frame.png` SpriteFrame（步驟 3.5 後不再有 `highlightFrame`） |
+| `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態建立 5 欄符號帶（每欄 8 個 Symbol 物件池 + Mask 裁切）與 Mask 外的 `Effects` 特效層（5 個內縮期待框；中獎無框改符號脈動＋壓暗） |
 | `LineWinLabel` | `Label` | Label | 700×28 | (-142, -236) | 中獎線／本局贏分文字；字級 20、Line Height 24、顏色 `#FFD166`、粗體、**Active false（預設隱藏）** |
 | `Sidebar` | 空 Node | 無 | 260×502 | (486, 17) | 右側欄容器 |
 | `Sidebar/FreeGamePanel` | 節點（內容同 FreeGamePanel.prefab） | FreeGamePanel | 260×224 | (0, 139) | 相對 Sidebar；**Active false（預設隱藏）** |
@@ -331,8 +331,7 @@
 | `symbolPrefab` | `Symbol.prefab` |
 | `columnsRoot` | `ReelView/ColumnsRoot`（Node） |
 | `symbolLibrary` | Canvas 的 `SymbolLibrary` 元件（未指派時 Slot53App 也會在 onLoad 自動補上） |
-| `anticipationFrame` | `assets/textures/slot53/ui/panel_frame.png` 的 SpriteFrame（Scatter 期待框） |
-| `highlightFrame` | `assets/textures/slot53/ui/highlight_frame.png` 的 SpriteFrame（中獎高亮框，特效層不在 Mask 下） |
+| `anticipationFrame` | `assets/textures/slot53/ui/panel_frame.png` 的 SpriteFrame（Scatter 期待框，142×450 內縮在欄位內） |
 
 6. `Ctrl+S` 儲存場景。專案設定的起始場景可設為 `assets/scenes/Slot53.scene`（或直接開此場景點 Play）。
 
@@ -348,5 +347,5 @@
 - [ ] **加速／音效開關**：加速鈕點擊循環「一般／快／急速」並變色（轉動中也可按，下一轉生效），音效點擊在「開／關」切換；重新開啟預覽後狀態保留（localStorage）。預設：加速一般、音效開。
 - [ ] **賠付表**：點「說明」→ 彈窗開啟，底層操作列被鎖住不可點；左欄 10 個連線小圖、中欄 8 個一般符號賠付表（數值與 `slot53Config.ts` 一致）、右欄 Scatter／星幣收集（滿 6 升級、上限 ×10、倍率不套收集金額）／連線 WILD／大獎分級文字完整可讀不溢出；點「關閉」或點擊遮罩關閉，關閉後操作列恢復可用。
 - [ ] **預設隱藏**：`HelpOverlay` 與 `FreeGamePanel` 節點在場景中 Active 未勾選；執行初期看不到它們。想檢查免費遊戲面板樣式，可在執行前暫時把 `FreeGamePanel` 的 Active 打開（或之後由 `Slot53App.setFreeGameInfo({ remaining: 8, multiplier: 2, progress: 3, totalWin: 1200 })` 顯示）。
-- [ ] **高亮（選用）**：在執行中手動叫 `SymbolView.setHighlight(true)`（或 Console 取得元件）應看到高亮框顯示、格位放大 1.06，`setHighlight(false)` 恢復。
+- [ ] **中獎高亮（選用）**：中獎時中獎符號保持原亮度並輕微放大脈動（1.0↔1.04，150×1.04＝156＜格距 158 不重疊），其餘符號明顯壓暗；逐線輪播只亮該線，輪播完全部中獎線符號維持亮與脈動、其餘仍暗，下一轉開始才全部還原；期待框在單欄內脈動不與鄰欄重疊。
 - [ ] **9-slice 外觀**：面板、按鈕、進度條邊角不變形、不模糊。

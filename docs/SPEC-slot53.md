@@ -1,7 +1,7 @@
 # 5×3 老虎機 Demo — 實作規格 v1.2
 
 日期：2026-12-23（v1.1 數值調整；v1.2 視覺改為全 prefab + PNG）
-狀態：步驟 0、1、1.5、2.5、2.6、3、3.1、3.2、3.3、3.4 完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽實測。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
+狀態：步驟 0、1、1.5、2.5、2.6、3、3.1、3.2、3.3、3.4、3.5 完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽實測。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
 分工：**opencode 產生 prefab／scene／.meta 序列化檔；使用者只負責預覽驗證**，不需手動組裝（`docs/EDITOR-ASSEMBLY.md` 保留作為節點與數值規格依據）。
 
 ## 預設值（未另外指定就照這個）
@@ -175,7 +175,7 @@ interface SpinResult {
 ### 視覺原則（v1.2：全 prefab + PNG）
 
 - 靜態 UI 全部用 prefab + PNG 組裝，Cocos 腳本以 `@property` 參照節點／元件，不在程式生成靜態 UI 節點；prefab 與 scene 由編輯器產生，不手寫序列化檔（組裝步驟見 `docs/EDITOR-ASSEMBLY.md`）。
-- UI 圖檔放 `assets/textures/slot53/ui/`：背景星空、面板（9-slice）、按鈕 normal／pressed／disabled（9-slice，另含主要按鈕金色組）、高亮框、進度條底／填充、遮罩；配色集中於 `assets/scripts/common/theme.ts`。
+- UI 圖檔放 `assets/textures/slot53/ui/`：背景星空、面板（9-slice）、按鈕 normal／pressed／disabled（9-slice，另含主要按鈕金色組）、高亮框（步驟 3.5 後保留素材但中獎改無框呈現未使用）、進度條底／填充、遮罩；配色集中於 `assets/scripts/common/theme.ts`。
 - 按鈕事件全部在程式碼綁定（`Button.EventType.CLICK`），不使用編輯器 Click Events；按鈕以 `Button` 的 SPRITE transition 切換 normal／pressed／disabled 圖。
 - 例外（保留動態生成）：ReelView 以 Symbol prefab 動態 `instantiate` 5×3 格；HelpOverlay 的賠付表／連線小圖／規則內容列依 `slot53Config.ts` 動態生成，框架與標題為 prefab 靜態節點。
 - 11 種符號圖示放 `assets/textures/slot53/symbols/`，透明底 256×256，風格一致。
@@ -185,7 +185,7 @@ interface SpinResult {
 - `Symbol.prefab`：`SymbolView` 以 `@property` 參照 icon（Sprite）、amountLabel（Label）；`setSymbol(cell, spriteFrame, bet?)`、`setHighlight(on/off)`（僅符號放大）介面固定。**步驟 3 移除 `NameLabel`、步驟 3.1 移除 `Highlight`**：符號改為透明底無框圖示（11 張 PNG 重新產生：無名牌、無文字、圖形自動裁切置中填滿 256×256），`Icon` 150×150 填滿格子，只保留 MONEY 的 `AmountLabel`（金額，文字描邊 `#050818` 寬 4，不依賴名牌框）。
 - `SymbolLibrary` 元件集中 11 個符號 SpriteFrame（欄位名對應符號），提供 `getFrame(symbol)`；ReelView 的 `setGrid` 向 SymbolLibrary 取圖。
 - 符號本身不顯示名稱（星球／WILD／SCATTER 等全部拿掉）；說明彈窗賠付表的符號名稱仍保留（文字說明用）。
-- 高亮框改由 `ReelView` 在 Mask 外的 `Effects` 特效層動態建立（15 個 `highlight_frame.png`，Sorting2D 260；期待框 270；星幣飛行 350 在 Canvas），完整顯示不裁切；Mask 只裁切轉動中的輪帶。高亮框執行期節點尺寸 `HIGHLIGHT_FRAME_SIZE = 150 + 24 = 174`（貼圖框線佔 220/256，視覺框線約等於 150 格、外圈光暈略大一圈），中心與格子同座標；建立時必須先設 `Sprite.sizeMode = CUSTOM` 再指派 `spriteFrame`，否則預設 TRIMMED 會把 UITransform 改成 trim 後尺寸（232×232），框會放大到約 1.5 格並壓到鄰格。逐線輪播只亮該線框與符號，其餘符號壓暗（`SymbolView.setDimmed`）；輪播完才全亮並保留全部中獎框。線贏分文字 `LineWinLabel` 放在盤面下方間隙（y=-245、邏輯字級 16、排序 360），不被盤面或高亮框遮住。
+- **步驟 3.5 中獎呈現改無框（對照 sample 做法）**：sample 的做法 沒有矩形高亮框，而是 `setBlack` 旗標把非中獎格壓黑（`SymbolState.Black → DIM_COLOR`）、中獎格切 `WinAnimation` 播符號自帶的發光框動畫；本專案無 spine，改以「中獎符號保持原亮度＋輕微放大脈動（`SymbolView.setHighlight` repeatForever，1.0↔1.04；150×1.04＝156＜格距 158 不重疊）＋其餘符號壓暗（`SymbolView.setDimmed`，乘色 `RGB(60,64,80)` 明顯變暗）」呈現，不再動態建立 `Highlight_*` 矩形框與 `highlightFrame` 參照；`ReelView.presentWinningCells(cells)` 統一控制，逐線輪播只亮該線、多線輪播完全線中獎一起亮，兩種階段非中獎格都維持壓暗；星幣／Scatter 階段以累加中獎格同一方法呈現；`clearHighlights()` 僅在轉動開始／無中獎時全部還原。期待框仍在 Mask 外 `Effects` 特效層（Sorting2D 270），尺寸內縮為 `142×450`（寬 150−8、高 466−16），以 `UIOpacity` 140↔255 脈動取代縮放，恆在該欄範圍內、不與鄰欄重疊。線贏分文字 `LineWinLabel` 放在盤面下方間隙（y=-245、邏輯字級 16、排序 360），不被盤面遮擋。
 - 步驟 3.2：11 張符號 PNG meta 關閉 trim（`trimType=none`、width/height=rawWidth/rawHeight=256、trim/offset=0、vertices 完整 raw 矩形），`Symbol.prefab` Icon Sprite `_isTrimmedMode=false`，避免 trim 後非正方形 rect 被 150×150 固定節點拉伸；任何參照 `textures/slot53/symbols/` SpriteFrame 的 Sprite（含未來賠付表小圖示）顯示長寬比必須等於原始圖。
 - 所有素材來源與授權寫在 `assets/textures/ATTRIBUTION.md`；11 符號與 UI 圖檔皆由 `tools/generate-assets.mjs` 程式自製，可重跑，不使用授權不明素材。
 
@@ -197,7 +197,7 @@ interface SpinResult {
 - CacheMode：全部 Label `cacheMode = CHAR`（引擎 `Label.CacheMode.CHAR = 2`）。
   - CHAR 圖集容量：stock 引擎 `cocos/2d/assembler/label/letter-font.ts` 固定單一 `LetterAtlas(1024, 1024)`，與 `dynamicAtlasManager`（僅 SpriteFrame／BITMAP）無關；在高 `view.getScaleX()` 預覽下 2x 字級會填滿並出現 warning 12100（控制列文字消失）。**本專案採用自訂引擎**（`<cocos-install>`），只把 `letter-font.ts` 的 `_atlasWidth`／`_atlasHeight` 改為 2048（其餘引擎邏輯不動）；修改後需於編輯器 **開發者 → 編譯引擎** 重編再預覽。調查、估算（調整前後組合數與快取項目數）與重編步驟見 `docs/notes/CHAR-ATLAS-CAPACITY.md`；不得以改 cache mode 繞過。
 - 字型：Noto Sans TC（OFL 1.1）可變字型以 fontTools 實例化 Regular(400)／Bold(700) 並子集化為 TTF（`assets/fonts/NotoSansTC-Regular.ttf`、`NotoSansTC-Bold.ttf`，各約 270 KB；`tools/build-fonts.mjs` 可重跑）。標題／數值／按鈕／符號名稱等粗體標籤直接參照 Bold 字型檔，不用 `isBold` 假粗體或描邊；一般標籤用 Regular。授權與來源記在 `assets/textures/ATTRIBUTION.md` 與 `docs/licenses/OFL-NotoSansTC.txt`。
-- Sorting2D（`cc.Sorting2D`，引擎 3.8.8 API：`sortingLayer`＋`sortingOrder`，內建 sorting layer 只有 default id 0）：全部 Sprite 與 Label 掛 Sorting2D，以 default layer + sortingOrder 分層：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130／填充 131；符號圖示 200、高亮框 260；文字 300；彈窗依序遮罩 400、面板 410、關閉按鈕 415、彈窗文字 420／關閉按鈕文字 425（動態連線小圖 Graphics 415）。視覺前後關係不變，按鈕事件仍由程式綁定不受影響。
+- Sorting2D（`cc.Sorting2D`，引擎 3.8.8 API：`sortingLayer`＋`sortingOrder`，內建 sorting layer 只有 default id 0）：全部 Sprite 與 Label 掛 Sorting2D，以 default layer + sortingOrder 分層：背景 0；面板 100、卡片/次面板 110、按鈕底 120、進度條底 130／填充 131；符號圖示 200、期待框 270；文字 300；彈窗依序遮罩 400、面板 410、關閉按鈕 415、彈窗文字 420／關閉按鈕文字 425（動態連線小圖 Graphics 415）。視覺前後關係不變，按鈕事件仍由程式綁定不受影響。
 - 模組啟用：Feature Cropping 的 2D Rendering Sorting 模組 key 為 `"sorting-2d"`（引擎 `editor/engine-features/render-config.json`／`cc.config.json`），必須列在 `settings/v2/packages/engine.json` 的 `modules.includeModules`（依賴 `"2d"`）；否則 runtime 會找不到 `cc.Sorting2D` 並移除元件。`tools/verify-refs.mjs` 會檢查模組啟用狀態與 Sorting2D 元件一致，未啟用即失敗。
 - Auto Atlas：`symbols/slot53-symbols.pac`（11 符號）與 `ui/slot53-ui.pac`（14 UI 圖，不含背景），max 1024×1024、padding 2、MaxRects、不允許旋轉；`bg_stars.png` 設 `packable=false` 獨立不進圖集。9-slice border 保存在 PNG 的 SpriteFrame userData，Auto Atlas 打包後保留。`tools/build-atlas.mjs` 可重跑。
 - 注意：Cocos Creator 3.8 Auto Atlas 於**建置**時才實際合圖，編輯器預覽仍使用碎圖（官方文件）；預覽 Stats 的 DC 量測以 Sorting2D 分層後同材質合批為準，圖集合批效果需建置後觀察。
@@ -209,7 +209,7 @@ interface SpinResult {
 - 轉動中鎖定下注與其他按鈕（開始鍵文字改「停止」／演出中改「跳過」）；點擊畫面、開始鍵或空白鍵可快速停輪／跳過演出。
 - 加速三段（對照 sample 行為；參數集中 `assets/scripts/common/speedTiers.ts`，不再各處乘係數）：**一般／快／急速**（預設一般）；按鈕隨時可切換，但**每轉開始鎖定當下檔位**（轉動中切換下一轉生效；免費遊戲逐局各自鎖定，切換下一免費局生效），加速全程適用免費遊戲。快／急速會把五欄起轉與停輪錯開歸零（同時起停）、輪帶速度提高、最短轉動與停輪動畫縮短，其餘演出與等待依三段表縮短但**不自動跳過**（BIG/MEGA、橫幅仍可手動點擊／空白鍵跳過）。各階段時長（毫秒，一般／快／急速）：輪帶速度 1600／2400／3600 px/s、起轉錯開 150／0／0、最短轉動 700／530／310、停輪間隔 150／0／0、單欄停輪 300／220／100、Scatter 期待延長 300／220／100、逐線輪播每線 600／300／200 與線間 80／40／27、星幣飛行 260／130／87 與間隔 90／45／30、Scatter 跑分 450／225／150、BIG/MEGA count-up 1200／600／400 與停留 800／400／267、免費局間隔 500／300／150、免費觸發橫幅 1500／750／500、免費結算橫幅 1800／900／600、提示 1400／700／500。
 - 轉輪：每欄 8 個 Symbol prefab 物件池（Mask 只裁切轉動中的輪帶），向下滾動、依序停輪；起轉時由 `common/reelStrip.ts` 的 `planSpinStart` 把目前可見 3 格的 SymbolView 原樣搬到新輪帶索引 0..2，**起轉瞬間可見符號保持原盤面不替換**，緩衝槽先放裝飾符號，最新符號由上方捲入。停輪開始即由 `planStop` 把後端 `grid` 該欄排進停輪位置（挑可視區外的 SymbolView 當最終列），停輪動畫結束可見 3 格正好是 grid，**停輪後不再 setGrid／setSymbol 替換可見符號**；快速停輪走 `quickStopPlan` 同樣直接對齊 grid。停輪前至少再轉 4 格；依權威盤面前綴判定，任一欄停妥後已停欄位累計 2 個 SCATTER 且全盤共 3 個以上時，後續欄顯示閃爍期待框並每欄延長 300ms（`findAnticipationTriggerCol`）。五欄起轉一般由左至右錯開 150ms，快／急速同時起轉；轉動中的裝飾 MONEY 不顯示金額（無後端倍數）；快速停輪只縮短轉動，進入報獎前重置旗標確保演出不被跳過。
-- 贏分：依序輪播每條中獎線（高亮該線格子＋顯示「第 N 線 符號 ×數量 +金額」），多線輪播完後全高亮；高亮框在 Mask 外 `Effects` 特效層（Sorting2D 260），不裁切；星幣收集時星幣飛向贏分區並累加顯示；贏分數字 count-up；`totalWin / bet ≥ 15` 顯示 BIG WIN、`≥ 40` 顯示 MEGA WIN 全屏字樣＋count-up，可點擊／空白鍵跳過。
+- 贏分：依序輪播每條中獎線（只亮該線符號＋其餘壓暗＋顯示「第 N 線 符號 ×數量 +金額」），多線輪播完後全部中獎線符號一起亮＋脈動、非中獎維持壓暗（無框呈現）；星幣收集時星幣飛向贏分區並累加顯示（收集格同列中獎亮、其餘壓暗）；Scatter 同法；贏分數字 count-up；`totalWin / bet ≥ 15` 顯示 BIG WIN、`≥ 40` 顯示 MEGA WIN 全屏字樣＋count-up，可點擊／空白鍵跳過。
 - 免費遊戲：Scatter 觸發顯示全屏提示（獲得次數）；自動連續免費轉動、不扣餘額、下注鎖定觸發金額；右側面板顯示剩餘次數／目前倍率／收集進度／免費總贏分（全部來自後端回應）；再觸發以 toast 提示並累加次數；倍率升級下一轉生效且面板即時更新；最後一局顯示結算（免費總贏分）後回基本局並更新餘額。
 - 測試用 URL 參數（不影響一般遊玩）：`?scenario=trigger-free`、`?scenario=big-win`、`?scenario=wild-collect`、`?scenario=retrigger`（可逗號串接，依序套用於接下來的基本局／免費局，例如 `?scenario=trigger-free,retrigger`）；`?seed=123` 固定種子；`?balance=10` 指定初始餘額（測試餘額不足）。
 
@@ -223,7 +223,7 @@ interface SpinResult {
 
 ### 中獎演出
 
-- 有連線中獎：逐線高亮（格子放大／發光＋連線路徑），每線約 0.6 秒循環，贏分數字跳字累加到總贏分。
+- 有連線中獎：逐線高亮（中獎符號保持原亮度＋輕微放大脈動，其餘符號明顯壓暗；無矩形框避免相鄰重疊），每線約 0.6 秒循環，贏分數字跳字累加到總贏分；輪播完全部中獎符號維持亮與脈動，直到下一轉開始才全部還原。
 - MONEY 被收集：金額飛向贏分欄或 WILD 位置，伴隨音效。
 - 觸發免費遊戲：全屏提示（次數），點按或 1.5 秒後自動進入；結束時顯示本輪總贏分結算畫面。
 - 倍率升級：進度條滿時播放升級提示，倍率數字跳動。
@@ -319,6 +319,7 @@ interface SpinResult {
 - **步驟 3.3（預覽崩潰修正）**：`ReelView.ts` 漏 import `createStripState` 造成預覽 `ReferenceError: createStripState is not defined`；已補齊 `reelStrip` 全部 import，並以 tsc 型別檢查掃全專案，清掉未使用的 `effectLayer` 與測試未用 import，加入 `tsconfig.typecheck.json`＋`npm run typecheck`（取代只做語法解析的舊檢查），之後每步驗證須附 `npm test`、`npm run typecheck`、`verify-refs`。
 - **步驟 3.3（實測修正）**：(1) 連線高亮糊在一起：根因是 `Highlight_*` 建立時先指派 `spriteFrame` 才設 `sizeMode = CUSTOM`，Sprite 預設 TRIMMED 把 UITransform 改成 trim 後 232×232，框約 1.5 格大並壓到鄰格；改為先 CUSTOM 再指派並以 174×174 置中對齊格子，逐線輪播用 `focusCells` 只亮該線、其餘符號壓暗，輪播完才全亮；線贏分文字移到盤面下方間隙並提高排序。(2) 按開始盤面跳變：`ReelView.startSpin` 不再重置輪帶／替換可見符號，改用 `planSpinStart` 保留目前可見 3 格直接捲動、緩衝槽由頂部捲入，停輪後仍與後端 grid 一致；`reelStrip` 測試擴充「起轉前後可見符號不變」。`sample/` 加入 `.gitignore` 不進版控。
 - **步驟 3.4**：加速方式對齊 sample：改三段（一般／快／急速），按鈕轉動中可按但每轉開始鎖定（免費遊戲逐局鎖定）；參數集中 `common/speedTiers.ts`（移除 `Slot53App.ms()` 各處減半），起停錯開快／急速歸零、最短轉動與停輪動畫依 sample 比例、其餘演出／等待依三段表縮短不跳過、免費局間隔對齊 fgDelay 500／300／150；ControlBar 標籤與儲存改三段（舊存值 0／1 自動對應一般／快）。
+- **步驟 3.5**：重做中獎高亮：採用無框呈現（中獎符號原亮度＋1.04 原地脈動，其餘符號乘色壓暗；逐線與全亮階段皆壓暗非中獎），移除 `Highlight_*` 矩形框與 `highlightFrame` 參照；期待框內縮為 142×450 並改透明度脈動，不超出欄位、不與鄰欄重疊；同步 builder／verify-refs／文件。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
 - **步驟 6**：模擬複驗（用最終種子重跑並核對目標區間）、Web 建置、README（架構說明、玩法、測試指令、模擬結果、截圖）、公開前檢查。
