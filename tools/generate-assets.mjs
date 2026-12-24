@@ -573,32 +573,57 @@ function drawSilver(canvas) {
   sparkle(canvas, 212, 154, 6, hex('#FFFFFF', 0.85));
 }
 
-/** 銅礦：三圈堆疊銅線圈＋銅線尾端（管狀環形輪廓，與金銀塊狀不同） */
-function drawCopper(canvas) {
-  const outline = '#5E2A12';
-  const mid = '#C96A36';
-  const bright = '#F2A066';
+/** 銅管單根：斜向圓管＋暗描邊＋反光條＋管口環形截面與深色管孔 */
+function drawCopperPipe(canvas, sx, sy, ex, ey) {
+  const outline = '#5A2811';
+  const mid = '#C25F2E';
+  const bright = '#F29A5C';
   const light = '#FFD0A6';
-  // 線圈尾端（右上引出的銅線）
-  strokeLine(canvas, 192, 78, 218, 60, 16, hex(outline));
-  strokeLine(canvas, 192, 78, 218, 60, 11, hex(mid));
-  strokeLine(canvas, 194, 75, 216, 59, 4, hex(light));
-  fillCircle(canvas, 222, 56, 9, hex(outline));
-  fillCircle(canvas, 222, 56, 6, hex(bright));
-  // 三圈線圈（上、中、下）
-  const centers = [78, 108, 138];
-  for (const cy of centers) {
-    drawEllipse(canvas, 128, cy, 68, 21, 0, hex(outline), 20);
-  }
-  for (const cy of centers) {
-    drawEllipse(canvas, 128, cy, 68, 21, 0, hex(mid), 14);
-    drawEllipse(canvas, 128, cy - 1, 68, 21, 0, hex(bright), 7);
-  }
-  // 左上與右下的反光弧段
-  strokeLine(canvas, 86, 62, 142, 62, 4, hex(light));
-  strokeLine(canvas, 112, 154, 166, 154, 4, hex(light, 0.85));
-  sparkle(canvas, 60, 46, 10, hex('#FFFFFF', 0.95));
-  sparkle(canvas, 206, 110, 7, hex('#FFD0A6', 0.9));
+  const hole = '#341408';
+  const dx = ex - sx;
+  const dy = ey - sy;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  // 垂直向量（指向上側）用來偏移反光條與畫管束接環
+  const ox = uy;
+  const oy = -ux;
+  // 暗描邊底管＋銅管本體＋亮面
+  strokeLine(canvas, sx, sy, ex, ey, 42, hex(outline));
+  strokeLine(canvas, sx, sy, ex, ey, 34, hex(mid));
+  strokeLine(canvas, sx, sy, ex, ey, 22, hex(bright));
+  // 上側長條反光（壓暗仍看得出圓管光澤）
+  strokeLine(
+    canvas,
+    sx + ox * 9,
+    sy + oy * 9,
+    ex - ux * 12 + ox * 9,
+    ey - uy * 12 + oy * 9,
+    5,
+    hex(light, 0.9),
+  );
+  // 管口前一道接環（截面環帶）
+  const fx = ex - ux * 28;
+  const fy = ey - uy * 28;
+  strokeLine(canvas, fx - ox * 20, fy - oy * 20, fx + ox * 20, fy + oy * 20, 9, hex(outline));
+  strokeLine(canvas, fx - ox * 18, fy - oy * 18, fx + ox * 18, fy + oy * 18, 4, hex(light, 0.75));
+  // 管口：外圈暗描邊 → 銅環 → 中空深色管孔 → 內緣反光
+  fillCircle(canvas, ex, ey, 25, hex(outline));
+  fillCircle(canvas, ex, ey, 21, hex(bright));
+  strokeCircle(canvas, ex, ey, 17, 4, hex(mid));
+  fillCircle(canvas, ex, ey, 15, hex(hole));
+  drawEllipse(canvas, ex - 8, ey - 8, 7, 4, -0.6, hex('#FFE0C4', 0.85), 2);
+}
+
+/** 銅礦：三根斜放銅管束（管口圓形截面可見，與金磚堆／銀錠不同形） */
+function drawCopper(canvas) {
+  drawCopperPipe(canvas, 64, 86, 180, 44);
+  drawCopperPipe(canvas, 60, 136, 178, 94);
+  drawCopperPipe(canvas, 64, 186, 180, 144);
+  // 銅管束角落反光
+  sparkle(canvas, 42, 42, 10, hex('#FFFFFF', 0.95));
+  sparkle(canvas, 210, 112, 7, hex('#FFD0A6', 0.9));
+  sparkle(canvas, 210, 170, 6, hex('#FFFFFF', 0.8));
 }
 
 function drawWild(canvas) {

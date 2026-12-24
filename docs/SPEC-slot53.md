@@ -1,7 +1,7 @@
 # 5×3 老虎機 Demo — 實作規格 v1.2
 
 日期：2026-12-23（v1.1 數值調整；v1.2 視覺改為全 prefab + PNG）
-狀態：步驟 0、1、1.5、2.5、2.6、3、3.1、3.2、3.3、3.4、3.5、3.6 完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽實測。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
+狀態：步驟 0、1、1.5、2.5、2.6、3、3.1、3.2、3.3、3.4、3.5、3.6、3.7 完成，待使用者開啟 `assets/scenes/Slot53.scene` 預覽實測。步驟 2.5 的素材、腳本、prefab／scene／.meta 序列化檔均由 opencode 產生（產生腳本見 `tools/`）並通過 `tools/verify-refs.mjs` 參照驗證。
 分工：**opencode 產生 prefab／scene／.meta 序列化檔；使用者只負責預覽驗證**，不需手動組裝（`docs/EDITOR-ASSEMBLY.md` 保留作為節點與數值規格依據）。
 
 ## 預設值（未另外指定就照這個）
@@ -178,7 +178,7 @@ interface SpinResult {
 - UI 圖檔放 `assets/textures/slot53/ui/`：背景星空、面板（9-slice）、按鈕 normal／pressed／disabled（9-slice，另含主要按鈕金色組）、高亮框（步驟 3.5 後保留素材但中獎改無框呈現未使用）、進度條底／填充、遮罩；配色集中於 `assets/scripts/common/theme.ts`。
 - 按鈕事件全部在程式碼綁定（`Button.EventType.CLICK`），不使用編輯器 Click Events；按鈕以 `Button` 的 SPRITE transition 切換 normal／pressed／disabled 圖。
 - 例外（保留動態生成）：ReelView 以 Symbol prefab 動態 `instantiate` 5×3 格；HelpOverlay 的賠付表／連線小圖／規則內容列依 `slot53Config.ts` 動態生成，框架與標題為 prefab 靜態節點。
-- 11 種符號圖示放 `assets/textures/slot53/symbols/`，透明底 256×256，風格一致。步驟 3.6 重做為**各自獨立輪廓、不靠顏色區分**（壓暗與縮小仍可辨識）：星球＝帶環行星；採礦船＝火箭／飛船；探測車＝車體＋兩輪＋天線；鑽頭＝錐形鑽頭；水晶＝尖簇晶體；金礦＝金磚堆（底二上一階梯）；銀礦＝單塊切角大銀錠＋菱形印記（與金磚堆不同形）；銅礦＝三圈堆疊銅線圈＋銅線尾（環形管路）；WILD＝發光星芒核心；SCATTER＝厚環形傳送門＋深色門洞漩渦；星幣＝金幣加五角星；顏色對比同時拉開（金黃／銀白藍／銅橙紅）。
+- 11 種符號圖示放 `assets/textures/slot53/symbols/`，透明底 256×256，風格一致。步驟 3.6 重做為**各自獨立輪廓、不靠顏色區分**（壓暗與縮小仍可辨識）：星球＝帶環行星；採礦船＝火箭／飛船；探測車＝車體＋兩輪＋天線；鑽頭＝錐形鑽頭；水晶＝尖簇晶體；金礦＝金磚堆（底二上一階梯）；銀礦＝單塊切角大銀錠＋菱形印記（與金磚堆不同形）；銅礦＝三根斜放銅管束（管口圓形截面可見、深色管孔＋管束接環，暗描邊；步驟 3.7 由銅線圈改為銅管束，避免像食物）；WILD＝發光星芒核心；SCATTER＝厚環形傳送門＋深色門洞漩渦；星幣＝金幣加五角星；顏色對比同時拉開（金黃／銀白藍／銅橙紅）。
 
 ### 符號視覺（v1.2：PNG + Symbol prefab；步驟 3／3.1 無文字化）
 
@@ -320,7 +320,8 @@ interface SpinResult {
 - **步驟 3.3（實測修正）**：(1) 連線高亮糊在一起：根因是 `Highlight_*` 建立時先指派 `spriteFrame` 才設 `sizeMode = CUSTOM`，Sprite 預設 TRIMMED 把 UITransform 改成 trim 後 232×232，框約 1.5 格大並壓到鄰格；改為先 CUSTOM 再指派並以 174×174 置中對齊格子，逐線輪播用 `focusCells` 只亮該線、其餘符號壓暗，輪播完才全亮；線贏分文字移到盤面下方間隙並提高排序。(2) 按開始盤面跳變：`ReelView.startSpin` 不再重置輪帶／替換可見符號，改用 `planSpinStart` 保留目前可見 3 格直接捲動、緩衝槽由頂部捲入，停輪後仍與後端 grid 一致；`reelStrip` 測試擴充「起轉前後可見符號不變」。`sample/` 加入 `.gitignore` 不進版控。
 - **步驟 3.4**：加速方式對齊 sample：改三段（一般／快／急速），按鈕轉動中可按但每轉開始鎖定（免費遊戲逐局鎖定）；參數集中 `common/speedTiers.ts`（移除 `Slot53App.ms()` 各處減半），起停錯開快／急速歸零、最短轉動與停輪動畫依 sample 比例、其餘演出／等待依三段表縮短不跳過、免費局間隔對齊 fgDelay 500／300／150；ControlBar 標籤與儲存改三段（舊存值 0／1 自動對應一般／快）。
 - **步驟 3.5**：重做中獎高亮：採用無框呈現（中獎符號原亮度＋1.04 原地脈動，其餘符號乘色壓暗；逐線與全亮階段皆壓暗非中獎），移除 `Highlight_*` 矩形框與 `highlightFrame` 參照；期待框內縮為 142×450 並改透明度脈動，不超出欄位、不與鄰欄重疊；同步 builder／verify-refs／文件。
-- **步驟 3.6**：符號圖示辨識度重做：11 種符號各自獨立輪廓（金磚堆／切角銀錠／銅線圈等，不靠顏色區分，壓暗、縮小可辨）；`generate-assets.mjs` 重產 11 張透明底、無框 PNG，`build-atlas.mjs` 更新圖集，`symbol-icons-manifest.json` 更新 sha256；`HelpOverlay` 賠付表每列加同一批 SpriteFrame 的符號小圖示並將名稱對齊圖示右側。
+- **步驟 3.6**：符號圖示辨識度重做：11 種符號各自獨立輪廓（金磚堆／切角銀錠／銅管束等，不靠顏色區分，壓暗、縮小可辨）；`generate-assets.mjs` 重產 11 張透明底、無框 PNG，`build-atlas.mjs` 更新圖集，`symbol-icons-manifest.json` 更新 sha256；`HelpOverlay` 賠付表每列加同一批 SpriteFrame 的符號小圖示並將名稱對齊圖示右側。
+- **步驟 3.7**：只重做銅礦圖示：改為三根斜放銅管束（暗描邊圓管＋上側反光條＋管口接環＋圓形截面銅環與深色管孔），與金磚堆／銀錠輪廓明顯不同；維持透明底無框、trim 關閉、暗描邊與壓暗可辨；重跑 `generate-assets.mjs`／`build-atlas.mjs` 更新 PNG、manifest sha256 與圖集。
 - **步驟 4**：免費遊戲完整流程。觸發提示、進度條／倍率 UI、再觸發、結算畫面、自動模式跨免費遊戲。
 - **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
 - **步驟 6**：模擬複驗（用最終種子重跑並核對目標區間）、Web 建置、README（架構說明、玩法、測試指令、模擬結果、截圖）、公開前檢查。
