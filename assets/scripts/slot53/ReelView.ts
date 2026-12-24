@@ -40,16 +40,6 @@ const ANTICIPATION_MIN_OPACITY = 160;
 const STRIP_LENGTH = 8; // 3 可見列 + 上下緩衝，物件池重用
 const OFFSCREEN_LIMIT = reelGridHeight() / 2 + REEL_CELL_SIZE / 2; // 308：格子中心超出即完全在可視區外
 const STOP_EXTRA_TURNS = 4; // 正常停輪前至少再轉 4 格，確保最終符號在可視區上方（delta > 3*pitch）
-const QUICK_STOP_EXTRA_TURNS = 2; // 急停短程收輪：delta 約 1～2 格，保留可見收尾但不拖長
-const QUICK_STOP_BOUNCE = 0.9; // 急停小幅回彈（easeOutBack overshoot）
-
-interface QuickStopPending {
-  delayMs: number;
-  durationMs: number;
-  cells: Cell[];
-  bet: number;
-  resolve: () => void;
-}
 
 interface AnticipationSyncOptions {
   /** 熄框淡出時間（毫秒；≤0 立即熄滅，用於空檔淡出 ≤ 空檔長度與急速直接熄滅） */
@@ -76,8 +66,6 @@ interface StopAnim {
   finalRows: number[];
   visibleRows: number[];
   resolve: () => void;
-  /** 急停收尾：使用較小幅度回彈與短時長 */
-  quick: boolean;
   /** 期待欄：前段中高速、尾段逐格煞車（不使用回彈） */
   anticipation: boolean;
   /** 急速檔的期待停輪：簡短單段減速 */
@@ -92,8 +80,6 @@ interface ColumnState {
   /** 起轉錯開延遲（毫秒）；倒數到 0 才真正開始滾動 */
   startDelay: number;
   stop: StopAnim | null;
-  /** 急停逐欄錯開等待（期間維持轉動），倒數到 0 才開始短程收輪 */
-  quickPending: QuickStopPending | null;
 }
 
 @ccclass('ReelView')
@@ -163,7 +149,6 @@ export class ReelView extends Component {
         spinning: false,
         startDelay: 0,
         stop: null,
-        quickPending: null,
       });
       nextRowViews.push([symbols[0], symbols[1], symbols[2]]);
     }
@@ -217,11 +202,6 @@ export class ReelView extends Component {
         c.stop = null;
         st.resolve();
       }
-      if (c.quickPending) {
-        const q = c.quickPending;
-        c.quickPending = null;
-        q.resolve();
-      }
       c.spinning = false;
       c.startDelay = 0;
     }
@@ -268,10 +248,6 @@ export class ReelView extends Component {
       if (c.stop) {
         c.stop.resolve();
         c.stop = null;
-      }
-      if (c.quickPending) {
-        c.quickPending.resolve();
-        c.quickPending = null;
       }
       // 目前可見列（row 0..2）的 SymbolView 保持內容不變，搬到新輪帶索引 0..2
       const visibleViews: SymbolView[] = [];
@@ -350,7 +326,6 @@ export class ReelView extends Component {
         finalRows: plan.finalRows,
         visibleRows: plan.visibleRows,
         resolve,
-        quick: false,
         anticipation,
         turbo,
       };
@@ -358,113 +333,21 @@ export class ReelView extends Component {
   }
 
   /**
-   * 急停（sample-like）：保留最終盤面正確性，但以短時收尾動畫取代瞬移。
-   * - 已停妥欄位不動；正常停輪中的欄位沿用既有 plan 縮短收尾；
-   * - 尚未停輪欄位走短程 planStop（1～2 格）並帶小幅回彈；
-   * - staggerMs > 0 時逐欄錯開（期間維持轉動）；快／急速傳 0 同時收。
+   * 急停立即落位（對照 sample 新版 snapToFrames）：直接寫入最終盤面，不播減速與彈跳。
+   * - 清除期待框／壓暗／脈動與所有殘留符號 tween；
+   * - 未停欄位（含起轉錯開中、正常停輪中、期待鏈中）全部對齊 grid；
+   * - 已停妥欄位重新對齊確保最終盤面一致，pending 停輪 Promise 立即收尾。
    */
-  skipToResult(grid: Cell[][], bet: number = DEFAULT_BET, durationMs = 120, staggerMs = 0): Promise<void> {
+  snapToResult(grid: Cell[][], bet: number = DEFAULT_BET): Promise<void> {
     if (!this.ensureBuilt()) {
       return Promise.resolve();
     }
     this.clearAnticipationImmediate();
-    const duration = Math.max(1, durationMs);
-    const jobs: Promise<void>[] = [];
-    let wave = 0;
+    this.clearHighlights();
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
-      const c = this.columns[col];
-      if (!c) {
-        continue;
-      }
-      if (c.stop) {
-        // 已在正常停輪中：沿用已排好的最終盤面，只縮短收尾動畫
-        const st = c.stop;
-        const previousResolve = st.resolve;
-        jobs.push(
-          new Promise<void>((resolve) => {
-            st.resolve = () => {
-              previousResolve();
-              resolve();
-            };
-          }),
-        );
-        st.from = c.strip.scroll;
-        st.elapsed = 0;
-        st.duration = duration;
-        st.quick = true;
-        continue;
-      }
-      if (!c.spinning && !c.quickPending && c.startDelay <= 0) {
-        // 已停妥（正常停輪 finishStop 已是 grid）
-        continue;
-      }
-      const delayMs = wave * Math.max(0, staggerMs);
-      wave += 1;
-      c.startDelay = 0;
-      if (c.quickPending) {
-        c.quickPending.resolve();
-        c.quickPending = null;
-      }
-      if (delayMs <= 0) {
-        jobs.push(
-          new Promise<void>((resolve) => {
-            this.beginQuickStop(col, grid[col] ?? [], bet, duration, resolve);
-          }),
-        );
-      } else {
-        jobs.push(
-          new Promise<void>((resolve) => {
-            c.quickPending = {
-              delayMs,
-              durationMs: duration,
-              cells: grid[col] ?? [],
-              bet,
-              resolve,
-            };
-          }),
-        );
-      }
+      this.snapColumn(col, grid[col] ?? [], bet);
     }
-    return Promise.all(jobs).then(() => undefined);
-  }
-
-  /** 急停單欄：以短程 planStop 排入最終盤面並建立短時收尾動畫 */
-  private beginQuickStop(col: number, cells: Cell[], bet: number, durationMs: number, resolve: () => void): void {
-    const c = this.columns[col];
-    if (!c) {
-      resolve();
-      return;
-    }
-    const pitch = REEL_PITCH;
-    const plan = planStop(c.strip, pitch, STRIP_LENGTH, QUICK_STOP_EXTRA_TURNS, OFFSCREEN_LIMIT, BOARD_ROWS);
-    c.strip.indices = plan.indices;
-    for (let i = 0; i < STRIP_LENGTH; i += 1) {
-      const row = plan.finalRows[i];
-      if (row >= 0) {
-        const cell = cells[row] ?? this.randomCell();
-        this.setSymbolAt(c.symbols[i], cell, bet);
-        const y = (1 - plan.indices[i]) * pitch - c.strip.scroll;
-        c.symbols[i].node.active = true;
-        c.symbols[i].node.setPosition(0, y, 0);
-      }
-      this.refreshAnticipationView(col, c.symbols[i]);
-    }
-    c.spinning = false;
-    c.startDelay = 0;
-    c.stop = {
-      from: c.strip.scroll,
-      to: plan.targetScroll,
-      elapsed: 0,
-      duration: Math.max(1, durationMs),
-      finalCells: cells,
-      bet,
-      finalRows: plan.finalRows,
-      visibleRows: plan.visibleRows,
-      resolve,
-      quick: true,
-      anticipation: false,
-      turbo: false,
-    };
+    return Promise.resolve();
   }
 
   /** 判斷欄位是否仍在轉動中（尚未停妥；接棒二次檢查用） */
@@ -691,30 +574,11 @@ export class ReelView extends Component {
         const st = c.stop;
         st.elapsed += dt * 1000;
         const p = Math.min(1, st.elapsed / st.duration);
-        const eased = st.quick
-          ? easeOutBack(p, QUICK_STOP_BOUNCE)
-          : st.anticipation
-            ? anticipationStopEase(p, st.turbo)
-            : easeOutBack(p, 0.8);
+        const eased = st.anticipation ? anticipationStopEase(p, st.turbo) : easeOutBack(p, 0.8);
         c.strip.scroll = st.from + (st.to - st.from) * eased;
         this.updatePositions(c);
         if (p >= 1) {
           this.finishStop(col);
-        }
-      } else if (c.quickPending) {
-        const q = c.quickPending;
-        q.delayMs = Math.max(0, q.delayMs - dt * 1000);
-        if (q.delayMs <= 0) {
-          c.quickPending = null;
-          this.beginQuickStop(col, q.cells, q.bet, q.durationMs, q.resolve);
-        } else if (c.spinning) {
-          // 急停逐欄錯開期間尚未收的欄位照常轉動
-          const recycled = advanceStrip(c.strip, this.spinSpeed * dt, pitch, STRIP_LENGTH, OFFSCREEN_LIMIT);
-          for (const i of recycled) {
-            this.setSymbolAt(c.symbols[i], this.randomCell(), this.currentBet);
-            this.refreshAnticipationView(col, c.symbols[i]);
-          }
-          this.updatePositions(c);
         }
       } else if (c.spinning) {
         const recycled = advanceStrip(c.strip, this.spinSpeed * dt, pitch, STRIP_LENGTH, OFFSCREEN_LIMIT);
@@ -776,12 +640,12 @@ export class ReelView extends Component {
       c.stop.resolve();
       c.stop = null;
     }
-    if (c.quickPending) {
-      c.quickPending.resolve();
-      c.quickPending = null;
-    }
     c.spinning = false;
     c.startDelay = 0;
+    // 急停落位前先清掉所有殘留 tween／縮放／壓暗，避免落位後被舊動畫拉走
+    for (const view of c.symbols) {
+      view.clearTransientState();
+    }
     const plan = quickStopPlan(STRIP_LENGTH, BOARD_ROWS);
     c.strip = { indices: [...plan.indices], scroll: plan.targetScroll };
     for (let i = 0; i < STRIP_LENGTH; i += 1) {

@@ -642,17 +642,14 @@ export class Slot53App extends Component {
     await Promise.all(promises);
   }
 
-  /** 急停短時收尾（共用同一個 Promise，重複點擊不重啟動畫） */
+  /** 急停立即落位（共用同一個 Promise，重複點擊不重播） */
   private startQuickStop(grid: Cell[][], bet: number): Promise<void> {
     if (this.quickStopPromise) {
       return this.quickStopPromise;
     }
-    // 急停：立即結束期待延長、清除框/壓暗/脈動、取消接棒計時器，再走既有短程收輪
+    // 急停：立即結束期待延長、清除框/壓暗/脈動、取消接棒計時器，全部欄位直接落位到 grid
     this.anticipation?.onQuickStop();
-    this.reelView?.clearAnticipationImmediate();
-    const profile = this.speedProfile;
-    const promise =
-      this.reelView?.skipToResult(grid, bet, profile.quickStopMs, profile.quickStopStaggerMs) ?? Promise.resolve();
+    const promise = this.reelView?.snapToResult(grid, bet) ?? Promise.resolve();
     this.quickStopPromise = promise;
     return promise;
   }

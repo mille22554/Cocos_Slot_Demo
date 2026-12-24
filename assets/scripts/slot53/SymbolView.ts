@@ -106,6 +106,11 @@ export class SymbolView extends Component {
     return this.currentCell;
   }
 
+  /** 急停立即落位：停止殘留縮放 tween 並清除高亮／壓暗／期待狀態（保留目前格資料） */
+  clearTransientState(): void {
+    this.resetVisualState();
+  }
+
   private captureBaseColors(): void {
     if (!this.baseIconColor && this.icon) {
       this.baseIconColor = this.icon.color.clone();

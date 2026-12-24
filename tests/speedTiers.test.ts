@@ -30,9 +30,9 @@ test('加速三段參數：快／急速錯開歸零、各階段時長遞減且�
   // 最短轉動與停輪動畫依 sample 比例遞減
   assert.deepEqual(SPEED_PROFILES.map((p) => p.minSpinMs), [700, 530, 310]);
   assert.deepEqual(SPEED_PROFILES.map((p) => p.stopAnimMs), [300, 220, 100]);
-  // 急停：短時收尾遞減；逐欄錯開僅一般速度保留
-  assert.deepEqual(SPEED_PROFILES.map((p) => p.quickStopMs), [120, 100, 80]);
-  assert.deepEqual(SPEED_PROFILES.map((p) => p.quickStopStaggerMs), [35, 0, 0]);
+  // 急停改為立即落位（不經 speedTiers 動畫時長）
+  assert.equal('quickStopMs' in normal, false);
+  assert.equal('quickStopStaggerMs' in normal, false);
   // Scatter 期待：期待欄停輪總延長（含減速段）與落空空檔依三段表遞減
   assert.deepEqual(SPEED_PROFILES.map((p) => p.anticipationMs), [900, 500, 200]);
   assert.deepEqual(SPEED_PROFILES.map((p) => p.anticipationGapMs), [150, 90, 40]);
@@ -45,7 +45,6 @@ test('加速三段參數：快／急速錯開歸零、各階段時長遞減且�
   const timedKeys = [
     'minSpinMs',
     'stopAnimMs',
-    'quickStopMs',
     'anticipationMs',
     'anticipationGapMs',
     'lineWinCountMs',

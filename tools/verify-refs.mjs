@@ -1448,7 +1448,8 @@ if (sceneDoc) {
       symbolSrc.includes('ANTICIPATION_PULSE_SCALE') &&
       symbolSrc.includes('ANTICIPATION_PULSE_STRONG_SCALE') &&
       symbolSrc.includes('ANTICIPATION_DIM_STRONG_COLOR') &&
-      symbolSrc.includes('flashScatter'),
+      symbolSrc.includes('flashScatter') &&
+      symbolSrc.includes('clearTransientState'),
     'SymbolView 需支援期待壓暗一般／強階、已停 SCATTER 脈動（≤1.08）、單顆閃光',
   );
   check(
@@ -1555,7 +1556,7 @@ check(appSrc.includes('getSnapshot'), 'Slot53App 需以 getSnapshot 取得免費
 check(appSrc.includes('StateMachine'), 'Slot53App 需使用狀態機');
 check(appSrc.includes('KeyCode.SPACE'), 'Slot53App 需支援空白鍵開始／跳過');
 check(
-  appSrc.includes('skipToResult') &&
+  appSrc.includes('snapToResult') &&
     appSrc.includes('AnticipationController') &&
     appSrc.includes('syncAnticipation') &&
     appSrc.includes('runAnticipationChain') &&
@@ -1595,8 +1596,12 @@ check(
 );
 const reelQuickSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
 check(
-  appSrc.includes('startQuickStop') && appSrc.includes('quickStopMs') && appSrc.includes('quickStopStaggerMs'),
-  'Slot53App 急停需使用 speedTiers 的短時收輪參數（不再直接瞬移）',
+  appSrc.includes('startQuickStop') &&
+    appSrc.includes('snapToResult') &&
+    !appSrc.includes('quickStopMs') &&
+    !appSrc.includes('quickStopStaggerMs') &&
+    !appSrc.includes('skipToResult'),
+  'Slot53App 急停需對照新版 sample 立即落位（不殘留舊短時收輪參數）',
 );
 const debugPanelSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'DebugPanel.ts'), 'utf8');
 check(
@@ -1610,11 +1615,15 @@ check(
   'Slot53App 與 DebugPanel 需提供 debug 模式（固定種子、情境佇列、加點、加速／自動切換）',
 );
 check(
-  reelQuickSrc.includes('QUICK_STOP_EXTRA_TURNS') &&
-    reelQuickSrc.includes('QUICK_STOP_BOUNCE') &&
-    reelQuickSrc.includes('quickPending') &&
-    !/skipToResult\\([^)]*\\)\\s*\\{\\s*\\n\\s*if \\(!this\\.ensureBuilt\\(\\)\\) \\{\\s*\\n\\s*return;\\s*\\n\\s*\\}\\s*\\n\\s*this\\.setAnticipation\\(\\[\\], false\\);\\s*\\n\\s*for \\(let col = 0; col < BOARD_COLUMNS; col \\+= 1\\) \\{\\s*\\n\\s*this\\.snapColumn/.test(reelQuickSrc),
-  'ReelView 急停需播放短程收尾動畫與逐欄錯開（snapColumn 僅為 fallback）',
+  reelQuickSrc.includes('snapToResult(') &&
+    reelQuickSrc.includes('snapColumn(') &&
+    reelQuickSrc.includes('clearTransientState') &&
+    !reelQuickSrc.includes('QUICK_STOP_EXTRA_TURNS') &&
+    !reelQuickSrc.includes('QUICK_STOP_BOUNCE') &&
+    !reelQuickSrc.includes('quickPending') &&
+    !reelQuickSrc.includes('beginQuickStop') &&
+    !reelQuickSrc.includes('skipToResult'),
+  'ReelView 急停需對照新版 sample 立即 snap 落位（清掉舊短程收輪／回彈死碼）',
 );
 const reelSrcForStrip = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
 check(reelSrcForStrip.includes('planStop(') && reelSrcForStrip.includes('quickStopPlan('), 'ReelView 停輪與快速停輪需使用 reelStrip 位置映射');
