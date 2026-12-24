@@ -478,18 +478,127 @@ function drawCrystal(canvas) {
   sparkle(canvas, 66, 52, 8, hex('#C9F6FF', 0.9));
 }
 
-function drawOre(canvas, main, light, dark) {
-  fillPolygon(canvas, [[70, 128], [84, 86], [124, 64], [166, 78], [184, 116], [164, 150], [104, 152], [78, 142]], hex(main));
-  fillPolygon(canvas, [[84, 86], [124, 64], [166, 78], [144, 106], [106, 108]], hex(light));
-  fillPolygon(canvas, [[166, 78], [184, 116], [164, 150], [144, 106]], hex(dark, 0.85));
-  fillPolygon(canvas, [[78, 142], [106, 108], [144, 106], [164, 150], [104, 152]], hex(dark, 0.35));
-  fillCircle(canvas, 188, 136, 22, hex(light));
-  fillCircle(canvas, 190, 140, 14, hex(dark, 0.45));
-  fillCircle(canvas, 70, 146, 15, hex(dark));
-  strokeLine(canvas, 104, 84, 128, 76, 5, hex('#FFFFFF', 0.5));
-  sparkle(canvas, 66, 62, 12, hex('#FFFFFF', 0.95));
-  sparkle(canvas, 186, 56, 10, hex('#FFE88F', 0.9));
-  sparkle(canvas, 204, 92, 6, hex('#FFFFFF', 0.8));
+/** 金磚：梯形磚塊單體（含暗描邊、頂面、右側陰影與反光） */
+function drawGoldBar(canvas, cx, cy, w, h, top, face, shade) {
+  const halfW = w / 2;
+  const halfH = h / 2;
+  const dark = '#5E3A00';
+  // 暗描邊底形，壓暗或縮小仍保有清楚輪廓
+  fillPolygon(
+    canvas,
+    [
+      [cx - halfW * 0.92, cy - halfH - 3],
+      [cx + halfW * 0.92, cy - halfH - 3],
+      [cx + halfW + 3, cy + halfH + 3],
+      [cx - halfW - 3, cy + halfH + 3],
+    ],
+    hex(dark),
+  );
+  // 頂面
+  fillPolygon(
+    canvas,
+    [
+      [cx - halfW * 0.86, cy - halfH],
+      [cx + halfW * 0.86, cy - halfH],
+      [cx + halfW * 0.72, cy - halfH + h * 0.34],
+      [cx - halfW * 0.72, cy - halfH + h * 0.34],
+    ],
+    hex(top),
+  );
+  // 正面
+  fillPolygon(
+    canvas,
+    [
+      [cx - halfW * 0.72, cy - halfH + h * 0.34],
+      [cx + halfW * 0.72, cy - halfH + h * 0.34],
+      [cx + halfW, cy + halfH],
+      [cx - halfW, cy + halfH],
+    ],
+    hex(face),
+  );
+  // 右側陰影面
+  fillPolygon(
+    canvas,
+    [
+      [cx + halfW * 0.18, cy - halfH + h * 0.34],
+      [cx + halfW * 0.72, cy - halfH + h * 0.34],
+      [cx + halfW, cy + halfH],
+      [cx + halfW * 0.28, cy + halfH],
+    ],
+    hex(shade),
+  );
+  strokeLine(canvas, cx - halfW * 0.52, cy - halfH + 3, cx + halfW * 0.12, cy - halfH + 3, 4, hex('#FFFFFF', 0.65));
+}
+
+/** 金礦：金磚堆（底二上一、階梯輪廓） */
+function drawGold(canvas) {
+  const top = '#FFE066';
+  const face = '#F0B529';
+  const shade = '#B97A08';
+  const topTop = '#FFF2B0';
+  const topFace = '#FFD24A';
+  const topShade = '#C98B12';
+  drawGoldBar(canvas, 88, 162, 74, 52, top, face, shade);
+  drawGoldBar(canvas, 168, 162, 74, 52, top, face, shade);
+  drawGoldBar(canvas, 128, 104, 82, 56, topTop, topFace, topShade);
+  sparkle(canvas, 60, 60, 11, hex('#FFFFFF', 0.95));
+  sparkle(canvas, 194, 82, 9, hex('#FFE88F', 0.9));
+  sparkle(canvas, 208, 132, 6, hex('#FFFFFF', 0.85));
+}
+
+/** 銀礦：單塊切角大銀錠＋菱形印記（與金磚堆明顯不同形） */
+function drawSilver(canvas) {
+  // 暗描邊底形
+  fillPolygon(
+    canvas,
+    [[46, 88], [210, 88], [224, 122], [202, 186], [184, 198], [72, 198], [54, 186], [32, 122]],
+    hex('#44566F'),
+  );
+  // 頂面
+  fillPolygon(canvas, [[64, 92], [192, 92], [204, 116], [52, 116]], hex('#F4F9FF'));
+  // 正面主體
+  fillPolygon(canvas, [[52, 116], [204, 116], [186, 184], [70, 184]], hex('#C9D8EC'));
+  // 左側亮面
+  fillPolygon(canvas, [[52, 116], [104, 116], [98, 184], [70, 184]], hex('#E8F1FF'));
+  // 右側暗面
+  fillPolygon(canvas, [[156, 116], [204, 116], [186, 184], [160, 184]], hex('#8DA2BF'));
+  // 底部切面
+  fillPolygon(canvas, [[70, 172], [186, 172], [186, 184], [70, 184]], hex('#7C90AC'));
+  // 中央菱形印記
+  fillPolygon(canvas, [[128, 128], [152, 150], [128, 172], [104, 150]], hex('#6F86A6'));
+  fillPolygon(canvas, [[128, 137], [142, 150], [128, 163], [114, 150]], hex('#FFFFFF', 0.85));
+  strokeLine(canvas, 72, 96, 184, 96, 4, hex('#FFFFFF', 0.85));
+  sparkle(canvas, 60, 58, 12, hex('#FFFFFF', 0.95));
+  sparkle(canvas, 198, 72, 9, hex('#CFE8FF', 0.9));
+  sparkle(canvas, 212, 154, 6, hex('#FFFFFF', 0.85));
+}
+
+/** 銅礦：三圈堆疊銅線圈＋銅線尾端（管狀環形輪廓，與金銀塊狀不同） */
+function drawCopper(canvas) {
+  const outline = '#5E2A12';
+  const mid = '#C96A36';
+  const bright = '#F2A066';
+  const light = '#FFD0A6';
+  // 線圈尾端（右上引出的銅線）
+  strokeLine(canvas, 192, 78, 218, 60, 16, hex(outline));
+  strokeLine(canvas, 192, 78, 218, 60, 11, hex(mid));
+  strokeLine(canvas, 194, 75, 216, 59, 4, hex(light));
+  fillCircle(canvas, 222, 56, 9, hex(outline));
+  fillCircle(canvas, 222, 56, 6, hex(bright));
+  // 三圈線圈（上、中、下）
+  const centers = [78, 108, 138];
+  for (const cy of centers) {
+    drawEllipse(canvas, 128, cy, 68, 21, 0, hex(outline), 20);
+  }
+  for (const cy of centers) {
+    drawEllipse(canvas, 128, cy, 68, 21, 0, hex(mid), 14);
+    drawEllipse(canvas, 128, cy - 1, 68, 21, 0, hex(bright), 7);
+  }
+  // 左上與右下的反光弧段
+  strokeLine(canvas, 86, 62, 142, 62, 4, hex(light));
+  strokeLine(canvas, 112, 154, 166, 154, 4, hex(light, 0.85));
+  sparkle(canvas, 60, 46, 10, hex('#FFFFFF', 0.95));
+  sparkle(canvas, 206, 110, 7, hex('#FFD0A6', 0.9));
 }
 
 function drawWild(canvas) {
@@ -503,16 +612,28 @@ function drawWild(canvas) {
   sparkle(canvas, 196, 132, 8, hex('#FFE066', 0.85));
 }
 
+/** SCATTER：環形傳送門（厚外環＋發光內環＋深色門洞＋漩渦） */
 function drawScatter(canvas) {
-  fillCircle(canvas, 128, 92, 46, hex('#1A1466'));
-  strokeCircle(canvas, 128, 92, 64, 10, hex('#5CE1FF'));
-  strokeCircle(canvas, 128, 92, 48, 5, hex('#B7F4FF'));
-  drawEllipse(canvas, 128, 92, 36, 23, 0.5, hex('#8B7BFF'), 6);
-  drawEllipse(canvas, 132, 94, 25, 15, -0.6, hex('#5CE1FF'), 6);
-  fillCircle(canvas, 128, 92, 13, hex('#E6FEFF'));
-  sparkle(canvas, 188, 42, 12, hex('#5CE1FF', 0.95));
-  sparkle(canvas, 64, 54, 9, hex('#B7F4FF', 0.9));
-  sparkle(canvas, 198, 136, 8, hex('#FFFFFF', 0.85));
+  const cx = 128;
+  const cy = 116;
+  // 外環暗邊
+  strokeCircle(canvas, cx, cy, 68, 22, hex('#0B1440'));
+  // 外環主體與亮邊
+  strokeCircle(canvas, cx, cy, 68, 14, hex('#4F8FFF'));
+  strokeCircle(canvas, cx, cy, 68, 6, hex('#5CE1FF'));
+  // 內圈發光環
+  strokeCircle(canvas, cx, cy, 51, 6, hex('#B7F4FF'));
+  // 門洞（深色虛空）
+  fillCircle(canvas, cx, cy, 46, hex('#120C4A'));
+  // 漩渦
+  drawEllipse(canvas, cx, cy, 35, 18, 0.55, hex('#8B7BFF'), 5);
+  drawEllipse(canvas, cx, cy, 25, 12, -0.65, hex('#5CE1FF'), 4);
+  fillCircle(canvas, cx, cy, 9, hex('#E6FEFF'));
+  // 四角能量刻度
+  sparkle(canvas, 54, 46, 11, hex('#5CE1FF', 0.95));
+  sparkle(canvas, 202, 52, 9, hex('#B7F4FF', 0.9));
+  sparkle(canvas, 198, 188, 8, hex('#FFFFFF', 0.85));
+  sparkle(canvas, 52, 178, 7, hex('#8B7BFF', 0.9));
 }
 
 function drawMoney(canvas) {
@@ -533,9 +654,9 @@ const SYMBOL_BUILDERS = {
   ROVER: drawRover,
   DRILL: drawDrill,
   CRYSTAL: drawCrystal,
-  GOLD: (c) => drawOre(c, '#F2C230', '#FFE88F', '#B98500'),
-  SILVER: (c) => drawOre(c, '#C9D4E3', '#F4F8FF', '#8796AB'),
-  COPPER: (c) => drawOre(c, '#D98A55', '#F2BE98', '#9A5C33'),
+  GOLD: drawGold,
+  SILVER: drawSilver,
+  COPPER: drawCopper,
   WILD: drawWild,
   SCATTER: drawScatter,
   MONEY: drawMoney,

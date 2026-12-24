@@ -10,9 +10,11 @@ import {
   Layers,
   Node,
   Sorting2D,
+  Sprite,
   TTFFont,
   UITransform,
 } from 'cc';
+import type { SpriteFrame } from 'cc';
 import {
   BIG_WIN_THRESHOLD,
   LINE_BET_DIVISOR,
@@ -29,6 +31,7 @@ import {
 } from '../common/slot53Config';
 import { THEME } from '../common/theme';
 import { hexColor } from '../common/uiKit';
+import { SymbolLibrary } from './SymbolLibrary';
 
 const { ccclass, property } = _decorator;
 
@@ -109,6 +112,28 @@ function createDynamicLabel(
   return label;
 }
 
+/** 動態符號小圖示（賠付表用，與盤面共用同一批 SpriteFrame；透明底等比顯示） */
+function createDynamicSymbolIcon(
+  parent: Node,
+  frame: SpriteFrame | null,
+  size: number,
+  x: number,
+  y: number,
+): Node {
+  const node = createDynamicNode('SymbolIcon', parent, size, size, x, y);
+  const sprite = node.addComponent(Sprite);
+  // 先 CUSTOM 再指派 spriteFrame，避免預設 TRIMMED 把 UITransform 改成 trim 尺寸
+  sprite.type = Sprite.Type.SIMPLE;
+  sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+  sprite.spriteFrame = frame;
+  const transform = node.getComponent(UITransform);
+  transform?.setContentSize(size, size);
+  const sorting = node.addComponent(Sorting2D);
+  sorting.sortingLayer = 0;
+  sorting.sortingOrder = 415;
+  return node;
+}
+
 @ccclass('HelpOverlay')
 export class HelpOverlay extends Component {
   @property(Node) mask: Node | null = null;
@@ -145,6 +170,17 @@ export class HelpOverlay extends Component {
 
   isOpen(): boolean {
     return this.node.active;
+  }
+
+  /** 往上找場景 Canvas 上的 SymbolLibrary（與盤面共用同一批符號 SpriteFrame） */
+  private findSymbolLibrary(): SymbolLibrary | null {
+    for (let node: Node | null = this.node; node; node = node.parent) {
+      const library = node.getComponent(SymbolLibrary);
+      if (library) {
+        return library;
+      }
+    }
+    return null;
   }
 
   private ensureInitialized(): void {
@@ -288,14 +324,19 @@ export class HelpOverlay extends Component {
       bold: true,
     });
 
-    const nameX = -55;
+    // 每列配置：左側 22×22 符號小圖示（-147..-125），右側名稱文字（-116..-4），再右側為 3／4／5 連賠付
+    const iconX = -136;
+    const iconSize = 22;
+    const nameX = -60;
+    const nameW = 112;
     const payX = [45, 85, 125];
     const headerY = 157;
+    const symbolLibrary = this.findSymbolLibrary();
     this.addLabel(root, '符號', {
       fontSize: 16,
       lineHeight: 20,
       color: THEME.textPrimary,
-      width: 130,
+      width: nameW,
       height: 22,
       x: nameX,
       y: headerY,
@@ -321,11 +362,13 @@ export class HelpOverlay extends Component {
     for (let i = 0; i < REGULAR_SYMBOLS.length; i += 1) {
       const symbol = REGULAR_SYMBOLS[i];
       const y = rowStartY - i * rowStep;
+      // 用 SymbolLibrary 同一批 SpriteFrame（透明底、無框）畫小圖示，名稱緊接在圖示右側
+      createDynamicSymbolIcon(root, symbolLibrary?.getFrame(symbol) ?? null, iconSize, iconX, y);
       this.addLabel(root, `${SYMBOL_LABELS[symbol]} ${symbol}`, {
         fontSize: 15,
         lineHeight: 20,
         color: THEME.textPrimary,
-        width: 130,
+        width: nameW,
         height: 22,
         x: nameX,
         y,

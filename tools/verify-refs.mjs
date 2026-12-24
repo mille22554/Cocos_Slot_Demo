@@ -1324,7 +1324,19 @@ check(helpSrc.includes('fontSize * 2') && helpSrc.includes('lineHeight * 2'), 'H
 check(helpSrc.includes('Label.CacheMode.CHAR'), 'HelpOverlay 動態 Label 需設 CacheMode.CHAR');
 check(helpSrc.includes('label.font = font') && helpSrc.includes('label.isBold = false'), 'HelpOverlay 動態 Label 需用 Bold/Regular 字型檔而非 isBold');
 check(helpSrc.includes('node.addComponent(Sorting2D)'), 'HelpOverlay 動態 Label 需加 Sorting2D');
-check(helpSrc.includes('sortingOrder = 420') && helpSrc.includes('sortingOrder = 415'), 'HelpOverlay 動態排序需分層（文字 420、連線小圖 415）');
+check(helpSrc.includes('sortingOrder = 420') && helpSrc.includes('sortingOrder = 415'), 'HelpOverlay 動態排序需分層（文字 420、連線小圖與符號小圖示 415）');
+check(
+  helpSrc.includes('findSymbolLibrary') && helpSrc.includes('getFrame(symbol)'),
+  'HelpOverlay 賠付表需向 SymbolLibrary 取同一批符號 SpriteFrame',
+);
+check(
+  helpSrc.includes('createDynamicSymbolIcon') && helpSrc.includes('addComponent(Sprite)'),
+  'HelpOverlay 賠付表每列需動態建立符號小圖示（Sprite）對照名稱',
+);
+check(
+  helpSrc.includes('sprite.sizeMode = Sprite.SizeMode.CUSTOM') && helpSrc.includes('sprite.spriteFrame = frame'),
+  'HelpOverlay 符號小圖示需先設 sizeMode CUSTOM 再指派 spriteFrame，維持長寬比',
+);
 check(!/fontSize\s*\*\s*4|lineHeight\s*\*\s*4|fontSize\s*\*\s*2\s*\*\s*2/.test(helpSrc), 'HelpOverlay 動態 Label 不可重複加倍（×4）');
 const dynamicFontSizes = [...helpSrc.matchAll(/fontSize:\s*(\d+)/g)].map((m) => Number(m[1]));
 check(dynamicFontSizes.length > 0 && Math.max(...dynamicFontSizes) <= MAX_LABEL_FONT_SIZE / 2, `HelpOverlay 動態標籤邏輯字級不可超過 ${MAX_LABEL_FONT_SIZE / 2}（加倍後上限 ${MAX_LABEL_FONT_SIZE}）`);

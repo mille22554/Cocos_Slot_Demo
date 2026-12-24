@@ -33,19 +33,19 @@
     "file": "assets/textures/slot53/symbols/symbol_gold.png",
     "width": 256,
     "height": 256,
-    "sha256": "db3e97202d3bdff23ec3f85e14a6d7bf610366569c9f0bff18708b55b1ee406d"
+    "sha256": "dd537854178a2b5bd270601961ae76f9bb509f4343f87d0ab7612bff4232bfcf"
   },
   "silver": {
     "file": "assets/textures/slot53/symbols/symbol_silver.png",
     "width": 256,
     "height": 256,
-    "sha256": "78b98fc517c3725b36af77d61ba59e7ebca0a25da171ccc1452530fa3a5d553f"
+    "sha256": "8d53d5aa228ed66aa0f1896cf37a4af27ad1204e85cb0de04049c4dd04a9d053"
   },
   "copper": {
     "file": "assets/textures/slot53/symbols/symbol_copper.png",
     "width": 256,
     "height": 256,
-    "sha256": "81272451419663ebc4f47e36779a7cc6b4442ff4ed265c30c9da27fc28a7cada"
+    "sha256": "540887128c39111c1f74ba3667aed4683246c4d848fd7d169a3b90992fef5e91"
   },
   "wild": {
     "file": "assets/textures/slot53/symbols/symbol_wild.png",
@@ -57,7 +57,7 @@
     "file": "assets/textures/slot53/symbols/symbol_scatter.png",
     "width": 256,
     "height": 256,
-    "sha256": "8c2009b6ce5acb79c6954323011f71959a21e5782150504c391471b19f9746a2"
+    "sha256": "92daabf1ec546f343237ba6c91940de5bf75dfec0bcc7f4e570aefb3952cc093"
   },
   "money": {
     "file": "assets/textures/slot53/symbols/symbol_money.png",
