@@ -175,6 +175,7 @@ export class FreeGameIntro extends Component {
     const center = this.boardCenterLocal();
     this.placeDialogParts(center);
     this.applyCopy(opts);
+    this.reelView?.presentFreeGameScatters(opts.scatterCells);
     this.spawnTrails(opts.scatterCells);
     this.spawnDust(center);
     this.applyEnterStart();

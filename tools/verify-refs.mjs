@@ -1865,7 +1865,8 @@ check(
   symbolViewSrcForFg.includes('FREE_GAME_LAYERS.scatter') &&
     symbolViewSrcForFg.includes('setRewardElevated(') &&
     reelSrcForStrip.includes('presentFreeGameScatters(') &&
-    reelSrcForStrip.includes('setRewardElevated('),
+    reelSrcForStrip.includes('setRewardElevated(') &&
+    fgIntroSrc.includes('presentFreeGameScatters(opts.scatterCells)'),
   '高亮 SCATTER 需提升至暗角之上（≤1.08 脈動）並由 ReelView 依命中格設定',
 );
 for (const fgName of [
