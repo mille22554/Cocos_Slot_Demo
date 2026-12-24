@@ -39,6 +39,17 @@
 | `ui/progress_bar_bg.png` | 48×16 | 進度條底（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/progress_fill.png` | 48×16 | 進度條填充（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/mask.png` | 64×64 | 彈窗半透明黑遮罩（RGBA 0,0,0,195） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_curtain.png` | 160×512 | Scatter 期待垂直能量通道光幕（青藍半透明、兩側／上下偏亮） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_warm_flash.png` | 160×512 | Scatter 集滿第 3 顆成功暖金閃光 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_streak.png` | 16×96 | 光幕速度紋 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_rail_cyan.png` | 32×16 | 期待雙軌光束（白亮核心＋青藍外暈） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_rail_purple.png` | 32×16 | 期待雙軌光束強階（青白核心＋電紫外暈） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_arc_line.png` | 32×16 | 引力連線細亮弧線段 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_comet_cyan.png` | 32×128 | 雙軌彗星光束（青藍拖尾） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_comet_purple.png` | 32×128 | 雙軌彗星光束強階（電紫拖尾） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_port.png` | 128×48 | 上下投射光口 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_particle_cyan.png` | 32×32 | 青白星塵粒子 | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/fx_particle_purple.png` | 32×32 | 青白＋電紫星塵粒子（強階） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 
 ## 字型（`assets/fonts/`）
 

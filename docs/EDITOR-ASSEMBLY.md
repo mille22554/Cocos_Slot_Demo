@@ -76,7 +76,7 @@
 | `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-52) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#DEB969`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 MONEY 開關） |
 | `SpecialLabel` | `Symbol` | `Label` | 120×22 / (0.5,0.5) | (0,-52) | 文字 `WILD`（佔位，程式依符號改 `WILD`／`SCATTER`）；字級 15、Line Height 20、顏色 `#F4F7FF`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 WILD／SCATTER 開關，其他符號無文字） |
 
-> 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`。步驟 3.5：中獎改無框呈現（中獎符號原亮度＋輕微放大脈動，其餘符號乘色壓暗），`ReelView` 不再建立矩形高亮框或參照 `highlight_frame.png`；Scatter 期待改為 Mask 外 `Effects` 特效層的垂直能量通道（全程序 Graphics 繪製、無矩形框／角標／徽章）：光幕＋速度紋(195)→符號(200)→引力連線(208)→已停SCATTER(220)→雙軌光束(270)／投射光口(272)／粒子(274)→暖金閃光(276)，收在 782×466 盤面內緣；空檔只熄光效且連線不指舊欄，急停 0ms 硬復原。步驟 3.10 修正：移除 `AmountBg` 底襯與 `amount_bg.png`；`SymbolView.setSymbol` 每次重設圖示 scale／位置（MONEY／WILD／SCATTER 圖示 0.78 倍、y=17 上移，其餘符號 1.0 倍置中，pool 重用不殘留），MONEY 金額 Label 與 WILD／SCATTER 文字標籤在圖示下方（y=-52）格子內，不與圖示重疊；`SpecialLabel` 只對 WILD／SCATTER 顯示，其他符號維持無文字。
+> 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`。步驟 3.5：中獎改無框呈現（中獎符號原亮度＋輕微放大脈動，其餘符號乘色壓暗），`ReelView` 不再建立矩形高亮框或參照 `highlight_frame.png`；Scatter 期待改為 Mask 外 `Effects` 特效層的垂直能量通道（純 PNG Sprite、無 Graphics、無矩形框／角標／徽章）：光幕＋速度紋(195/196)→符號(200)→引力連線(208)→已停SCATTER(220)→雙軌光束(270)／彗星(271)／投射光口(272)／粒子(274)→暖金閃光(276)，收在 782×466 盤面內緣；空檔只熄光效且連線不指舊欄，急停 0ms 硬復原。步驟 3.10 修正：移除 `AmountBg` 底襯與 `amount_bg.png`；`SymbolView.setSymbol` 每次重設圖示 scale／位置（MONEY／WILD／SCATTER 圖示 0.78 倍、y=17 上移，其餘符號 1.0 倍置中，pool 重用不殘留），MONEY 金額 Label 與 WILD／SCATTER 文字標籤在圖示下方（y=-52）格子內，不與圖示重疊；`SpecialLabel` 只對 WILD／SCATTER 顯示，其他符號維持無文字。
 
 `Symbol` 根節點的 `SymbolView` @property 指派：
 
@@ -260,7 +260,7 @@
 | `TopBar` | 節點（內容同 TopBar.prefab） | TopBar | 1280×76 | (0, 322) | 根節點位置 |
 | `ReelFrame` | 節點 + `Sprite` | Sprite | 818×502 | (-142, 17) | `panel_frame.png`；SLICED、CUSTOM（Border 44） |
 | `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary`（無 `anticipationFrame` 素材參照） |
-| `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態建立 5 欄符號帶（每欄 8 個 Symbol 物件池 + Mask 裁切）與 Mask 外的 `Effects` 特效層（程序繪製垂直能量通道分層；中獎無框改符號脈動＋壓暗） |
+| `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態建立 5 欄符號帶（每欄 8 個 Symbol 物件池 + Mask 裁切）與 Mask 外的 `Effects` 特效層（以 PNG Sprite 分層顯示垂直能量通道；中獎無框改符號脈動＋壓暗） |
 | `LineWinLabel` | `Label` | Label | 700×28 | (-142, -236) | 中獎線／本局贏分文字；字級 20、Line Height 24、顏色 `#FFD166`、粗體、**Active false（預設隱藏）** |
 | `Sidebar` | 空 Node | 無 | 260×502 | (486, 17) | 右側欄容器 |
 | `Sidebar/FreeGamePanel` | 節點（內容同 FreeGamePanel.prefab） | FreeGamePanel | 260×244 | (0, 129) | 相對 Sidebar；**Active false（預設隱藏）** |
@@ -334,6 +334,11 @@
 | `symbolPrefab` | `Symbol.prefab` |
 | `columnsRoot` | `ReelView/ColumnsRoot`（Node） |
 | `symbolLibrary` | Canvas 的 `SymbolLibrary` 元件（未指派時 Slot53App 也會在 onLoad 自動補上） |
+| `fxCurtainFrame` / `fxWarmFlashFrame` / `fxStreakFrame` | `assets/textures/slot53/ui/fx_curtain.png`／`fx_warm_flash.png`／`fx_streak.png` 的 SpriteFrame |
+| `fxRailCyanFrame` / `fxRailPurpleFrame` / `fxArcFrame` | `fx_rail_cyan.png`／`fx_rail_purple.png`／`fx_arc_line.png` 的 SpriteFrame |
+| `fxCometCyanFrame` / `fxCometPurpleFrame` | `fx_comet_cyan.png`／`fx_comet_purple.png` 的 SpriteFrame |
+| `fxPortFrame` | `fx_port.png` 的 SpriteFrame |
+| `fxParticleCyanFrame` / `fxParticlePurpleFrame` | `fx_particle_cyan.png`／`fx_particle_purple.png` 的 SpriteFrame |
 
 6. `Ctrl+S` 儲存場景。專案設定的起始場景可設為 `assets/scenes/Slot53.scene`（或直接開此場景點 Play）。
 
@@ -349,5 +354,5 @@
 - [ ] **加速／音效開關**：加速鈕點擊循環「一般／快／急速」並變色（轉動中也可按，下一轉生效），音效點擊在「開／關」切換；重新開啟預覽後狀態保留（localStorage）。預設：加速一般、音效開。
 - [ ] **賠付表**：點「說明」→ 彈窗開啟，底層操作列被鎖住不可點；左欄 10 個連線小圖、中欄 8 個一般符號賠付表每列左側有對應符號小圖示（透明底、不變形、與名稱對照，數值與 `slot53Config.ts` 一致）、右欄 Scatter／星幣收集（滿 6 升級、上限 ×10、倍率不套收集金額）／連線 WILD／大獎分級文字完整可讀不溢出；點「關閉」或點擊遮罩關閉，關閉後操作列恢復可用。
 - [ ] **預設隱藏**：`HelpOverlay` 與 `FreeGamePanel` 節點在場景中 Active 未勾選；執行初期看不到它們。想檢查免費遊戲面板樣式，可在執行前暫時把 `FreeGamePanel` 的 Active 打開（或之後由 `Slot53App.setFreeGameInfo({ remaining: 8, multiplier: 2, progress: 3, totalWin: 1200 })` 顯示）。
-- [ ] **中獎高亮（選用）**：中獎時中獎符號保持原亮度並輕微放大脈動（1.0↔1.04，150×1.04＝156＜格距 158 不重疊），其餘符號明顯壓暗；逐線輪播只亮該線，輪播完全部中獎線符號維持亮與脈動、其餘仍暗，下一轉開始才全部還原；期待演出單欄聚焦（垂直能量通道：青藍光幕＋速度紋、雙軌彗星光束、上下投射光口、≤12 顆星塵粒子、繞開 SCATTER 本體的引力連線；聚光燈壓暗其餘欄非 SCATTER、已停 SCATTER 脈動 ≤1.08，最後一個未停欄位雙軌與粒子轉青白＋電紫且光束更密更快），收在盤面內緣不與金框／鄰欄重疊；空檔只熄光效且連線不指舊欄，集滿暖金閃光同步退場，急停 0ms 硬復原無殘留。
+- [ ] **中獎高亮（選用）**：中獎時中獎符號保持原亮度並輕微放大脈動（1.0↔1.04，150×1.04＝156＜格距 158 不重疊），其餘符號明顯壓暗；逐線輪播只亮該線，輪播完全部中獎線符號維持亮與脈動、其餘仍暗，下一轉開始才全部還原；期待演出單欄聚焦（純 PNG Sprite 垂直能量通道：青藍光幕＋速度紋、雙軌彗星光束、上下投射光口、≤12 顆星塵粒子、繞開 SCATTER 本體的引力連線；聚光燈壓暗其餘欄非 SCATTER、已停 SCATTER 脈動 ≤1.08，最後一個未停欄位雙軌與粒子轉青白＋電紫且光束更密更快），收在盤面內緣不與金框／鄰欄重疊；空檔只熄光效且連線不指舊欄，集滿暖金閃光同步退場，急停 0ms 硬復原無殘留。
 - [ ] **9-slice 外觀**：面板、按鈕、進度條邊角不變形、不模糊。

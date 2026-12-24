@@ -2292,6 +2292,50 @@
     "symbolLibrary": {
       "__id__": 307
     },
+    "fxCurtainFrame": {
+      "__uuid__": "338e7d1f-9860-17a1-bbb0-0984283f9c9d@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxWarmFlashFrame": {
+      "__uuid__": "06fbf4bd-2e64-4477-18ae-6ab728c9b7ff@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxStreakFrame": {
+      "__uuid__": "94faf433-3c1a-8b6b-3bee-ee905bdf53c2@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxRailCyanFrame": {
+      "__uuid__": "09f20b48-e13a-787f-5e9b-730cfcebd8d8@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxRailPurpleFrame": {
+      "__uuid__": "5f8a0399-7430-7b28-46c2-3f9b40686e99@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxArcFrame": {
+      "__uuid__": "c4f58ab2-ce87-719d-72c7-c8cd5e0aa69c@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxCometCyanFrame": {
+      "__uuid__": "05454055-b4e8-0955-f116-b3aaaeef9220@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxCometPurpleFrame": {
+      "__uuid__": "5812e279-67ed-5f08-16bc-5e97ea86526c@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxPortFrame": {
+      "__uuid__": "fecdfe18-acff-efc9-7246-89b99a699434@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxParticleCyanFrame": {
+      "__uuid__": "71a3175c-6082-c683-c5da-596449bab7ca@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
+    "fxParticlePurpleFrame": {
+      "__uuid__": "b547cc8d-cc01-9185-1bdb-ef5845d27cd6@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_id": "JX0kZqsfq3sxcBfJKN6q4w"
   },
   {

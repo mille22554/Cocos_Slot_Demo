@@ -815,4 +815,180 @@ buildProgress('progress_fill.png', UI_COLORS.accent, UI_COLORS.accent);
   savePng(canvas, join(UI_DIR, 'mask.png'));
 }
 
+// ── UI：Scatter 期待垂直能量通道 PNG 資產（純 PNG/Sprite，不用 Graphics）──
+const FX_CYAN_RGB = [53, 224, 255];
+const FX_CYAN_LIGHT_RGB = [230, 252, 255];
+const FX_DEEP_BLUE_RGB = [14, 58, 102];
+const FX_PURPLE_RGB = [176, 118, 255];
+const FX_GOLD_RGB = [255, 210, 122];
+const FX_GOLD_LIGHT_RGB = [255, 247, 214];
+const FX_GOLD_DEEP_RGB = [122, 78, 18];
+
+function fxLerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function fxMix(a, b, t) {
+  const k = Math.max(0, Math.min(1, t));
+  return [fxLerp(a[0], b[0], k), fxLerp(a[1], b[1], k), fxLerp(a[2], b[2], k)];
+}
+
+function fxSmooth(v) {
+  const k = Math.max(0, Math.min(1, v));
+  return k * k * (3 - 2 * k);
+}
+
+function makeFxCanvas(w, h, colorAt) {
+  const canvas = createCanvas(w, h);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const [r, g, b, a] = colorAt(x, y);
+      const idx = (y * w + x) * 4;
+      canvas.data[idx] = Math.round(Math.max(0, Math.min(255, r)));
+      canvas.data[idx + 1] = Math.round(Math.max(0, Math.min(255, g)));
+      canvas.data[idx + 2] = Math.round(Math.max(0, Math.min(255, b)));
+      canvas.data[idx + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+    }
+  }
+  return canvas;
+}
+
+function fxCurtainColorAt(x, y, w, h, deep, bright) {
+  const nx = ((x + 0.5) / w) * 2 - 1;
+  const ny = ((y + 0.5) / h) * 2 - 1;
+  const ax = Math.abs(nx);
+  const ay = Math.abs(ny);
+  const edgeFadeX = 1 - fxSmooth((ax - 0.84) / 0.16);
+  const edgeFadeY = 1 - fxSmooth((ay - 0.86) / 0.14);
+  const edgeFade = edgeFadeX * edgeFadeY;
+  const side = Math.exp(-Math.pow((ax - 0.72) / 0.18, 2));
+  const vert = Math.exp(-Math.pow((ay - 0.8) / 0.16, 2));
+  const strength = Math.max(0, Math.min(1, side * 0.75 + vert * 0.55));
+  const alpha = (0.1 + 0.55 * side + 0.42 * vert) * edgeFade;
+  const rgb = fxMix(deep, bright, strength);
+  return [rgb[0], rgb[1], rgb[2], alpha];
+}
+
+function buildFxCurtain() {
+  const w = 160;
+  const h = 512;
+  const canvas = makeFxCanvas(w, h, (x, y) => fxCurtainColorAt(x, y, w, h, FX_DEEP_BLUE_RGB, FX_CYAN_RGB));
+  savePng(canvas, join(UI_DIR, 'fx_curtain.png'));
+  const flash = makeFxCanvas(w, h, (x, y) =>
+    fxCurtainColorAt(x, y, w, h, FX_GOLD_DEEP_RGB, FX_GOLD_LIGHT_RGB),
+  );
+  savePng(flash, join(UI_DIR, 'fx_warm_flash.png'));
+}
+
+function buildFxStreak() {
+  const w = 16;
+  const h = 96;
+  const canvas = makeFxCanvas(w, h, (x, y) => {
+    const nx = ((x + 0.5) / w) * 2 - 1;
+    const v = (y + 0.5) / h;
+    const cross = Math.exp(-Math.pow(nx / 0.34, 2));
+    const ends = Math.pow(Math.sin(Math.PI * v), 1.6);
+    return [FX_CYAN_LIGHT_RGB[0], FX_CYAN_LIGHT_RGB[1], FX_CYAN_LIGHT_RGB[2], 0.85 * cross * ends];
+  });
+  savePng(canvas, join(UI_DIR, 'fx_streak.png'));
+}
+
+function fxRailColorAt(x, y, w, h, haloColor, coreColor) {
+  const ny = ((y + 0.5) / h) * 2 - 1;
+  const halo = Math.exp(-Math.pow(ny / 0.5, 2));
+  const core = Math.exp(-Math.pow(ny / 0.18, 2));
+  const rgb = fxMix(haloColor, coreColor, Math.min(1, core * 1.15));
+  const alpha = Math.max(0, Math.min(1, 0.55 * halo + 0.75 * core));
+  return [rgb[0], rgb[1], rgb[2], alpha];
+}
+
+function buildFxRails() {
+  const w = 32;
+  const h = 16;
+  savePng(
+    makeFxCanvas(w, h, (x, y) => fxRailColorAt(x, y, w, h, FX_CYAN_RGB, [246, 253, 255])),
+    join(UI_DIR, 'fx_rail_cyan.png'),
+  );
+  savePng(
+    makeFxCanvas(w, h, (x, y) => fxRailColorAt(x, y, w, h, FX_PURPLE_RGB, FX_CYAN_LIGHT_RGB)),
+    join(UI_DIR, 'fx_rail_purple.png'),
+  );
+  savePng(
+    makeFxCanvas(w, h, (x, y) => fxRailColorAt(x, y, w, h, FX_CYAN_RGB, FX_CYAN_LIGHT_RGB)),
+    join(UI_DIR, 'fx_arc_line.png'),
+  );
+}
+
+function fxCometColorAt(x, y, w, h, haloColor, coreColor) {
+  const nx = ((x + 0.5) / w) * 2 - 1;
+  const v = (y + 0.5) / h; // 0 尾端 → 1 頭端（圖片下方為頭）
+  const tailFade = Math.pow(v, 2.0);
+  const halo = Math.exp(-Math.pow(nx / 0.65, 2));
+  const core = Math.exp(-Math.pow(nx / 0.2, 2));
+  const head = Math.exp(-Math.pow((v - 0.92) / 0.1, 2)) * Math.exp(-Math.pow(nx / 0.55, 2));
+  const alpha = Math.max(0, Math.min(1, tailFade * (0.35 * halo + 0.55 * core) + 0.85 * head));
+  const rgb = fxMix(haloColor, coreColor, Math.min(1, core * 0.9 + head * 0.5));
+  return [rgb[0], rgb[1], rgb[2], alpha];
+}
+
+function buildFxComets() {
+  const w = 32;
+  const h = 128;
+  savePng(
+    makeFxCanvas(w, h, (x, y) => fxCometColorAt(x, y, w, h, FX_CYAN_RGB, [246, 253, 255])),
+    join(UI_DIR, 'fx_comet_cyan.png'),
+  );
+  savePng(
+    makeFxCanvas(w, h, (x, y) => fxCometColorAt(x, y, w, h, FX_PURPLE_RGB, FX_CYAN_LIGHT_RGB)),
+    join(UI_DIR, 'fx_comet_purple.png'),
+  );
+}
+
+function buildFxPort() {
+  const w = 128;
+  const h = 48;
+  const canvas = makeFxCanvas(w, h, (x, y) => {
+    const nx = ((x + 0.5) / w) * 2 - 1;
+    const ny = ((y + 0.5) / h) * 2 - 1;
+    const d = Math.sqrt(Math.pow(nx / 0.95, 2) + Math.pow(ny / 0.88, 2));
+    const halo = Math.exp(-d * d * 1.6);
+    const core = Math.exp(-(Math.pow(nx / 0.45, 2) + Math.pow(ny / 0.32, 2)) * 2.5);
+    const slit = Math.exp(-Math.pow(ny / 0.12, 2)) * Math.exp(-Math.pow(nx / 0.8, 4));
+    const edge = (1 - fxSmooth((Math.abs(nx) - 0.86) / 0.14)) * (1 - fxSmooth((Math.abs(ny) - 0.84) / 0.16));
+    const alpha = Math.max(0, Math.min(1, 0.55 * halo + 0.75 * core + 0.35 * slit)) * edge;
+    const rgb = fxMix(FX_CYAN_RGB, FX_CYAN_LIGHT_RGB, Math.min(1, core + slit * 0.8));
+    return [rgb[0], rgb[1], rgb[2], alpha];
+  });
+  savePng(canvas, join(UI_DIR, 'fx_port.png'));
+}
+
+function buildFxParticles() {
+  const w = 32;
+  const h = 32;
+  const make = (haloColor, coreColor) =>
+    makeFxCanvas(w, h, (x, y) => {
+      const nx = ((x + 0.5) / w) * 2 - 1;
+      const ny = ((y + 0.5) / h) * 2 - 1;
+      const r = Math.hypot(nx, ny);
+      const halo = Math.exp(-r * r * 3.0);
+      const core = Math.exp(-r * r * 18);
+      const spark =
+        Math.exp(-Math.pow(nx / 0.07, 2)) * Math.exp(-Math.pow(ny / 0.75, 2)) +
+        Math.exp(-Math.pow(ny / 0.07, 2)) * Math.exp(-Math.pow(nx / 0.75, 2));
+      const edge = 1 - fxSmooth((r - 0.82) / 0.18);
+      const alpha = Math.max(0, Math.min(1, 0.45 * halo + 0.9 * core + 0.4 * spark)) * edge;
+      const rgb = fxMix(haloColor, coreColor, Math.min(1, core * 1.4 + spark * 0.5));
+      return [rgb[0], rgb[1], rgb[2], alpha];
+    });
+  savePng(make(FX_CYAN_RGB, FX_CYAN_LIGHT_RGB), join(UI_DIR, 'fx_particle_cyan.png'));
+  savePng(make(FX_PURPLE_RGB, FX_CYAN_LIGHT_RGB), join(UI_DIR, 'fx_particle_purple.png'));
+}
+
+buildFxCurtain();
+buildFxStreak();
+buildFxRails();
+buildFxComets();
+buildFxPort();
+buildFxParticles();
+
 console.log('done.');

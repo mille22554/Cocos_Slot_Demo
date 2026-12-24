@@ -1228,6 +1228,17 @@ function buildScene() {
     symbolPrefab: { __uuid__: PREFAB_UUIDS.Symbol, __expectedType__: 'cc.Prefab' },
     columnsRoot: ref(columnsRoot),
     symbolLibrary: null,
+    fxCurtainFrame: spriteFrameRef('fx_curtain'),
+    fxWarmFlashFrame: spriteFrameRef('fx_warm_flash'),
+    fxStreakFrame: spriteFrameRef('fx_streak'),
+    fxRailCyanFrame: spriteFrameRef('fx_rail_cyan'),
+    fxRailPurpleFrame: spriteFrameRef('fx_rail_purple'),
+    fxArcFrame: spriteFrameRef('fx_arc_line'),
+    fxCometCyanFrame: spriteFrameRef('fx_comet_cyan'),
+    fxCometPurpleFrame: spriteFrameRef('fx_comet_purple'),
+    fxPortFrame: spriteFrameRef('fx_port'),
+    fxParticleCyanFrame: spriteFrameRef('fx_particle_cyan'),
+    fxParticlePurpleFrame: spriteFrameRef('fx_particle_purple'),
   });
 
   // 中獎線文字（停輪後輪播每線贏分；預設隱藏）

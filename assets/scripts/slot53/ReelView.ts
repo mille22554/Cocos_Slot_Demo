@@ -1,16 +1,17 @@
 // 轉輪區：每欄一條符號帶（Symbol prefab 物件池），向下滾動、依序停輪、小幅回彈
-// Mask 只裁切轉動中的輪帶；期待能量通道所有光效放在 Mask 外的 Effects 特效層
+// Mask 只裁切轉動中的輪帶；期待能量通道所有光效以 PNG Sprite 放在 Mask 外的 Effects 特效層
 import {
   _decorator,
   Color,
   Component,
-  Graphics,
   instantiate,
   Layers,
   Mask,
   Node,
   Prefab,
   Sorting2D,
+  Sprite,
+  SpriteFrame,
   UITransform,
 } from 'cc';
 import type { Cell } from '../server/types';
@@ -33,7 +34,7 @@ const STRIP_LENGTH = 8; // 3 可見列 + 上下緩衝，物件池重用
 const OFFSCREEN_LIMIT = reelGridHeight() / 2 + REEL_CELL_SIZE / 2; // 308：格子中心超出即完全在可視區外
 const STOP_EXTRA_TURNS = 4; // 正常停輪前至少再轉 4 格，確保最終符號在可視區上方（delta > 3*pitch）
 
-// ── Scatter 能量通道（全程序繪製，收在盤面內緣、不被單欄 Mask 裁切）──
+// ── Scatter 能量通道（PNG Sprite 分層，收在盤面內緣、不被單欄 Mask 裁切）──
 const FX_GRID_HALF_W = reelGridWidth() / 2; // 391
 const FX_GRID_HALF_H = reelGridHeight() / 2; // 233
 const FX_CHANNEL_HALF_W = 66; // 光幕半寬（總寬 132 < 欄寬 150）
@@ -45,20 +46,25 @@ const FX_RAIL_CORNER_ZONE = 48; // 第 5 欄右軌順圓角內縮區
 const FX_RAIL_CORNER_INSET = 12; // 圓角內縮最大量
 const FX_PORT_Y = 220; // 上下投射光口中心（含光暈仍在 233 內）
 const FX_ARC_BODY_RADIUS = 62; // 引力連線起點在 SCATTER 本體外（0.78 縮圖視覺半徑約 53px）
+const FX_ARC_SEGMENTS = 10; // 每條弧線分母段數
+const FX_ARC_POOL = 2 * FX_ARC_SEGMENTS; // 最多 2 顆已停 SCATTER → 2 條弧線
 const FX_PARTICLE_COUNT = 12; // 單欄同時上限 ≤12 顆星塵
-const FX_LAYER_CURTAIN = 195; // 光幕+速度紋：欄容器 190 之上、符號 200 之下
+const FX_STREAK_COUNT = 10;
+const FX_RAIL_SEGMENTS = 12;
+const FX_COMET_POOL = 4; // 雙軌 × 最多 2 段
+const FX_RAIL_THICKNESS = 14;
+const FX_ARC_THICKNESS = 7;
+const FX_COMET_WIDTH = 20;
+const FX_PORT_WIDTH = 78;
+const FX_PORT_HEIGHT = 22;
+const FX_LAYER_CURTAIN = 195; // 光幕：欄容器 190 之上、符號 200 之下
+const FX_LAYER_STREAKS = 196; // 速度紋（同屬光幕層）
 const FX_LAYER_ARCS = 208; // 引力連線：普通符號之上、已停 SCATTER（220）之下
 const FX_LAYER_BEAMS = 270; // 雙軌光束
+const FX_LAYER_COMETS = 271; // 彗星光束
 const FX_LAYER_PORTS = 272; // 投射光口
 const FX_LAYER_PARTICLES = 274; // 粒子
 const FX_LAYER_FLASH = 276; // 成功暖金閃光
-const FX_CYAN = new Color(53, 224, 255, 255);
-const FX_CYAN_SOFT = new Color(112, 235, 255, 255);
-const FX_CYAN_WHITE = new Color(212, 248, 255, 255);
-const FX_WHITE = new Color(248, 254, 255, 255);
-const FX_ELECTRIC_PURPLE = new Color(176, 118, 255, 255);
-const FX_GOLD = new Color(255, 210, 122, 255);
-const FX_GOLD_LIGHT = new Color(255, 247, 214, 255);
 
 interface FxPoint {
   x: number;
@@ -79,6 +85,12 @@ interface FxParticleSeed {
   phase: number;
   size: number;
   purple: boolean;
+}
+
+interface FxSprite {
+  node: Node;
+  sprite: Sprite;
+  ui: UITransform;
 }
 
 interface AnticipationSyncOptions {
@@ -127,16 +139,29 @@ export class ReelView extends Component {
   @property(Prefab) symbolPrefab: Prefab | null = null;
   @property(Node) columnsRoot: Node | null = null;
   @property(SymbolLibrary) symbolLibrary: SymbolLibrary | null = null;
+  @property(SpriteFrame) fxCurtainFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxWarmFlashFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxStreakFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxRailCyanFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxRailPurpleFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxArcFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxCometCyanFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxCometPurpleFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxPortFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxParticleCyanFrame: SpriteFrame | null = null;
+  @property(SpriteFrame) fxParticlePurpleFrame: SpriteFrame | null = null;
 
   private columns: ColumnState[] = [];
   private rowViews: SymbolView[][] = [];
-  private fxCurtain: Graphics | null = null;
-  private fxArcs: Graphics | null = null;
-  private fxBeams: Graphics | null = null;
-  private fxPorts: Graphics | null = null;
-  private fxParticles: Graphics | null = null;
-  private fxFlash: Graphics | null = null;
-  private fxNodes: Node[] = [];
+  private fxCurtainSprite: FxSprite | null = null;
+  private fxWarmFlashSprite: FxSprite | null = null;
+  private fxStreakSprites: FxSprite[] = [];
+  private fxArcSprites: FxSprite[] = [];
+  private fxRailSprites: FxSprite[] = [];
+  private fxCometSprites: FxSprite[] = [];
+  private fxPortSprites: FxSprite[] = [];
+  private fxParticleSprites: FxSprite[] = [];
+  private fxAllNodes: Node[] = [];
   private fxTimeline = new AnticipationFxTimeline();
   private fxParticleSeeds: FxParticleSeed[] = [];
   private fxSettled: boolean[] = [];
@@ -201,7 +226,7 @@ export class ReelView extends Component {
       nextRowViews.push([symbols[0], symbols[1], symbols[2]]);
     }
 
-    // 特效層：不在任何 Mask 之下，垂直能量通道分層繪製（光幕→連線→光束/光口/粒子→暖金閃光）
+    // 特效層：不在任何 Mask 之下，垂直能量通道以 PNG Sprite 分層配置
     const effects = new Node('Effects');
     effects.layer = Layers.Enum.UI_2D;
     const effectsUi = effects.addComponent(UITransform);
@@ -209,15 +234,7 @@ export class ReelView extends Component {
     effectsUi.setAnchorPoint(0.5, 0.5);
     effects.setPosition(0, 0, 0);
     root.addChild(effects);
-
-    this.fxCurtain = this.createFxLayer(effects, 'FxCurtain', FX_LAYER_CURTAIN);
-    this.fxArcs = this.createFxLayer(effects, 'FxGravityArcs', FX_LAYER_ARCS);
-    this.fxBeams = this.createFxLayer(effects, 'FxDualBeams', FX_LAYER_BEAMS);
-    this.fxPorts = this.createFxLayer(effects, 'FxProjectorPorts', FX_LAYER_PORTS);
-    this.fxParticles = this.createFxLayer(effects, 'FxParticles', FX_LAYER_PARTICLES);
-    this.fxFlash = this.createFxLayer(effects, 'FxWarmFlash', FX_LAYER_FLASH);
-    this.fxParticleSeeds = createFxParticleSeeds();
-    this.fxSettled = new Array<boolean>(BOARD_COLUMNS).fill(false);
+    this.buildFxSprites(effects);
 
     this.columns = nextColumns;
     this.rowViews = nextRowViews;
@@ -225,23 +242,64 @@ export class ReelView extends Component {
     return true;
   }
 
-  private createFxLayer(parent: Node, name: string, sortingOrder: number): Graphics {
+  private buildFxSprites(parent: Node): void {
+    this.fxCurtainSprite = this.createFxSprite(parent, 'FxCurtain', this.fxCurtainFrame, FX_LAYER_CURTAIN);
+    this.fxWarmFlashSprite = this.createFxSprite(parent, 'FxWarmFlash', this.fxWarmFlashFrame, FX_LAYER_FLASH);
+    for (let i = 0; i < FX_STREAK_COUNT; i += 1) {
+      this.fxStreakSprites.push(
+        this.createFxSprite(parent, `FxStreak_${i}`, this.fxStreakFrame, FX_LAYER_STREAKS),
+      );
+    }
+    for (let i = 0; i < FX_ARC_POOL; i += 1) {
+      this.fxArcSprites.push(this.createFxSprite(parent, `FxArc_${i}`, this.fxArcFrame, FX_LAYER_ARCS, 0, 0.5));
+    }
+    for (let i = 0; i < FX_RAIL_SEGMENTS * 2; i += 1) {
+      this.fxRailSprites.push(
+        this.createFxSprite(parent, `FxRail_${i}`, this.fxRailCyanFrame, FX_LAYER_BEAMS, 0, 0.5),
+      );
+    }
+    for (let i = 0; i < FX_COMET_POOL; i += 1) {
+      this.fxCometSprites.push(
+        this.createFxSprite(parent, `FxComet_${i}`, this.fxCometCyanFrame, FX_LAYER_COMETS, 0.5, 0),
+      );
+    }
+    for (let i = 0; i < 2; i += 1) {
+      this.fxPortSprites.push(this.createFxSprite(parent, `FxPort_${i}`, this.fxPortFrame, FX_LAYER_PORTS));
+    }
+    for (let i = 0; i < FX_PARTICLE_COUNT; i += 1) {
+      this.fxParticleSprites.push(
+        this.createFxSprite(parent, `FxParticle_${i}`, this.fxParticleCyanFrame, FX_LAYER_PARTICLES),
+      );
+    }
+    this.fxParticleSeeds = createFxParticleSeeds();
+    this.fxSettled = new Array<boolean>(BOARD_COLUMNS).fill(false);
+  }
+
+  private createFxSprite(
+    parent: Node,
+    name: string,
+    frame: SpriteFrame | null,
+    sortingOrder: number,
+    ax = 0.5,
+    ay = 0.5,
+  ): FxSprite {
     const node = new Node(name);
     node.layer = Layers.Enum.UI_2D;
     const ui = node.addComponent(UITransform);
-    ui.setContentSize(reelGridWidth(), reelGridHeight());
-    ui.setAnchorPoint(0.5, 0.5);
-    node.setPosition(0, 0, 0);
-    const graphics = node.addComponent(Graphics);
-    graphics.lineCap = Graphics.LineCap.ROUND;
-    graphics.lineJoin = Graphics.LineJoin.ROUND;
+    ui.setAnchorPoint(ax, ay);
+    ui.setContentSize(1, 1);
+    const sprite = node.addComponent(Sprite);
+    sprite.type = Sprite.Type.SIMPLE;
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    sprite.spriteFrame = frame;
+    sprite.color = new Color(255, 255, 255, 255);
     const sorting = node.addComponent(Sorting2D);
     sorting.sortingLayer = 0;
     sorting.sortingOrder = sortingOrder;
     node.active = false;
     parent.addChild(node);
-    this.fxNodes.push(node);
-    return graphics;
+    this.fxAllNodes.push(node);
+    return { node, sprite, ui };
   }
 
   onDestroy(): void {
@@ -256,13 +314,15 @@ export class ReelView extends Component {
       c.startDelay = 0;
     }
     this.fxTimeline.clearImmediate();
-    this.fxCurtain = null;
-    this.fxArcs = null;
-    this.fxBeams = null;
-    this.fxPorts = null;
-    this.fxParticles = null;
-    this.fxFlash = null;
-    this.fxNodes = [];
+    this.fxCurtainSprite = null;
+    this.fxWarmFlashSprite = null;
+    this.fxStreakSprites = [];
+    this.fxArcSprites = [];
+    this.fxRailSprites = [];
+    this.fxCometSprites = [];
+    this.fxPortSprites = [];
+    this.fxParticleSprites = [];
+    this.fxAllNodes = [];
     this.fxDrawn = false;
     this.anticipationOn = false;
     this.anticipationFocusCol = -1;
@@ -437,7 +497,7 @@ export class ReelView extends Component {
       this.anticipationFocusCol = -1;
       this.applyAnticipationSpotlightOff(false);
     }
-    this.redrawAnticipationFx();
+    this.updateFxSprites();
   }
 
   /** 急停／強制中斷：0ms 中斷所有光效、transition 與 tween，壓暗／脈動／縮放全部硬復原 */
@@ -451,8 +511,7 @@ export class ReelView extends Component {
       return;
     }
     this.applyAnticipationSpotlightOff(true);
-    this.clearFxGraphics();
-    this.fxDrawn = false;
+    this.hideAllFxSprites();
   }
 
   /** 集滿第 3 顆：對停穩欄內的 SCATTER 符號播放單顆閃光 */
@@ -521,7 +580,7 @@ export class ReelView extends Component {
     view.setAnticipationPulse(false, false);
   }
 
-  // ── 期待垂直能量通道繪製 ───────────────────────────────
+  // ── 期待垂直能量通道（PNG Sprite 更新）────────────────
   private updateAnticipationFx(dt: number): void {
     if (!this.built) {
       return;
@@ -531,53 +590,70 @@ export class ReelView extends Component {
     }
     this.fxTime = (this.fxTime + dt) % 600;
     this.fxTimeline.tick(dt * 1000);
-    this.redrawAnticipationFx();
+    this.updateFxSprites();
   }
 
-  private redrawAnticipationFx(): void {
-    if (
-      !this.built ||
-      !this.fxCurtain ||
-      !this.fxArcs ||
-      !this.fxBeams ||
-      !this.fxPorts ||
-      !this.fxParticles ||
-      !this.fxFlash
-    ) {
+  private updateFxSprites(): void {
+    if (!this.built) {
       return;
     }
     if (!this.fxTimeline.hasResidual()) {
       if (this.fxDrawn) {
-        this.clearFxGraphics();
+        this.hideAllFxSprites();
       }
       return;
-    }
-    for (const node of this.fxNodes) {
-      node.active = true;
     }
     const alpha = this.fxTimeline.getAlpha();
     const focusCol = this.fxTimeline.getFocusCol();
     const strong = this.fxTimeline.isStrong();
-    this.drawFxCurtain(this.fxCurtain, focusCol, alpha);
-    this.drawFxArcs(this.fxArcs, focusCol, alpha);
-    this.drawFxBeams(this.fxBeams, focusCol, alpha, strong);
-    this.drawFxPorts(this.fxPorts, focusCol, alpha);
-    this.drawFxParticles(this.fxParticles, focusCol, alpha, strong);
-    this.drawFxFlash(this.fxFlash, this.fxTimeline.getFlashCol(), this.fxTimeline.getFlashAlpha());
+    this.updateFxCurtain(alpha, focusCol);
+    this.updateFxStreaks(alpha, focusCol);
+    this.updateFxArcs(alpha, focusCol);
+    this.updateFxBeams(alpha, focusCol, strong);
+    this.updateFxPorts(alpha, focusCol);
+    this.updateFxParticles(alpha, focusCol, strong);
+    this.updateFxFlash(this.fxTimeline.getFlashAlpha(), this.fxTimeline.getFlashCol());
     this.fxDrawn = true;
   }
 
-  private clearFxGraphics(): void {
-    this.fxCurtain?.clear();
-    this.fxArcs?.clear();
-    this.fxBeams?.clear();
-    this.fxPorts?.clear();
-    this.fxParticles?.clear();
-    this.fxFlash?.clear();
-    for (const node of this.fxNodes) {
+  private hideAllFxSprites(): void {
+    for (const node of this.fxAllNodes) {
       node.active = false;
     }
     this.fxDrawn = false;
+  }
+
+  private setFxSprite(
+    fx: FxSprite | null,
+    alpha: number,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    angleDeg = 0,
+    frame?: SpriteFrame | null,
+  ): void {
+    if (!fx) {
+      return;
+    }
+    if (alpha <= 0) {
+      fx.node.active = false;
+      return;
+    }
+    if (frame && fx.sprite.spriteFrame !== frame) {
+      fx.sprite.spriteFrame = frame;
+    }
+    fx.node.active = true;
+    fx.node.setPosition(x, y, 0);
+    fx.node.angle = angleDeg;
+    fx.ui.setContentSize(Math.max(0.1, w), Math.max(0.1, h));
+    fx.sprite.color = fxSpriteColor(alpha);
+  }
+
+  private hideFxPool(pool: readonly FxSprite[], from: number): void {
+    for (let i = from; i < pool.length; i += 1) {
+      pool[i].node.active = false;
+    }
   }
 
   private fxColumnCenter(col: number): number {
@@ -604,67 +680,47 @@ export class ReelView extends Component {
     return { x: this.fxRailX(col, side, y), y };
   }
 
-  private sampleFxRail(col: number, side: 'left' | 'right', steps: number): FxPoint[] {
-    const out: FxPoint[] = [];
-    for (let i = 0; i <= steps; i += 1) {
-      out.push(this.fxRailPoint(col, side, i / steps));
+  private updateFxCurtain(alpha: number, col: number): void {
+    const fx = this.fxCurtainSprite;
+    if (!fx) {
+      return;
     }
-    return out;
+    if (col < 0 || alpha <= 0) {
+      fx.node.active = false;
+      return;
+    }
+    this.setFxSprite(
+      fx,
+      alpha,
+      this.fxColumnCenter(col),
+      0,
+      FX_CHANNEL_HALF_W * 2,
+      FX_CURTAIN_HALF_H * 2,
+      0,
+      this.fxCurtainFrame,
+    );
   }
 
-  private drawFxCurtain(g: Graphics, col: number, alpha: number): void {
-    g.clear();
+  private updateFxStreaks(alpha: number, col: number): void {
     if (col < 0 || alpha <= 0) {
+      this.hideFxPool(this.fxStreakSprites, 0);
       return;
     }
     const cx = this.fxColumnCenter(col);
-    const left = cx - FX_CHANNEL_HALF_W;
-    const width = FX_CHANNEL_HALF_W * 2;
-    const bottom = -FX_CURTAIN_HALF_H;
-    const height = FX_CURTAIN_HALF_H * 2;
-    // 中央透深藍：極低透明度青藍底
-    g.fillColor = fxColor(FX_CYAN, 0.055 * alpha);
-    g.fillRect(left, bottom, width, height);
-    // 左右兩側偏亮（往中央遞減）
-    for (let i = 0; i < 6; i += 1) {
-      const t = i / 5;
-      const bandA = (0.2 * (1 - t) * (1 - t) + 0.025) * alpha;
-      const bandW = 10;
-      const offset = i * bandW;
-      g.fillColor = fxColor(FX_CYAN, bandA);
-      g.fillRect(left + offset, bottom, bandW + 0.5, height);
-      g.fillRect(cx + FX_CHANNEL_HALF_W - offset - bandW, bottom, bandW + 0.5, height);
-    }
-    // 上下偏亮
-    for (let i = 0; i < 5; i += 1) {
-      const t = i / 4;
-      const bandH = 8;
-      g.fillColor = fxColor(FX_CYAN, (0.18 * (1 - t) + 0.025) * alpha);
-      g.fillRect(left, FX_CURTAIN_HALF_H - (i + 1) * bandH, width, bandH + 0.5);
-      g.fillRect(left, bottom + i * bandH, width, bandH + 0.5);
-    }
-    this.drawFxStreaks(g, cx, alpha);
-  }
-
-  private drawFxStreaks(g: Graphics, cx: number, alpha: number): void {
     const top = FX_CURTAIN_HALF_H - 8;
-    const bottom = -top;
-    const travel = top - bottom;
-    for (let k = 0; k < 10; k += 1) {
+    const travel = top * 2;
+    for (let k = 0; k < this.fxStreakSprites.length; k += 1) {
+      const fx = this.fxStreakSprites[k];
       const frac = (((k * 0.61803398875 + 0.13) % 1) * 2 - 1) * (FX_CHANNEL_HALF_W - 12);
       const len = 14 + ((k * 29) % 22);
       const speed = 70 + ((k * 47) % 80);
       const phase = ((this.fxTime * speed + k * 73) % travel) / travel;
-      const yHead = top - phase * travel;
-      const yTail = Math.min(top, yHead + len);
-      const drawLen = yTail - yHead;
-      if (drawLen <= 1) {
-        continue;
-      }
-      g.fillColor = fxColor(FX_CYAN_WHITE, (0.16 + (k % 3) * 0.04) * alpha);
-      g.roundRect(cx + frac - 0.8, yHead, 1.6, drawLen, 0.8);
-      g.fill();
+      const y = top - phase * travel;
+      const width = 6 + (k % 3) * 1.5;
+      const a = (0.55 + (k % 3) * 0.12) * alpha;
+      this.setFxSprite(fx, a, cx + frac, y, width, len, 0, this.fxStreakFrame);
     }
+    this.hideFxPool(this.fxStreakSprites, FX_STREAK_COUNT);
   }
 
   private collectFxSettledScatters(): FxScatterPoint[] {
@@ -719,7 +775,7 @@ export class ReelView extends Component {
     let bestClearance = -1;
     for (const bow of bows) {
       const control: FxPoint = { x: mid.x + px * bow, y: mid.y + py * bow };
-      const pts = this.sampleFxQuadratic(start, control, target, 14);
+      const pts = this.sampleFxQuadratic(start, control, target, FX_ARC_SEGMENTS);
       const inside = pts.every(
         (p) => Math.abs(p.x) <= FX_GRID_HALF_W - 4 && Math.abs(p.y) <= FX_GRID_HALF_H - 4,
       );
@@ -743,16 +799,14 @@ export class ReelView extends Component {
     return best;
   }
 
-  private drawFxArcs(g: Graphics, focusCol: number, alpha: number): void {
-    g.clear();
+  private updateFxArcs(alpha: number, focusCol: number): void {
     if (focusCol < 0 || alpha <= 0 || !this.fxTimeline.isArcsOn()) {
+      this.hideFxPool(this.fxArcSprites, 0);
       return;
     }
     const scatters = this.collectFxSettledScatters();
-    if (scatters.length === 0) {
-      return;
-    }
     const focusX = this.fxColumnCenter(focusCol);
+    let idx = 0;
     for (const src of scatters) {
       const side: 'left' | 'right' = src.x < focusX ? 'left' : 'right';
       const targetY = Math.max(-FX_RAIL_HALF_H + 16, Math.min(FX_RAIL_HALF_H - 16, src.y));
@@ -761,117 +815,128 @@ export class ReelView extends Component {
       if (!pts) {
         continue;
       }
-      this.strokeFxPolyline(g, pts, 4.2, fxColor(FX_CYAN, 0.26 * alpha));
-      this.strokeFxPolyline(g, pts, 1.3, fxColor(FX_CYAN_WHITE, 0.78 * alpha));
-      g.fillColor = fxColor(FX_CYAN_WHITE, 0.85 * alpha);
-      g.circle(target.x, target.y, 2.2);
-      g.fill();
+      for (let seg = 0; seg < pts.length - 1; seg += 1) {
+        if (idx >= this.fxArcSprites.length) {
+          break;
+        }
+        const fx = this.fxArcSprites[idx];
+        const pA = pts[seg];
+        const pB = pts[seg + 1];
+        const dx = pB.x - pA.x;
+        const dy = pB.y - pA.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 0.01) {
+          fx.node.active = false;
+          idx += 1;
+          continue;
+        }
+        this.setFxSprite(
+          fx,
+          alpha * 0.9,
+          pA.x,
+          pA.y,
+          len + 0.8,
+          FX_ARC_THICKNESS,
+          (Math.atan2(dy, dx) * 180) / Math.PI,
+          this.fxArcFrame,
+        );
+        idx += 1;
+      }
     }
+    this.hideFxPool(this.fxArcSprites, idx);
   }
 
-  private drawFxBeams(g: Graphics, col: number, alpha: number, strong: boolean): void {
-    g.clear();
+  private updateFxBeams(alpha: number, col: number, strong: boolean): void {
     if (col < 0 || alpha <= 0) {
+      this.hideFxPool(this.fxRailSprites, 0);
+      this.hideFxPool(this.fxCometSprites, 0);
       return;
     }
-    const outerColor = strong ? FX_ELECTRIC_PURPLE : FX_CYAN;
-    const coreColor = strong ? FX_CYAN_WHITE : FX_WHITE;
     const sides: ('left' | 'right')[] = ['left', 'right'];
+    const railFrame = strong ? this.fxRailPurpleFrame : this.fxRailCyanFrame;
+    let railIdx = 0;
     for (const side of sides) {
-      const rail = this.sampleFxRail(col, side, 14);
-      this.strokeFxPolyline(g, rail, strong ? 6.5 : 5.2, fxColor(outerColor, (strong ? 0.3 : 0.2) * alpha));
-      this.strokeFxPolyline(g, rail, strong ? 1.5 : 1.2, fxColor(coreColor, (strong ? 0.62 : 0.42) * alpha));
-      const segments = strong ? 2 : 1;
-      const speed = strong ? 0.92 : 0.52;
-      const tail = strong ? 0.24 : 0.32;
+      for (let seg = 0; seg < FX_RAIL_SEGMENTS; seg += 1) {
+        if (railIdx >= this.fxRailSprites.length) {
+          break;
+        }
+        const fx = this.fxRailSprites[railIdx];
+        railIdx += 1;
+        const pA = this.fxRailPoint(col, side, seg / FX_RAIL_SEGMENTS);
+        const pB = this.fxRailPoint(col, side, (seg + 1) / FX_RAIL_SEGMENTS);
+        const dx = pB.x - pA.x;
+        const dy = pB.y - pA.y;
+        const len = Math.hypot(dx, dy);
+        this.setFxSprite(
+          fx,
+          alpha * (strong ? 0.92 : 0.82),
+          pA.x,
+          pA.y,
+          len + 0.8,
+          strong ? FX_RAIL_THICKNESS + 2 : FX_RAIL_THICKNESS,
+          (Math.atan2(dy, dx) * 180) / Math.PI,
+          railFrame,
+        );
+      }
+    }
+    this.hideFxPool(this.fxRailSprites, railIdx);
+    const cometFrame = strong ? this.fxCometPurpleFrame : this.fxCometCyanFrame;
+    const segments = strong ? 2 : 1;
+    const speed = strong ? 0.92 : 0.52;
+    const tail = strong ? 0.24 : 0.32;
+    const topLimit = FX_CURTAIN_HALF_H - 4;
+    let cometIdx = 0;
+    for (const side of sides) {
       for (let s = 0; s < segments; s += 1) {
         const offset = s / segments + (side === 'left' ? 0 : 0.16);
         const raw = (this.fxTime * speed + offset) % 1;
         const headT = raw * (1 + tail) - tail;
-        this.drawFxComet(g, col, side, headT, tail, alpha, strong, outerColor, coreColor);
+        if (headT < 0 || headT > 1) {
+          continue;
+        }
+        if (cometIdx >= this.fxCometSprites.length) {
+          break;
+        }
+        const fx = this.fxCometSprites[cometIdx];
+        cometIdx += 1;
+        const head = this.fxRailPoint(col, side, headT);
+        const tailPx = Math.min(tail * 430, Math.max(8, topLimit - head.y));
+        const back = this.fxRailPoint(col, side, Math.max(0, headT - 0.05));
+        let ux = back.x - head.x;
+        let uy = back.y - head.y;
+        if (Math.hypot(ux, uy) < 0.001) {
+          ux = 0;
+          uy = 1;
+        }
+        const deg = (Math.atan2(-ux, uy) * 180) / Math.PI;
+        this.setFxSprite(fx, alpha, head.x, head.y, FX_COMET_WIDTH, tailPx, deg, cometFrame);
       }
     }
+    this.hideFxPool(this.fxCometSprites, cometIdx);
   }
 
-  private drawFxComet(
-    g: Graphics,
-    col: number,
-    side: 'left' | 'right',
-    headT: number,
-    tail: number,
-    alpha: number,
-    strong: boolean,
-    outerColor: Color,
-    coreColor: Color,
-  ): void {
-    const segs = 7;
-    for (let k = 0; k < segs; k += 1) {
-      const f0 = k / segs;
-      const f1 = (k + 1) / segs;
-      let tA = headT - tail * f0;
-      let tB = headT - tail * f1;
-      if ((tA <= 0 && tB <= 0) || (tA >= 1 && tB >= 1)) {
+  private updateFxPorts(alpha: number, col: number): void {
+    const xs = col >= 0 ? this.fxColumnCenter(col) : 0;
+    const ys = [FX_PORT_Y, -FX_PORT_Y];
+    for (let i = 0; i < this.fxPortSprites.length; i += 1) {
+      const fx = this.fxPortSprites[i];
+      if (col < 0 || alpha <= 0) {
+        fx.node.active = false;
         continue;
       }
-      tA = Math.max(0, Math.min(1, tA));
-      tB = Math.max(0, Math.min(1, tB));
-      if (Math.abs(tA - tB) < 1e-4) {
-        continue;
-      }
-      const pA = this.fxRailPoint(col, side, tA);
-      const pB = this.fxRailPoint(col, side, tB);
-      const midF = (f0 + f1) * 0.5;
-      const fade = Math.pow(1 - midF, 1.6);
-      g.lineWidth = lerpNum(strong ? 8.5 : 7, 1.6, midF);
-      g.strokeColor = fxColor(outerColor, (strong ? 0.68 : 0.55) * fade * alpha);
-      g.moveTo(pA.x, pA.y);
-      g.lineTo(pB.x, pB.y);
-      g.stroke();
-      g.lineWidth = lerpNum(strong ? 2.8 : 2.2, 0.6, midF);
-      g.strokeColor = fxColor(coreColor, (strong ? 0.98 : 0.88) * fade * alpha);
-      g.moveTo(pA.x, pA.y);
-      g.lineTo(pB.x, pB.y);
-      g.stroke();
-    }
-    if (headT >= 0 && headT <= 1) {
-      const head = this.fxRailPoint(col, side, headT);
-      g.fillColor = fxColor(outerColor, 0.55 * alpha);
-      g.circle(head.x, head.y, strong ? 5.2 : 4.2);
-      g.fill();
-      g.fillColor = fxColor(coreColor, 0.95 * alpha);
-      g.circle(head.x, head.y, strong ? 2.2 : 1.8);
-      g.fill();
+      this.setFxSprite(fx, alpha, xs, ys[i] ?? 0, FX_PORT_WIDTH, FX_PORT_HEIGHT, 0, this.fxPortFrame);
     }
   }
 
-  private drawFxPorts(g: Graphics, col: number, alpha: number): void {
-    g.clear();
+  private updateFxParticles(alpha: number, col: number, strong: boolean): void {
     if (col < 0 || alpha <= 0) {
-      return;
-    }
-    const cx = this.fxColumnCenter(col);
-    for (const y of [FX_PORT_Y, -FX_PORT_Y]) {
-      g.fillColor = fxColor(FX_CYAN, 0.2 * alpha);
-      g.ellipse(cx, y, 36, 9);
-      g.fill();
-      g.fillColor = fxColor(FX_CYAN_SOFT, 0.52 * alpha);
-      g.ellipse(cx, y, 24, 5.5);
-      g.fill();
-      g.fillColor = fxColor(FX_CYAN_WHITE, 0.92 * alpha);
-      g.ellipse(cx, y, 12, 2.2);
-      g.fill();
-    }
-  }
-
-  private drawFxParticles(g: Graphics, col: number, alpha: number, strong: boolean): void {
-    g.clear();
-    if (col < 0 || alpha <= 0) {
+      this.hideFxPool(this.fxParticleSprites, 0);
       return;
     }
     const cx = this.fxColumnCenter(col);
     const halfH = FX_CURTAIN_HALF_H - 10;
     const height = halfH * 2;
-    const count = Math.min(this.fxParticleSeeds.length, FX_PARTICLE_COUNT);
+    const count = Math.min(this.fxParticleSeeds.length, this.fxParticleSprites.length, FX_PARTICLE_COUNT);
     for (let i = 0; i < count; i += 1) {
       const p = this.fxParticleSeeds[i];
       const speedMul = strong ? 1.35 : 1;
@@ -880,54 +945,45 @@ export class ReelView extends Component {
       const x =
         cx + p.xFrac * (FX_CHANNEL_HALF_W - 16) + Math.sin(this.fxTime * p.swaySpeed + p.phase) * p.sway;
       if (Math.abs(x - cx) > FX_CHANNEL_HALF_W - 5) {
+        this.fxParticleSprites[i].node.active = false;
         continue;
       }
       const twinkle = 0.55 + 0.45 * Math.sin(this.fxTime * (1.6 + p.swaySpeed) + p.phase * 1.7);
-      const glowColor = strong && p.purple ? FX_ELECTRIC_PURPLE : strong ? FX_CYAN_SOFT : FX_CYAN;
-      g.fillColor = fxColor(glowColor, 0.3 * twinkle * alpha);
-      g.circle(x, y, p.size * 2.6);
-      g.fill();
-      g.fillColor = fxColor(FX_CYAN_WHITE, 0.9 * twinkle * alpha);
-      g.circle(x, y, p.size);
-      g.fill();
+      const frame = strong && p.purple ? this.fxParticlePurpleFrame : this.fxParticleCyanFrame;
+      const size = 10 + p.size * 5;
+      this.setFxSprite(
+        this.fxParticleSprites[i],
+        Math.min(1, alpha * twinkle),
+        x,
+        y,
+        size,
+        size,
+        0,
+        frame,
+      );
     }
+    this.hideFxPool(this.fxParticleSprites, count);
   }
 
-  private drawFxFlash(g: Graphics, flashCol: number, flashAlpha: number): void {
-    g.clear();
+  private updateFxFlash(flashAlpha: number, flashCol: number): void {
+    const fx = this.fxWarmFlashSprite;
+    if (!fx) {
+      return;
+    }
     if (flashCol < 0 || flashAlpha <= 0) {
+      fx.node.active = false;
       return;
     }
-    const cx = this.fxColumnCenter(flashCol);
-    const a = Math.pow(flashAlpha, 1.15);
-    g.fillColor = fxColor(FX_GOLD, 0.14 * a);
-    g.fillRect(cx - FX_CHANNEL_HALF_W, -FX_CURTAIN_HALF_H, FX_CHANNEL_HALF_W * 2, FX_CURTAIN_HALF_H * 2);
-    for (const side of ['left', 'right'] as const) {
-      const rail = this.sampleFxRail(flashCol, side, 12);
-      this.strokeFxPolyline(g, rail, 5, fxColor(FX_GOLD, 0.5 * a));
-      this.strokeFxPolyline(g, rail, 1.8, fxColor(FX_GOLD_LIGHT, 0.9 * a));
-    }
-    for (const y of [FX_PORT_Y, -FX_PORT_Y]) {
-      g.fillColor = fxColor(FX_GOLD, 0.5 * a);
-      g.ellipse(cx, y, 34, 8);
-      g.fill();
-      g.fillColor = fxColor(FX_GOLD_LIGHT, 0.95 * a);
-      g.ellipse(cx, y, 16, 3);
-      g.fill();
-    }
-  }
-
-  private strokeFxPolyline(g: Graphics, pts: readonly FxPoint[], width: number, color: Color): void {
-    if (pts.length < 2) {
-      return;
-    }
-    g.lineWidth = width;
-    g.strokeColor = color;
-    g.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i += 1) {
-      g.lineTo(pts[i].x, pts[i].y);
-    }
-    g.stroke();
+    this.setFxSprite(
+      fx,
+      Math.pow(flashAlpha, 1.15),
+      this.fxColumnCenter(flashCol),
+      0,
+      FX_CHANNEL_HALF_W * 2,
+      FX_CURTAIN_HALF_H * 2,
+      0,
+      this.fxWarmFlashFrame,
+    );
   }
 
   getSymbolView(col: number, row: number): SymbolView | null {
@@ -1094,13 +1150,9 @@ function easeOutBack(t: number, s: number): number {
   return 1 + (s + 1) * p * p * p + s * p * p;
 }
 
-function lerpNum(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function fxColor(base: Color, alpha: number): Color {
+function fxSpriteColor(alpha: number): Color {
   const a = Math.max(0, Math.min(1, alpha));
-  return new Color(base.r, base.g, base.b, Math.round(255 * a));
+  return new Color(255, 255, 255, Math.round(255 * a));
 }
 
 function createFxParticleSeeds(): FxParticleSeed[] {

@@ -739,6 +739,19 @@ const SCHEMAS = {
     prefabRefs: { symbolPrefab: 'Symbol' },
     nodeRefs: { columnsRoot: 'ColumnsRoot' },
     componentRefs: { symbolLibrary: 'SymbolLibrary' },
+    spriteFrameRefs: {
+      fxCurtainFrame: 'fx_curtain',
+      fxWarmFlashFrame: 'fx_warm_flash',
+      fxStreakFrame: 'fx_streak',
+      fxRailCyanFrame: 'fx_rail_cyan',
+      fxRailPurpleFrame: 'fx_rail_purple',
+      fxArcFrame: 'fx_arc_line',
+      fxCometCyanFrame: 'fx_comet_cyan',
+      fxCometPurpleFrame: 'fx_comet_purple',
+      fxPortFrame: 'fx_port',
+      fxParticleCyanFrame: 'fx_particle_cyan',
+      fxParticlePurpleFrame: 'fx_particle_purple',
+    },
   },
   SymbolView: {
     componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label', specialLabel: 'cc.Label' },
@@ -1443,50 +1456,91 @@ if (sceneDoc) {
     '舊期待矩形框、四角角標、徽章與 boldFont 需完全移除（無殘留死碼）',
   );
   check(
-    reelSrc.includes('createFxLayer(') &&
-      reelSrc.includes("createFxLayer(effects, 'FxCurtain', FX_LAYER_CURTAIN)") &&
-      reelSrc.includes("createFxLayer(effects, 'FxGravityArcs', FX_LAYER_ARCS)") &&
-      reelSrc.includes("createFxLayer(effects, 'FxDualBeams', FX_LAYER_BEAMS)") &&
-      reelSrc.includes("createFxLayer(effects, 'FxProjectorPorts', FX_LAYER_PORTS)") &&
-      reelSrc.includes("createFxLayer(effects, 'FxParticles', FX_LAYER_PARTICLES)") &&
-      reelSrc.includes("createFxLayer(effects, 'FxWarmFlash', FX_LAYER_FLASH)"),
-    'ReelView 需建立光幕／引力連線／雙軌光束／投射光口／粒子／暖金閃光分層',
+    !/addComponent\(Graphics\)/.test(reelSrc) && !reelSrc.includes('Graphics.LineCap'),
+    'ReelView 期待光效需純 PNG Sprite，不得使用 Graphics 程序繪製',
+  );
+  check(
+    reelSrc.includes('createFxSprite(') &&
+      reelSrc.includes("'FxCurtain'") &&
+      reelSrc.includes("'FxWarmFlash'") &&
+      reelSrc.includes('FxStreak_') &&
+      reelSrc.includes('FxArc_') &&
+      reelSrc.includes('FxRail_') &&
+      reelSrc.includes('FxComet_') &&
+      reelSrc.includes('FxPort_') &&
+      reelSrc.includes('FxParticle_'),
+    'ReelView 需以 PNG Sprite 建立光幕／速度紋／引力連線／雙軌光束／彗星／投射光口／粒子／暖金閃光',
+  );
+  check(
+    reelSrc.includes('fxCurtainFrame') &&
+      reelSrc.includes('fxWarmFlashFrame') &&
+      reelSrc.includes('fxStreakFrame') &&
+      reelSrc.includes('fxRailCyanFrame') &&
+      reelSrc.includes('fxRailPurpleFrame') &&
+      reelSrc.includes('fxArcFrame') &&
+      reelSrc.includes('fxCometCyanFrame') &&
+      reelSrc.includes('fxCometPurpleFrame') &&
+      reelSrc.includes('fxPortFrame') &&
+      reelSrc.includes('fxParticleCyanFrame') &&
+      reelSrc.includes('fxParticlePurpleFrame'),
+    'ReelView 需以 @property SpriteFrame 參照全部 fx PNG 資產',
   );
   check(
     reelSrc.includes('FX_LAYER_CURTAIN = 195') &&
+      reelSrc.includes('FX_LAYER_STREAKS = 196') &&
       reelSrc.includes('FX_LAYER_ARCS = 208') &&
       reelSrc.includes('FX_LAYER_BEAMS = 270') &&
+      reelSrc.includes('FX_LAYER_COMETS = 271') &&
       reelSrc.includes('FX_LAYER_PORTS = 272') &&
       reelSrc.includes('FX_LAYER_PARTICLES = 274') &&
       reelSrc.includes('FX_LAYER_FLASH = 276'),
-    '期待光效圖層順序需為：光幕(195)→符號(200)→連線(208)→已停SCATTER(220)→光束(270)→光口(272)→粒子(274)→暖金(276)',
+    '期待光效圖層順序需為：光幕(195)→速度紋(196)→符號(200)→連線(208)→已停SCATTER(220)→光束(270)→彗星(271)→光口(272)→粒子(274)→暖金(276)',
   );
   check(
-    reelSrc.includes('drawFxCurtain(') &&
-      reelSrc.includes('drawFxStreaks(') &&
-      reelSrc.includes('drawFxArcs(') &&
-      reelSrc.includes('drawFxBeams(') &&
-      reelSrc.includes('drawFxPorts(') &&
-      reelSrc.includes('drawFxParticles(') &&
-      reelSrc.includes('drawFxFlash('),
-    'ReelView 需繪製光幕速度紋、引力連線、雙軌光束、投射光口、粒子與成功暖金閃光',
+    reelSrc.includes('updateFxCurtain(') &&
+      reelSrc.includes('updateFxStreaks(') &&
+      reelSrc.includes('updateFxArcs(') &&
+      reelSrc.includes('updateFxBeams(') &&
+      reelSrc.includes('updateFxPorts(') &&
+      reelSrc.includes('updateFxParticles(') &&
+      reelSrc.includes('updateFxFlash('),
+    'ReelView 需更新光幕速度紋、引力連線、雙軌光束、投射光口、粒子與成功暖金閃光 Sprite',
   );
   check(
     reelSrc.includes('FX_PARTICLE_COUNT = 12') &&
       /FX_PARTICLE_COUNT\s*=\s*(?:[1-9]|1[0-2])\b/.test(reelSrc) &&
-      reelSrc.includes('Math.min(this.fxParticleSeeds.length, FX_PARTICLE_COUNT)'),
+      reelSrc.includes('Math.min(this.fxParticleSeeds.length, this.fxParticleSprites.length, FX_PARTICLE_COUNT)'),
     '單欄粒子同時 ≤12 顆',
   );
   check(
-    reelSrc.includes('FX_ELECTRIC_PURPLE') &&
-      reelSrc.includes('FX_CYAN') &&
-      reelSrc.includes('FX_GOLD') &&
-      reelSrc.includes('strong ? FX_ELECTRIC_PURPLE : FX_CYAN') &&
+    reelSrc.includes('fxRailPurpleFrame') &&
+      reelSrc.includes('fxCometPurpleFrame') &&
+      reelSrc.includes('fxParticlePurpleFrame') &&
+      reelSrc.includes('fxWarmFlashFrame') &&
       reelSrc.includes('FX_RAIL_CORNER_ZONE') &&
       reelSrc.includes('FX_RAIL_CORNER_INSET') &&
       reelSrc.includes("col === BOARD_COLUMNS - 1 && side === 'right'"),
-    '最後欄強階需轉青白+電紫且第 5 欄右軌順圓角內縮；成功使用暖金閃光',
+    '最後欄強階需切換青白+電紫 PNG 並保留第 5 欄右軌圓角內縮；成功使用暖金 PNG 閃光',
   );
+  for (const fxName of [
+    'fx_curtain',
+    'fx_warm_flash',
+    'fx_streak',
+    'fx_rail_cyan',
+    'fx_rail_purple',
+    'fx_arc_line',
+    'fx_comet_cyan',
+    'fx_comet_purple',
+    'fx_port',
+    'fx_particle_cyan',
+    'fx_particle_purple',
+  ]) {
+    check(
+      existsSync(join(ASSETS, 'textures', 'slot53', 'ui', `${fxName}.png`)) &&
+        existsSync(join(ASSETS, 'textures', 'slot53', 'ui', `${fxName}.png.meta`)),
+      `缺少期待光效 PNG 資產：${fxName}.png／.meta`,
+    );
+  }
   check(
     reelSrc.includes('FX_ARC_BODY_RADIUS') &&
       reelSrc.includes("const side: 'left' | 'right' = src.x < focusX ? 'left' : 'right'") &&
@@ -1507,8 +1561,8 @@ if (sceneDoc) {
     reelSrc.includes('fxTimeline.sync(state, { fadeMs: opts.frameFadeMs })') &&
       reelSrc.includes('if (opts.pulseInstant)') &&
       reelSrc.includes('this.fxTimeline.clearImmediate()') &&
-      reelSrc.includes('this.clearFxGraphics()'),
-    '光效清除需接既有取消入口：急停/強制中斷 0ms clearImmediate＋清空 Graphics；正常退場走淡出',
+      reelSrc.includes('this.hideAllFxSprites()'),
+    '光效清除需接既有取消入口：急停/強制中斷 0ms clearImmediate＋隱藏全部 FX Sprite；正常退場走淡出',
   );
   const symbolSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
   check(symbolSrc.includes('PULSE_SCALE') && symbolSrc.includes('repeatForever'), '中獎符號需輕微放大脈動（repeatForever）');
