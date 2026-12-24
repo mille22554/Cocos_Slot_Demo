@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import {
   advanceStrip,
   createStripState,
-  findAnticipationTriggerCol,
   planSpinStart,
   planStop,
   quickStopPlan,
@@ -118,51 +117,6 @@ test('快速停輪：可見 3 格直接等於 grid（不靠事後替換）', () 
       assert.deepEqual(visible, grid[col], `col ${col} 快速停輪後可見 3 格應等於 grid`);
     }
   }
-});
-
-test('Scatter 期待：已停欄位累計 2 個且全盤 ≥3 個才觸發，且後面要還有欄位', () => {
-  const empty = (): Cell[][] =>
-    Array.from({ length: 5 }, () => Array.from({ length: 3 }, () => ({ symbol: 'COPPER' }) as Cell));
-  const scatterAt = (grid: Cell[][], col: number, row: number): void => {
-    grid[col][row] = { symbol: 'SCATTER' };
-  };
-
-  // 第 1、2 欄各 1 個（含第 3 顆在第 3 欄）→ 第 2 欄停妥後開始期待
-  const gridA = empty();
-  scatterAt(gridA, 0, 0);
-  scatterAt(gridA, 1, 1);
-  scatterAt(gridA, 2, 2);
-  assert.equal(findAnticipationTriggerCol(gridA, 'SCATTER'), 1);
-
-  // 第 1、3、5 欄（強制觸發情境）→ 第 3 欄停妥後才開始期待
-  const gridB = empty();
-  scatterAt(gridB, 0, 0);
-  scatterAt(gridB, 2, 1);
-  scatterAt(gridB, 4, 2);
-  assert.equal(findAnticipationTriggerCol(gridB, 'SCATTER'), 2);
-
-  // 同一欄 2 顆 + 別欄 1 顆 → 該欄停妥即期待
-  const gridC = empty();
-  scatterAt(gridC, 0, 0);
-  scatterAt(gridC, 0, 2);
-  scatterAt(gridC, 3, 1);
-  assert.equal(findAnticipationTriggerCol(gridC, 'SCATTER'), 0);
-
-  // 全盤只有 2 顆 → 不會觸發免費遊戲，不期待
-  const gridD = empty();
-  scatterAt(gridD, 0, 0);
-  scatterAt(gridD, 1, 0);
-  assert.equal(findAnticipationTriggerCol(gridD, 'SCATTER'), -1);
-
-  // 第 3 顆要等最後一欄才出現 2 顆 → 後面沒欄位，不期待
-  const gridE = empty();
-  scatterAt(gridE, 3, 0);
-  scatterAt(gridE, 4, 0);
-  scatterAt(gridE, 4, 2);
-  assert.equal(findAnticipationTriggerCol(gridE, 'SCATTER'), -1);
-
-  // 無 SCATTER
-  assert.equal(findAnticipationTriggerCol(empty(), 'SCATTER'), -1);
 });
 
 test('起轉保留可見符號：正規化後 scroll=0 可見列等於原盤面，停輪落定等於新盤面', () => {

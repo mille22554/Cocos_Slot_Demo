@@ -741,7 +741,6 @@ const SCHEMAS = {
     nodeRefs: { columnsRoot: 'ColumnsRoot' },
     componentRefs: { symbolLibrary: 'SymbolLibrary' },
     spriteFrameRefs: { anticipationFrame: 'anticipation_frame' },
-    fontRefs: { boldFont: 'Bold' },
   },
   SymbolView: {
     componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label', specialLabel: 'cc.Label' },
@@ -1443,6 +1442,56 @@ if (sceneDoc) {
   );
   const symbolSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
   check(symbolSrc.includes('PULSE_SCALE') && symbolSrc.includes('repeatForever'), '中獎符號需輕微放大脈動（repeatForever）');
+  check(
+    symbolSrc.includes('setAnticipationDim') &&
+      symbolSrc.includes('setAnticipationPulse') &&
+      symbolSrc.includes('ANTICIPATION_PULSE_SCALE') &&
+      symbolSrc.includes('ANTICIPATION_PULSE_STRONG_SCALE') &&
+      symbolSrc.includes('ANTICIPATION_DIM_STRONG_COLOR') &&
+      symbolSrc.includes('flashScatter'),
+    'SymbolView 需支援期待壓暗一般／強階、已停 SCATTER 脈動（≤1.08）、單顆閃光',
+  );
+  check(
+    /ANTICIPATION_PULSE_STRONG_SCALE\s*=\s*1\.0[0-8]/.test(symbolSrc) && /ANTICIPATION_PULSE_SCALE\s*=\s*1\.0[0-8]/.test(symbolSrc),
+    '期待 SCATTER 脈動縮放需 ≤1.08',
+  );
+  check(
+    reelSrc.includes('syncAnticipation') &&
+      reelSrc.includes('clearAnticipationImmediate') &&
+      reelSrc.includes('isColumnSpinning') &&
+      reelSrc.includes('flashScatterCells') &&
+      reelSrc.includes('anticipationStopEase'),
+    'ReelView 需支援單欄聚焦期待同步、急停清除、接棒轉動檢查、單顆閃光與期待停輪曲線',
+  );
+  check(
+    !reelSrc.includes('SCATTER 期待') &&
+      !reelSrc.includes('AnticipationBadge') &&
+      !reelSrc.includes('boldFont') &&
+      !reelSrc.includes('createAnticipationBadge'),
+    '期待徽章與 boldFont 需完全移除（死碼清乾淨）',
+  );
+  const anticSrc = readFileSync(join(ASSETS, 'scripts', 'common', 'anticipation.ts'), 'utf8');
+  check(
+    anticSrc.includes('class AnticipationController') &&
+      anticSrc.includes('onColumnSettled') &&
+      anticSrc.includes('onGapElapsed') &&
+      anticSrc.includes('onQuickStop') &&
+      anticSrc.includes('scatterCount === 2') &&
+      anticSrc.includes('findAnticipationTriggerCol') &&
+      anticSrc.includes('anticipationStopEase'),
+    'anticipation.ts 需提供期待狀態控制器（嚴格 ===2 觸發、空檔接棒、急停清除、停輪曲線）',
+  );
+  check(
+    !readFileSync(join(ASSETS, 'scripts', 'common', 'reelStrip.ts'), 'utf8').includes('findAnticipationTriggerCol'),
+    '舊 findAnticipationTriggerCol 已移至 anticipation.ts，reelStrip 不可留死碼',
+  );
+  check(
+    anticSrc.includes("phase = 'complete'") &&
+      anticSrc.includes("phase = 'miss'") &&
+      anticSrc.includes("phase = 'cancelled'") &&
+      anticSrc.includes('scatterCount >= 3'),
+    'anticipation.ts 需覆蓋集滿 3 顆、最終落空與急停取消三種收尾',
+  );
   const appSrcForWin = readFileSync(join(ASSETS, 'scripts', 'slot53', 'Slot53App.ts'), 'utf8');
   check(!appSrcForWin.includes('setHighlight(') && appSrcForWin.includes('presentWinningCells'), 'Slot53App 中獎演出需統一呼叫 presentWinningCells');
 }
@@ -1505,7 +1554,26 @@ check(appSrc.includes('balanceAfter') && appSrc.includes('lineWins') && appSrc.i
 check(appSrc.includes('getSnapshot'), 'Slot53App 需以 getSnapshot 取得免費遊戲狀態');
 check(appSrc.includes('StateMachine'), 'Slot53App 需使用狀態機');
 check(appSrc.includes('KeyCode.SPACE'), 'Slot53App 需支援空白鍵開始／跳過');
-check(appSrc.includes('skipToResult') && appSrc.includes('setAnticipation'), 'Slot53App 需支援快速停輪與 Scatter 期待演出');
+check(
+  appSrc.includes('skipToResult') &&
+    appSrc.includes('AnticipationController') &&
+    appSrc.includes('syncAnticipation') &&
+    appSrc.includes('runAnticipationChain') &&
+    appSrc.includes('anticipationMs') &&
+    appSrc.includes('anticipationGapMs') &&
+    appSrc.includes('clearAnticipationImmediate'),
+  'Slot53App 需以 AnticipationController 驅動單欄聚焦期待演出與急停清除',
+);
+check(
+  appSrc.includes('onQuickStop') &&
+    appSrc.includes('gridTriggersScatterFreeGame') === false &&
+    appSrc.includes('result.freeGame.triggered'),
+  'Slot53App 急停需立即結束期待，但觸發流程仍以 result.freeGame.triggered 為準',
+);
+check(
+  !appSrc.includes('setAnticipation') && !appSrc.includes('anticipationExtraMs'),
+  'Slot53App 不得殘留舊多位元期待框 API 或 anticipationExtraMs',
+);
 check(!appSrc.includes('setGrid(result.grid'), 'Slot53App 停輪後不可再 setGrid 替換可見符號（輪帶需自行停在 grid）');
 check(
   appSrc.includes('autoNextSpinGapMs') &&
@@ -1551,13 +1619,11 @@ check(
 const reelSrcForStrip = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
 check(reelSrcForStrip.includes('planStop(') && reelSrcForStrip.includes('quickStopPlan('), 'ReelView 停輪與快速停輪需使用 reelStrip 位置映射');
 check(
-  reelSrcForStrip.includes('SCATTER 期待') &&
-    reelSrcForStrip.includes("getFrame('SCATTER')") &&
-    reelSrcForStrip.includes('Label.CacheMode.CHAR') &&
-    reelSrcForStrip.includes('node.setScale(0.5, 0.5, 1)') &&
-    reelSrcForStrip.includes('label.font = this.boldFont') &&
-    reelSrcForStrip.includes('label.enableOutline = true'),
-  'ReelView 期待徽章需使用 SCATTER 圖示與符合文字標準的 Bold 標籤（scale 0.5、CHAR、深色描邊、Sorting2D）',
+  !reelSrcForStrip.includes('SCATTER 期待') &&
+    !reelSrcForStrip.includes('AnticipationBadge') &&
+    !reelSrcForStrip.includes('boldFont') &&
+    !reelSrcForStrip.includes("getFrame('SCATTER')"),
+  'ReelView 期待徽章、SCATTER 期待文字與 boldFont 需移除（無殘留）',
 );
 for (const name of readdirSync(join(ASSETS, 'scripts', 'server'))) {
   if (!name.endsWith('.ts')) {

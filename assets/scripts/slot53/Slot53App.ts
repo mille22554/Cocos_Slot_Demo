@@ -29,7 +29,7 @@ import {
   SYMBOL_LABELS,
 } from '../common/slot53Config';
 import type { SymbolId } from '../common/slot53Config';
-import { findAnticipationTriggerCol } from '../common/reelStrip';
+import { AnticipationController, findAnticipationTriggerCol } from '../common/anticipation';
 import { SPEED_PROFILES } from '../common/speedTiers';
 import type { SpeedProfile, SpeedTier } from '../common/speedTiers';
 import { formatAmount } from '../common/uiKit';
@@ -113,6 +113,7 @@ export class Slot53App extends Component {
   private spinStartTime = 0;
   private pendingResult: SpinResult | null = null;
   private pendingBet = 0;
+  private anticipation: AnticipationController | null = null;
   private quickStopRequested = false;
   private quickStopPromise: Promise<void> | null = null;
   private skipRequested = false;
@@ -411,7 +412,8 @@ export class Slot53App extends Component {
     this.topBar?.setWin(0);
     this.hideLineWin();
     this.reelView?.clearHighlights();
-    this.reelView?.setAnticipation([], false);
+    this.reelView?.clearAnticipationImmediate();
+    this.anticipation = null;
     this.quickStopRequested = false;
     this.quickStopPromise = null;
     this.skipRequested = false;
@@ -433,6 +435,7 @@ export class Slot53App extends Component {
         this.topBar?.setBalance(this.knownBalance);
       }
       this.reelView?.setGrid(this.lastGrid, this.displayBet);
+      this.anticipation = null;
       this.showToast(err instanceof Error ? err.message : '轉動失敗');
       if (this.autoActive) {
         this.stopAutoMode();
@@ -474,7 +477,7 @@ export class Slot53App extends Component {
         await this.startQuickStop(result.grid, betForRequest);
       }
     }
-    this.reelView?.setAnticipation([], false);
+    this.anticipation = null;
     // 停輪動畫結束時可見 3 格已是後端 grid；不可再 setGrid 替換可見符號
     this.lastGrid = result.grid;
 
@@ -491,44 +494,152 @@ export class Slot53App extends Component {
   }
 
   private async stopColumnsSequentially(grid: Cell[][], bet: number): Promise<void> {
-    // 期待觸發欄由權威 grid 前綴決定：該欄停妥後累計 2 個 SCATTER 且全盤 ≥3 個
-    const triggerCol = findAnticipationTriggerCol(grid, 'SCATTER');
-    const stopPromises: Promise<void>[] = [];
+    const controller = new AnticipationController(BOARD_COLUMNS, 'SCATTER');
+    this.anticipation = controller;
+    // 本轉鎖定的檔位用於非期待欄位的正常停輪節奏
     const profile = this.speedProfile;
     const stopDuration = profile.stopAnimMs;
-    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+    // 權威盤面前綴第一次嚴格累計到 2 顆的欄；該欄停妥前不先啟動後續欄位，
+    // 以保留單欄聚焦的期待演出（沒有期待時維持原本逐欄錯開／快、急速同時停輪）
+    const triggerCol = findAnticipationTriggerCol(grid, 'SCATTER');
+    const initialEnd = triggerCol >= 0 ? triggerCol : BOARD_COLUMNS - 1;
+    const initialPromises: Promise<void>[] = [];
+    for (let col = 0; col <= initialEnd; col += 1) {
       if (this.quickStopRequested) {
         break;
       }
-      // 逐欄停輪間隔 150ms；期待中的後續欄位每欄再延長 300ms
       if (col > 0) {
-        const expecting = triggerCol >= 0 && col > triggerCol;
-        const delay = profile.stopStaggerMs + (expecting ? profile.anticipationExtraMs : 0);
-        await this.runTimed(delay, () => {}, true);
+        await this.runTimed(profile.stopStaggerMs, () => {}, true);
         if (this.quickStopRequested) {
           break;
         }
       }
-      const stopPromise = this.reelView?.stopColumn(col, grid[col] ?? [], bet, stopDuration);
-      if (!stopPromise) {
-        continue;
-      }
-      stopPromises.push(stopPromise);
-      if (col === triggerCol) {
-        void stopPromise.then(() => {
+      const cells = grid[col] ?? [];
+      const stopPromise = this.reelView?.stopColumn(col, cells, bet, stopDuration) ?? Promise.resolve();
+      initialPromises.push(
+        stopPromise.then(() => {
           if (this.quickStopRequested) {
             return;
           }
-          const rest: number[] = [];
-          for (let c = col + 1; c < BOARD_COLUMNS; c += 1) {
-            rest.push(c);
+          const gapMs = SPEED_PROFILES[this.liveSpeedTier].anticipationGapMs;
+          const transition = controller.onColumnSettled(col, cells, gapMs);
+          if (transition.type === 'focus') {
+            this.reelView?.syncAnticipation(controller.getViewState());
           }
-          this.reelView?.setAnticipation(rest, true);
-        });
-      }
+        }),
+      );
     }
     // 已開始的欄位由 startQuickStop 加速收尾；未開始的欄位由 quickStop 接手
-    await Promise.all(stopPromises);
+    await Promise.all(initialPromises);
+    if (this.quickStopRequested) {
+      return;
+    }
+    await this.runAnticipationChain(controller, grid, bet);
+  }
+
+  /** 單欄聚焦期待鏈：接棒、空檔、集滿 3 顆與最終落空收尾（急停期間會被中斷） */
+  private async runAnticipationChain(controller: AnticipationController, grid: Cell[][], bet: number): Promise<void> {
+    while (!this.quickStopRequested && controller.getPhase() === 'focus') {
+      const state = controller.getViewState();
+      const col = state.focusCol;
+      // 期待期間切換加速：當前期待欄開始後不重算，下一欄／空檔重新讀取 live 檔位
+      const tier = this.liveSpeedTier;
+      const anticProfile = SPEED_PROFILES[tier];
+      this.reelView?.syncAnticipation(state);
+      const cells = grid[col] ?? [];
+      const stopPromise =
+        this.reelView?.stopColumn(col, cells, bet, anticProfile.anticipationMs, true, tier === 2) ??
+        Promise.resolve();
+      await stopPromise;
+      if (this.quickStopRequested) {
+        return;
+      }
+      const gapMs = SPEED_PROFILES[this.liveSpeedTier].anticipationGapMs;
+      const transition = controller.onColumnSettled(col, cells, gapMs);
+      if (transition.type === 'complete') {
+        await this.finishAnticipationComplete(controller, grid, bet, col, cells);
+        return;
+      }
+      if (transition.type !== 'gap') {
+        return;
+      }
+      // 落空立即熄框（淡出 ≤ 當檔空檔，急速直接熄滅）；壓暗與已停 SCATTER 脈動維持
+      const fadeMs = this.liveSpeedTier === 2 ? 0 : gapMs;
+      this.reelView?.syncAnticipation(controller.getViewState(), { frameFadeMs: fadeMs });
+      await this.runTimed(gapMs, () => {}, true);
+      if (this.quickStopRequested) {
+        return;
+      }
+      // 接棒二次檢查該欄仍未停且轉動中；空檔期間若已集滿 3 顆會先轉為 complete
+      const baton = controller.onGapElapsed((c) => this.reelView?.isColumnSpinning(c) ?? false);
+      if (baton.type === 'focus') {
+        continue;
+      }
+      if (baton.type === 'complete') {
+        await this.finishAnticipationComplete(controller, grid, bet, col, cells);
+        return;
+      }
+      if (baton.type === 'final-miss') {
+        // 最終欄落空：框淡出、亮度回穩、脈動平滑回 1.0
+        this.reelView?.syncAnticipation(controller.getViewState(), { frameFadeMs: 0 });
+        return;
+      }
+      return;
+    }
+  }
+
+  /** 集滿第 3 顆：解除框/壓暗、脈動平滑回 1.0、單顆閃光，剩餘欄位正常停輪 */
+  private async finishAnticipationComplete(
+    controller: AnticipationController,
+    grid: Cell[][],
+    bet: number,
+    completedCol: number,
+    cells: Cell[],
+  ): Promise<void> {
+    this.reelView?.syncAnticipation(controller.getViewState());
+    const scatterRows: number[] = [];
+    for (let row = 0; row < cells.length; row += 1) {
+      if (cells[row]?.symbol === 'SCATTER') {
+        scatterRows.push(row);
+      }
+    }
+    if (scatterRows.length > 0) {
+      // 第 3 顆停穩當下：只閃該顆 SCATTER（單顆閃光）
+      this.reelView?.flashScatterCells(completedCol, [scatterRows[0]]);
+    }
+    // 剩餘欄位正常停輪（不再期待），全部停穩後才走既有觸發／再觸發橫幅流程
+    await this.stopRemainingColumns(controller, grid, bet, completedCol + 1);
+  }
+
+  private async stopRemainingColumns(
+    controller: AnticipationController,
+    grid: Cell[][],
+    bet: number,
+    startCol: number,
+  ): Promise<void> {
+    const profile = this.speedProfile;
+    const promises: Promise<void>[] = [];
+    for (let col = startCol; col < BOARD_COLUMNS; col += 1) {
+      if (this.quickStopRequested) {
+        break;
+      }
+      if (col > startCol) {
+        await this.runTimed(profile.stopStaggerMs, () => {}, true);
+        if (this.quickStopRequested) {
+          break;
+        }
+      }
+      const cells = grid[col] ?? [];
+      const stopPromise = this.reelView?.stopColumn(col, cells, bet, profile.stopAnimMs) ?? Promise.resolve();
+      promises.push(
+        stopPromise.then(() => {
+          if (!this.quickStopRequested) {
+            controller.onColumnSettled(col, cells, 0);
+          }
+        }),
+      );
+    }
+    await Promise.all(promises);
   }
 
   /** 急停短時收尾（共用同一個 Promise，重複點擊不重啟動畫） */
@@ -536,6 +647,9 @@ export class Slot53App extends Component {
     if (this.quickStopPromise) {
       return this.quickStopPromise;
     }
+    // 急停：立即結束期待延長、清除框/壓暗/脈動、取消接棒計時器，再走既有短程收輪
+    this.anticipation?.onQuickStop();
+    this.reelView?.clearAnticipationImmediate();
     const profile = this.speedProfile;
     const promise =
       this.reelView?.skipToResult(grid, bet, profile.quickStopMs, profile.quickStopStaggerMs) ?? Promise.resolve();

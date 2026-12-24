@@ -33,6 +33,9 @@ test('加速三段參數：快／急速錯開歸零、各階段時長遞減且�
   // 急停：短時收尾遞減；逐欄錯開僅一般速度保留
   assert.deepEqual(SPEED_PROFILES.map((p) => p.quickStopMs), [120, 100, 80]);
   assert.deepEqual(SPEED_PROFILES.map((p) => p.quickStopStaggerMs), [35, 0, 0]);
+  // Scatter 期待：期待欄停輪總延長（含減速段）與落空空檔依三段表遞減
+  assert.deepEqual(SPEED_PROFILES.map((p) => p.anticipationMs), [900, 500, 200]);
+  assert.deepEqual(SPEED_PROFILES.map((p) => p.anticipationGapMs), [150, 90, 40]);
   // 免費局間隔對齊 sample fgDelay 三段表
   assert.deepEqual(SPEED_PROFILES.map((p) => p.freeGameGapMs), [500, 300, 150]);
   // 自動模式下一局間隔依速度檔位遞減
@@ -43,7 +46,8 @@ test('加速三段參數：快／急速錯開歸零、各階段時長遞減且�
     'minSpinMs',
     'stopAnimMs',
     'quickStopMs',
-    'anticipationExtraMs',
+    'anticipationMs',
+    'anticipationGapMs',
     'lineWinCountMs',
     'lineWinGapMs',
     'moneyFlyMs',

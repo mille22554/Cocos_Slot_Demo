@@ -2296,10 +2296,6 @@
       "__uuid__": "a93c5e71-2f48-4b6d-9c17-5e8a1d3f6b20@f9941",
       "__expectedType__": "cc.SpriteFrame"
     },
-    "boldFont": {
-      "__uuid__": "ff78ef87-9438-408b-a168-f5fb54d2f2e5",
-      "__expectedType__": "cc.TTFFont"
-    },
     "_id": "JX0kZqsfq3sxcBfJKN6q4w"
   },
   {

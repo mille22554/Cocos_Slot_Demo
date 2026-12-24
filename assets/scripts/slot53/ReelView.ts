@@ -1,12 +1,10 @@
 // 轉輪區：每欄一條符號帶（Symbol prefab 物件池），向下滾動、依序停輪、小幅回彈
-// Mask 只裁切轉動中的輪帶；高亮框與期待框放在 Mask 外的 Effects 特效層
+// Mask 只裁切轉動中的輪帶；期待框放在 Mask 外的 Effects 特效層
 import {
   _decorator,
   Color,
   Component,
-  Graphics,
   instantiate,
-  Label,
   Layers,
   Mask,
   Node,
@@ -14,7 +12,6 @@ import {
   Sorting2D,
   Sprite,
   SpriteFrame,
-  TTFFont,
   tween,
   UIOpacity,
   UITransform,
@@ -24,6 +21,8 @@ import type { Cell } from '../server/types';
 import { BOARD_COLUMNS, BOARD_ROWS, DEFAULT_BET, SYMBOL_IDS } from '../common/slot53Config';
 import { advanceStrip, createStripState, planSpinStart, planStop, quickStopPlan } from '../common/reelStrip';
 import type { StripState } from '../common/reelStrip';
+import { anticipationStopEase } from '../common/anticipation';
+import type { AnticipationViewState } from '../common/anticipation';
 import { SPEED_PROFILES } from '../common/speedTiers';
 import type { SpeedTier } from '../common/speedTiers';
 import { SymbolLibrary } from './SymbolLibrary';
@@ -34,11 +33,10 @@ const { ccclass, property } = _decorator;
 export const REEL_CELL_SIZE = 150;
 export const REEL_CELL_GAP = 8;
 export const REEL_PITCH = REEL_CELL_SIZE + REEL_CELL_GAP;
-// 期待框內縮在單欄範圍內（寬 142 < 150、高 450 < 466），不與鄰欄重疊
+// 期待框內縮在單欄範圍內（寬 142 < 150、高 450 < 466），不與盤面金框／鄰欄重疊
 const ANTICIPATION_INSET_X = 4;
 const ANTICIPATION_INSET_Y = 8;
-const ANTICIPATION_MIN_OPACITY = 140;
-const ANTICIPATION_BADGE_TEXT = 'SCATTER 期待';
+const ANTICIPATION_MIN_OPACITY = 160;
 const STRIP_LENGTH = 8; // 3 可見列 + 上下緩衝，物件池重用
 const OFFSCREEN_LIMIT = reelGridHeight() / 2 + REEL_CELL_SIZE / 2; // 308：格子中心超出即完全在可視區外
 const STOP_EXTRA_TURNS = 4; // 正常停輪前至少再轉 4 格，確保最終符號在可視區上方（delta > 3*pitch）
@@ -51,6 +49,13 @@ interface QuickStopPending {
   cells: Cell[];
   bet: number;
   resolve: () => void;
+}
+
+interface AnticipationSyncOptions {
+  /** 熄框淡出時間（毫秒；≤0 立即熄滅，用於空檔淡出 ≤ 空檔長度與急速直接熄滅） */
+  frameFadeMs?: number;
+  /** 急停清除脈動時立即回 1.0（不播放平滑回彈） */
+  pulseInstant?: boolean;
 }
 
 export function reelGridWidth(): number {
@@ -73,6 +78,10 @@ interface StopAnim {
   resolve: () => void;
   /** 急停收尾：使用較小幅度回彈與短時長 */
   quick: boolean;
+  /** 期待欄：前段中高速、尾段逐格煞車（不使用回彈） */
+  anticipation: boolean;
+  /** 急速檔的期待停輪：簡短單段減速 */
+  turbo: boolean;
 }
 
 interface ColumnState {
@@ -93,13 +102,15 @@ export class ReelView extends Component {
   @property(Node) columnsRoot: Node | null = null;
   @property(SymbolLibrary) symbolLibrary: SymbolLibrary | null = null;
   @property(SpriteFrame) anticipationFrame: SpriteFrame | null = null;
-  @property(TTFFont) boldFont: TTFFont | null = null;
 
   private columns: ColumnState[] = [];
   private rowViews: SymbolView[][] = [];
   private anticipationFrames: Node[] = [];
   private anticipationOpacities: UIOpacity[] = [];
-  private anticipationTweens: (Tween<UIOpacity> | null)[] = [];
+  private anticipationFrameTweens: (Tween<UIOpacity> | null)[] = [];
+  private anticipationOn = false;
+  private anticipationFocusCol = -1;
+  private anticipationStrong = false;
   private built = false;
   private spinSpeed = 1600;
   private currentBet = DEFAULT_BET;
@@ -177,7 +188,7 @@ export class ReelView extends Component {
       sprite.type = Sprite.Type.SLICED;
       sprite.sizeMode = Sprite.SizeMode.CUSTOM;
       sprite.spriteFrame = this.anticipationFrame;
-      // 期待框 PNG 本身已是金色細框（透明中心），白色乘色維持原色
+      // 期待框 PNG 本身已是青藍粗框＋外發光＋四角強化，白色乘色維持原色
       sprite.color = new Color(255, 255, 255, 255);
       ui.setContentSize(REEL_CELL_SIZE - ANTICIPATION_INSET_X * 2, reelGridHeight() - ANTICIPATION_INSET_Y * 2);
       const opacity = frame.addComponent(UIOpacity);
@@ -186,11 +197,10 @@ export class ReelView extends Component {
       sorting.sortingLayer = 0;
       sorting.sortingOrder = 270;
       frame.active = false;
-      frame.addChild(this.createAnticipationBadge());
       effects.addChild(frame);
       this.anticipationFrames.push(frame);
       this.anticipationOpacities.push(opacity);
-      this.anticipationTweens.push(null);
+      this.anticipationFrameTweens.push(null);
     }
 
     this.columns = nextColumns;
@@ -215,11 +225,15 @@ export class ReelView extends Component {
       c.spinning = false;
       c.startDelay = 0;
     }
-    for (const tw of this.anticipationTweens) {
+    for (const tw of this.anticipationFrameTweens) {
       tw?.stop();
     }
-    this.anticipationTweens = [];
+    this.anticipationFrameTweens = [];
     this.anticipationOpacities = [];
+    this.anticipationFrames = [];
+    this.anticipationOn = false;
+    this.anticipationFocusCol = -1;
+    this.anticipationStrong = false;
     this.built = false;
   }
 
@@ -229,7 +243,7 @@ export class ReelView extends Component {
       return;
     }
     this.clearHighlights();
-    this.setAnticipation([], false);
+    this.clearAnticipationImmediate();
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       this.snapColumn(col, grid[col] ?? [], bet);
     }
@@ -248,7 +262,7 @@ export class ReelView extends Component {
     this.spinSpeed = profile.reelSpinSpeed;
     const staggerMs = profile.startStaggerMs;
     this.clearHighlights();
-    this.setAnticipation([], false);
+    this.clearAnticipationImmediate();
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       const c = this.columns[col];
       if (c.stop) {
@@ -286,7 +300,14 @@ export class ReelView extends Component {
   }
 
   /** 指定欄停輪：停輪開始即把 grid 該欄排進停輪位置，動畫結束可見 3 格正好是 cells */
-  stopColumn(col: number, cells: Cell[], bet: number, durationMs: number): Promise<void> {
+  stopColumn(
+    col: number,
+    cells: Cell[],
+    bet: number,
+    durationMs: number,
+    anticipation = false,
+    turbo = false,
+  ): Promise<void> {
     if (!this.ensureBuilt()) {
       return Promise.resolve();
     }
@@ -315,6 +336,7 @@ export class ReelView extends Component {
         c.symbols[i].node.active = true;
         c.symbols[i].node.setPosition(0, y, 0);
       }
+      this.refreshAnticipationView(col, c.symbols[i]);
     }
 
     return new Promise((resolve) => {
@@ -329,6 +351,8 @@ export class ReelView extends Component {
         visibleRows: plan.visibleRows,
         resolve,
         quick: false,
+        anticipation,
+        turbo,
       };
     });
   }
@@ -343,7 +367,7 @@ export class ReelView extends Component {
     if (!this.ensureBuilt()) {
       return Promise.resolve();
     }
-    this.setAnticipation([], false);
+    this.clearAnticipationImmediate();
     const duration = Math.max(1, durationMs);
     const jobs: Promise<void>[] = [];
     let wave = 0;
@@ -423,6 +447,7 @@ export class ReelView extends Component {
         c.symbols[i].node.active = true;
         c.symbols[i].node.setPosition(0, y, 0);
       }
+      this.refreshAnticipationView(col, c.symbols[i]);
     }
     c.spinning = false;
     c.startDelay = 0;
@@ -437,123 +462,177 @@ export class ReelView extends Component {
       visibleRows: plan.visibleRows,
       resolve,
       quick: true,
+      anticipation: false,
+      turbo: false,
     };
   }
 
-  /** 期待徽章：透明金框內上方一個小藥丸（SCATTER 圖示＋「SCATTER 期待」），跟框同步脈動 */
-  private createAnticipationBadge(): Node {
-    const badge = new Node('AnticipationBadge');
-    badge.layer = Layers.Enum.UI_2D;
-    const ui = badge.addComponent(UITransform);
-    ui.setContentSize(130, 26);
-    ui.setAnchorPoint(0.5, 0.5);
-    badge.setPosition(0, 208, 0);
-    badge.addChild(this.createBadgeBackground());
-    badge.addChild(this.createBadgeIcon());
-    badge.addChild(this.createBadgeLabel());
-    return badge;
-  }
-
-  private createBadgeBackground(): Node {
-    const node = new Node('BadgeBg');
-    node.layer = Layers.Enum.UI_2D;
-    const ui = node.addComponent(UITransform);
-    ui.setContentSize(130, 26);
-    ui.setAnchorPoint(0.5, 0.5);
-    const graphics = node.addComponent(Graphics);
-    graphics.fillColor = new Color(16, 22, 46, 235);
-    graphics.strokeColor = new Color(51, 64, 110, 255);
-    graphics.lineWidth = 2;
-    graphics.roundRect(-65, -13, 130, 26, 8);
-    graphics.fill();
-    graphics.stroke();
-    const sorting = node.addComponent(Sorting2D);
-    sorting.sortingLayer = 0;
-    sorting.sortingOrder = 272;
-    return node;
-  }
-
-  private createBadgeIcon(): Node {
-    const node = new Node('BadgeIcon');
-    node.layer = Layers.Enum.UI_2D;
-    const ui = node.addComponent(UITransform);
-    ui.setContentSize(18, 18);
-    ui.setAnchorPoint(0.5, 0.5);
-    node.setPosition(-50, 0, 0);
-    const sprite = node.addComponent(Sprite);
-    sprite.type = Sprite.Type.SIMPLE;
-    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-    sprite.spriteFrame = this.symbolLibrary?.getFrame('SCATTER') ?? null;
-    const sorting = node.addComponent(Sorting2D);
-    sorting.sortingLayer = 0;
-    sorting.sortingOrder = 273;
-    return node;
-  }
-
-  private createBadgeLabel(): Node {
-    const node = new Node('BadgeLabel');
-    node.layer = Layers.Enum.UI_2D;
-    const ui = node.addComponent(UITransform);
-    ui.setContentSize(96 * 2, 20 * 2);
-    ui.setAnchorPoint(0.5, 0.5);
-    node.setPosition(11, 0, 0);
-    node.setScale(0.5, 0.5, 1);
-    const label = node.addComponent(Label);
-    label.string = ANTICIPATION_BADGE_TEXT;
-    label.fontSize = 13 * 2;
-    label.lineHeight = 16 * 2;
-    label.color = new Color(222, 185, 105, 255);
-    label.horizontalAlign = Label.HorizontalAlign.LEFT;
-    label.verticalAlign = Label.VerticalAlign.CENTER;
-    label.overflow = Label.Overflow.SHRINK;
-    label.enableWrapText = false;
-    label.cacheMode = Label.CacheMode.CHAR;
-    label.isBold = false;
-    if (this.boldFont) {
-      label.font = this.boldFont;
+  /** 判斷欄位是否仍在轉動中（尚未停妥；接棒二次檢查用） */
+  isColumnSpinning(col: number): boolean {
+    if (!this.built || col < 0 || col >= BOARD_COLUMNS) {
+      return false;
     }
-    label.enableOutline = true;
-    label.outlineColor = new Color(5, 8, 24, 255);
-    label.outlineWidth = 4;
-    const sorting = node.addComponent(Sorting2D);
-    sorting.sortingLayer = 0;
-    sorting.sortingOrder = 274;
-    return node;
+    const c = this.columns[col];
+    return !!c && c.spinning && !c.stop;
   }
 
-  /** Scatter 期待演出：指定欄顯示透明金框＋SCATTER 期待徽章（特效層，不在 Mask 下） */
-  setAnticipation(cols: number[], on: boolean): void {
+  /**
+   * 期待演出同步：單欄聚焦框、聚光燈壓暗、已停 SCATTER 脈動與強階。
+   * state.active=false 時解除全部期待視覺（frameFadeMs 控制熄框淡出，pulseInstant 急停立即清除）。
+   */
+  syncAnticipation(state: AnticipationViewState, opts: AnticipationSyncOptions = {}): void {
+    if (!this.built) {
+      return;
+    }
+    if (state.active) {
+      this.anticipationOn = true;
+      this.anticipationStrong = state.strong;
+      this.anticipationFocusCol = state.frameCol;
+      if (state.frameCol >= 0) {
+        this.showAnticipationFrame(state.frameCol);
+      } else {
+        this.hideAllAnticipationFrames(opts.frameFadeMs ?? 0);
+      }
+      this.applyAnticipationSpotlight();
+      return;
+    }
+    this.anticipationOn = false;
+    this.anticipationStrong = false;
+    this.anticipationFocusCol = -1;
+    this.hideAllAnticipationFrames(opts.frameFadeMs ?? 0);
+    this.applyAnticipationSpotlightOff(opts.pulseInstant ?? false);
+  }
+
+  /** 急停立即清除：框/壓暗/脈動全部立刻清除，tween 停止（不殘留任何期待狀態） */
+  clearAnticipationImmediate(): void {
+    this.anticipationOn = false;
+    this.anticipationStrong = false;
+    this.anticipationFocusCol = -1;
+    if (!this.built) {
+      return;
+    }
+    this.hideAllAnticipationFrames(0);
+    this.applyAnticipationSpotlightOff(true);
+  }
+
+  /** 集滿第 3 顆：對停穩欄內的 SCATTER 符號播放單顆閃光 */
+  flashScatterCells(col: number, rows: readonly number[]): void {
+    if (!this.built) {
+      return;
+    }
+    for (const row of rows) {
+      const view = this.rowViews[col]?.[row] ?? null;
+      view?.flashScatter();
+    }
+  }
+
+  private showAnticipationFrame(col: number): void {
+    for (let i = 0; i < BOARD_COLUMNS; i += 1) {
+      if (i === col) {
+        this.activateAnticipationFrame(i);
+      } else {
+        this.hideAnticipationFrame(i, 0);
+      }
+    }
+  }
+
+  private activateAnticipationFrame(col: number): void {
+    const frame = this.anticipationFrames[col];
+    const opacity = this.anticipationOpacities[col] ?? null;
+    if (!frame || !opacity) {
+      return;
+    }
+    this.anticipationFrameTweens[col]?.stop();
+    this.anticipationFrameTweens[col] = null;
+    frame.active = true;
+    opacity.opacity = 255;
+    this.anticipationFrameTweens[col] = tween(opacity)
+      .repeatForever(
+        tween()
+          .to(0.45, { opacity: ANTICIPATION_MIN_OPACITY })
+          .to(0.45, { opacity: 255 }),
+      )
+      .start();
+  }
+
+  private hideAnticipationFrame(col: number, fadeMs: number): void {
+    const frame = this.anticipationFrames[col];
+    const opacity = this.anticipationOpacities[col] ?? null;
+    if (!frame || !opacity) {
+      return;
+    }
+    if (!frame.active && !this.anticipationFrameTweens[col]) {
+      return;
+    }
+    this.anticipationFrameTweens[col]?.stop();
+    this.anticipationFrameTweens[col] = null;
+    if (fadeMs <= 0) {
+      frame.active = false;
+      opacity.opacity = 255;
+      return;
+    }
+    this.anticipationFrameTweens[col] = tween(opacity)
+      .to(Math.max(0.001, fadeMs / 1000), { opacity: 0 })
+      .call(() => {
+        frame.active = false;
+        opacity.opacity = 255;
+        this.anticipationFrameTweens[col] = null;
+      })
+      .start();
+  }
+
+  private hideAllAnticipationFrames(fadeMs: number): void {
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
-      const frame = this.anticipationFrames[col];
-      if (!frame) {
+      this.hideAnticipationFrame(col, fadeMs);
+    }
+  }
+
+  private applyAnticipationSpotlight(): void {
+    for (let col = 0; col < BOARD_COLUMNS; col += 1) {
+      const c = this.columns[col];
+      if (!c) {
         continue;
       }
-      const show = on && cols.includes(col);
-      const opacity = this.anticipationOpacities[col] ?? null;
-      if (show) {
-        frame.active = true;
-        if (opacity) {
-          opacity.opacity = 255;
-        }
-        if (!this.anticipationTweens[col] && opacity) {
-          // 以透明度脈動取代縮放：框固定內縮在該欄範圍內，不會吃到鄰欄
-          this.anticipationTweens[col] = tween(opacity)
-            .repeatForever(
-              tween()
-                .to(0.45, { opacity: ANTICIPATION_MIN_OPACITY })
-                .to(0.45, { opacity: 255 }),
-            )
-            .start();
-        }
-      } else {
-        frame.active = false;
-        this.anticipationTweens[col]?.stop();
-        this.anticipationTweens[col] = null;
-        if (opacity) {
-          opacity.opacity = 255;
-        }
+      for (const view of c.symbols) {
+        this.refreshAnticipationView(col, view);
       }
     }
+  }
+
+  private applyAnticipationSpotlightOff(instant: boolean): void {
+    for (const c of this.columns) {
+      for (const view of c.symbols) {
+        view.setAnticipationDim(0);
+        view.setAnticipationPulse(false, false, instant);
+      }
+    }
+  }
+
+  /** 依目前期待狀態更新單一 SymbolView（聚光燈壓暗／已停 SCATTER 脈動） */
+  private refreshAnticipationView(col: number, view: SymbolView): void {
+    if (!this.anticipationOn) {
+      return;
+    }
+    const c = this.columns[col];
+    if (!c) {
+      return;
+    }
+    const isFocus = this.anticipationFocusCol === col;
+    const symbol = view.getCell()?.symbol;
+    const isScatter = symbol === 'SCATTER';
+    const settled = !c.spinning && !c.stop && c.startDelay <= 0;
+    if (isFocus) {
+      view.setAnticipationDim(0);
+      view.setAnticipationPulse(false, false);
+      return;
+    }
+    if (isScatter) {
+      view.setAnticipationDim(0);
+      view.setAnticipationPulse(settled, this.anticipationStrong);
+      return;
+    }
+    view.setAnticipationDim(this.anticipationStrong ? 2 : 1);
+    view.setAnticipationPulse(false, false);
   }
 
   getSymbolView(col: number, row: number): SymbolView | null {
@@ -612,7 +691,12 @@ export class ReelView extends Component {
         const st = c.stop;
         st.elapsed += dt * 1000;
         const p = Math.min(1, st.elapsed / st.duration);
-        c.strip.scroll = st.from + (st.to - st.from) * easeOutBack(p, st.quick ? QUICK_STOP_BOUNCE : 0.8);
+        const eased = st.quick
+          ? easeOutBack(p, QUICK_STOP_BOUNCE)
+          : st.anticipation
+            ? anticipationStopEase(p, st.turbo)
+            : easeOutBack(p, 0.8);
+        c.strip.scroll = st.from + (st.to - st.from) * eased;
         this.updatePositions(c);
         if (p >= 1) {
           this.finishStop(col);
@@ -628,6 +712,7 @@ export class ReelView extends Component {
           const recycled = advanceStrip(c.strip, this.spinSpeed * dt, pitch, STRIP_LENGTH, OFFSCREEN_LIMIT);
           for (const i of recycled) {
             this.setSymbolAt(c.symbols[i], this.randomCell(), this.currentBet);
+            this.refreshAnticipationView(col, c.symbols[i]);
           }
           this.updatePositions(c);
         }
@@ -635,6 +720,7 @@ export class ReelView extends Component {
         const recycled = advanceStrip(c.strip, this.spinSpeed * dt, pitch, STRIP_LENGTH, OFFSCREEN_LIMIT);
         for (const i of recycled) {
           this.setSymbolAt(c.symbols[i], this.randomCell(), this.currentBet);
+          this.refreshAnticipationView(col, c.symbols[i]);
         }
         this.updatePositions(c);
       } else if (c.startDelay > 0) {
@@ -675,6 +761,9 @@ export class ReelView extends Component {
     }
     c.spinning = false;
     c.stop = null;
+    for (const view of c.symbols) {
+      this.refreshAnticipationView(col, view);
+    }
     st.resolve();
   }
 
@@ -707,6 +796,7 @@ export class ReelView extends Component {
         c.symbols[i].node.active = false;
         c.symbols[i].node.setPosition(0, (1 - i) * REEL_PITCH, 0);
       }
+      this.refreshAnticipationView(col, c.symbols[i]);
     }
   }
 

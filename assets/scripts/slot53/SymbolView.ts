@@ -9,14 +9,29 @@ const { ccclass, property } = _decorator;
 
 // 非中獎符號壓暗用的乘色（明顯變暗但保留輪廓）
 const DIM_COLOR = new Color(60, 64, 80, 255);
+// 期待聚光燈壓暗（強階：最後一個未停欄位時再暗一階，只改明暗不改文字樣式）
+const ANTICIPATION_DIM_STRONG_COLOR = new Color(34, 38, 52, 255);
 // 中獎符號脈動：150×1.04＝156，仍小於格距 158，相鄰中獎格不重疊
 const PULSE_SCALE = 1.04;
 const PULSE_UP_SEC = 0.38;
 const PULSE_DOWN_SEC = 0.38;
 const HIGHLIGHT_FADE_SEC = 0.1;
+// 期待聚光燈：已停 SCATTER 高亮脈動（強階 ≤1.08，SCATTER 圖示 0.78 縮小後不超出欄位範圍）
+const ANTICIPATION_PULSE_SCALE = 1.05;
+const ANTICIPATION_PULSE_STRONG_SCALE = 1.08;
+const ANTICIPATION_PULSE_UP_SEC = 0.32;
+const ANTICIPATION_PULSE_DOWN_SEC = 0.32;
+const ANTICIPATION_PULSE_FADE_SEC = 0.2;
+// 集滿第 3 顆的單顆閃光（短促放大回彈，維持 ≤1.08）
+const FLASH_UP_SEC = 0.1;
+const FLASH_DOWN_SEC = 0.18;
+const FLASH_SCALE = 1.08;
 // 縮小上移版面：MONEY 金額、WILD／SCATTER 文字標籤需留在圖示下方不重疊；其餘符號維持 1.0 置中
 const SHRUNK_ICON_SCALE = 0.78;
 const SHRUNK_ICON_Y = 17;
+
+export type AnticipationDimLevel = 0 | 1 | 2;
+type ScaleOwner = 'none' | 'highlight' | 'pulse' | 'flash';
 
 @ccclass('SymbolView')
 export class SymbolView extends Component {
@@ -26,8 +41,12 @@ export class SymbolView extends Component {
 
   private highlighted = false;
   private dimmed = false;
+  private anticipationDim: AnticipationDimLevel = 0;
+  private anticipationPulse = false;
+  private anticipationPulseStrong = false;
   private currentCell: Cell | null = null;
   private scaleTween: Tween<Node> | null = null;
+  private scaleOwner: ScaleOwner = 'none';
   private baseIconColor: Color | null = null;
   private baseAmountColor: Color | null = null;
   private baseSpecialColor: Color | null = null;
@@ -35,13 +54,20 @@ export class SymbolView extends Component {
   onLoad(): void {
     this.highlighted = false;
     this.dimmed = false;
+    this.anticipationDim = 0;
+    this.anticipationPulse = false;
+    this.anticipationPulseStrong = false;
     this.node.setScale(1, 1, 1);
     this.captureBaseColors();
   }
 
+  onDestroy(): void {
+    this.stopScaleTween();
+  }
+
   /** 設定符號格內容；bet 只用在 MONEY 換算顯示金額（預設 DEFAULT_BET） */
   setSymbol(cell: Cell, spriteFrame: SpriteFrame | null, bet: number = DEFAULT_BET): void {
-    // 物件池重用：舊符號的放大 tween／高亮／壓暗狀態不可殘留到新符號
+    // 物件池重用：舊符號的放大 tween／高亮／壓暗／期待脈動狀態不可殘留到新符號
     this.resetVisualState();
     this.currentCell = cell;
     const hasTextLabel = cell.symbol === 'WILD' || cell.symbol === 'SCATTER';
@@ -92,12 +118,21 @@ export class SymbolView extends Component {
     }
   }
 
-  private resetVisualState(): void {
+  private stopScaleTween(): void {
     this.scaleTween?.stop();
     this.scaleTween = null;
+    this.scaleOwner = 'none';
+  }
+
+  private resetVisualState(): void {
+    this.stopScaleTween();
     this.highlighted = false;
+    this.dimmed = false;
+    this.anticipationDim = 0;
+    this.anticipationPulse = false;
+    this.anticipationPulseStrong = false;
     this.node.setScale(1, 1, 1);
-    this.applyDim(false);
+    this.applyColors();
   }
 
   /** 中獎符號：保持原亮度（不壓暗）並輕微放大脈動；無矩形高亮框 */
@@ -106,10 +141,12 @@ export class SymbolView extends Component {
       return;
     }
     this.highlighted = on;
-    this.scaleTween?.stop();
-    this.scaleTween = null;
     if (on) {
+      this.stopScaleTween();
+      this.anticipationPulse = false;
+      this.anticipationPulseStrong = false;
       this.node.setScale(1, 1, 1);
+      this.scaleOwner = 'highlight';
       this.scaleTween = tween(this.node)
         .repeatForever(
           tween()
@@ -117,11 +154,14 @@ export class SymbolView extends Component {
             .to(PULSE_DOWN_SEC, { scale: new Vec3(1, 1, 1) }),
         )
         .start();
-    } else {
+    } else if (this.scaleOwner === 'highlight') {
+      this.stopScaleTween();
+      this.scaleOwner = 'highlight';
       this.scaleTween = tween(this.node)
         .to(HIGHLIGHT_FADE_SEC, { scale: new Vec3(1, 1, 1) })
         .call(() => {
           this.scaleTween = null;
+          this.scaleOwner = 'none';
         })
         .start();
     }
@@ -132,20 +172,110 @@ export class SymbolView extends Component {
     if (this.dimmed === on) {
       return;
     }
-    this.applyDim(on);
+    this.dimmed = on;
+    this.applyColors();
   }
 
-  private applyDim(on: boolean): void {
-    this.dimmed = on;
+  /** 期待聚光燈壓暗：0 不壓暗、1 一般（與中獎壓暗同階）、2 強階（最後一個未停欄位） */
+  setAnticipationDim(level: AnticipationDimLevel): void {
+    if (this.anticipationDim === level) {
+      return;
+    }
+    this.anticipationDim = level;
+    this.applyColors();
+  }
+
+  /** 期待聚光燈：已停 SCATTER 高亮脈動；off 時平滑回到 1.0（instant 急停立即清除） */
+  setAnticipationPulse(on: boolean, strong = false, instant = false): void {
+    if (on) {
+      if (this.anticipationPulse && this.anticipationPulseStrong === strong && this.scaleOwner === 'pulse') {
+        return;
+      }
+      this.stopScaleTween();
+      this.highlighted = false;
+      this.anticipationPulse = true;
+      this.anticipationPulseStrong = strong;
+      const target = strong ? ANTICIPATION_PULSE_STRONG_SCALE : ANTICIPATION_PULSE_SCALE;
+      this.node.setScale(1, 1, 1);
+      this.scaleOwner = 'pulse';
+      this.scaleTween = tween(this.node)
+        .repeatForever(
+          tween()
+            .to(ANTICIPATION_PULSE_UP_SEC, { scale: new Vec3(target, target, 1) })
+            .to(ANTICIPATION_PULSE_DOWN_SEC, { scale: new Vec3(1, 1, 1) }),
+        )
+        .start();
+      return;
+    }
+    if (instant) {
+      this.anticipationPulse = false;
+      this.anticipationPulseStrong = false;
+      if (this.scaleOwner === 'pulse' || this.scaleOwner === 'flash') {
+        this.stopScaleTween();
+        this.node.setScale(1, 1, 1);
+      }
+      return;
+    }
+    if (!this.anticipationPulse) {
+      return;
+    }
+    this.anticipationPulse = false;
+    this.anticipationPulseStrong = false;
+    if (this.scaleOwner !== 'pulse') {
+      return;
+    }
+    this.stopScaleTween();
+    if (!this.node.isValid) {
+      this.node.setScale(1, 1, 1);
+      return;
+    }
+    this.scaleOwner = 'pulse';
+    this.scaleTween = tween(this.node)
+      .to(ANTICIPATION_PULSE_FADE_SEC, { scale: new Vec3(1, 1, 1) })
+      .call(() => {
+        this.scaleTween = null;
+        this.scaleOwner = 'none';
+      })
+      .start();
+  }
+
+  /** 集滿第 3 顆的單顆閃光（短促放大回彈） */
+  flashScatter(): void {
+    this.stopScaleTween();
+    this.highlighted = false;
+    this.anticipationPulse = false;
+    this.anticipationPulseStrong = false;
+    this.node.setScale(1, 1, 1);
+    this.scaleOwner = 'flash';
+    this.scaleTween = tween(this.node)
+      .to(FLASH_UP_SEC, { scale: new Vec3(FLASH_SCALE, FLASH_SCALE, 1) })
+      .to(FLASH_DOWN_SEC, { scale: new Vec3(1, 1, 1) })
+      .call(() => {
+        this.scaleTween = null;
+        this.scaleOwner = 'none';
+      })
+      .start();
+  }
+
+  private applyColors(): void {
     this.captureBaseColors();
+    let dimColor: Color | null = null;
+    if (this.dimmed) {
+      dimColor = DIM_COLOR;
+    } else if (this.anticipationDim === 2) {
+      dimColor = ANTICIPATION_DIM_STRONG_COLOR;
+    } else if (this.anticipationDim === 1) {
+      dimColor = DIM_COLOR;
+    }
+    // 只改明暗乘色，不動金額數值或文字字樣
     if (this.icon) {
-      this.icon.color = on ? DIM_COLOR : this.baseIconColor ?? Color.WHITE;
+      this.icon.color = dimColor ?? this.baseIconColor ?? Color.WHITE;
     }
     if (this.amountLabel) {
-      this.amountLabel.color = on ? DIM_COLOR : this.baseAmountColor ?? Color.WHITE;
+      this.amountLabel.color = dimColor ?? this.baseAmountColor ?? Color.WHITE;
     }
     if (this.specialLabel) {
-      this.specialLabel.color = on ? DIM_COLOR : this.baseSpecialColor ?? Color.WHITE;
+      this.specialLabel.color = dimColor ?? this.baseSpecialColor ?? Color.WHITE;
     }
   }
 

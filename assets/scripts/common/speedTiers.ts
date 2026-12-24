@@ -24,8 +24,10 @@ export interface SpeedProfile {
   quickStopMs: number;
   /** 急停逐欄錯開（毫秒；一般有短錯開、快／急速 0 同時收） */
   quickStopStaggerMs: number;
-  /** Scatter 期待每欄額外延長（毫秒） */
-  anticipationExtraMs: number;
+  /** Scatter 期待欄停輪總延長（含減速段；毫秒） */
+  anticipationMs: number;
+  /** Scatter 期待落空熄框後到接棒的空檔（毫秒） */
+  anticipationGapMs: number;
   /** 逐線輪播每線跑分（毫秒） */
   lineWinCountMs: number;
   /** 逐線輪播線間停頓（毫秒） */
@@ -54,8 +56,8 @@ export interface SpeedProfile {
  * - 一般：既有基準時序；起轉／停輪錯開 150ms。
  * - 快／急速：錯開歸零（五欄同時起停）；輪帶加速；最短轉動依 sample 比例縮短
  *   （500/380/220 → 本作 700/530/310）；停輪動畫依 sample 三段 endDuration 比例縮短；
- *   其餘演出與等待依整體播放倍率 [1, 2, 3] 縮短、不跳過（期待延長除外，sample 無此機制，
- *   本作依停輪動畫檔位縮短）；免費局間隔對齊 sample fgDelay [500, 300, 150]。
+ *   其餘演出與等待依整體播放倍率 [1, 2, 3] 縮短、不跳過（期待欄停輪總延長與空檔由
+ *   最終版規格固定為 900/500/200 與 150/90/40）；免費局間隔對齊 sample fgDelay [500, 300, 150]。
  */
 export const SPEED_PROFILES: readonly SpeedProfile[] = [
   {
@@ -66,7 +68,8 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     stopAnimMs: 300,
     quickStopMs: 120,
     quickStopStaggerMs: 35,
-    anticipationExtraMs: 300,
+    anticipationMs: 900,
+    anticipationGapMs: 150,
     lineWinCountMs: 600,
     lineWinGapMs: 80,
     moneyFlyMs: 260,
@@ -88,7 +91,8 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     stopAnimMs: 220,
     quickStopMs: 100,
     quickStopStaggerMs: 0,
-    anticipationExtraMs: 220,
+    anticipationMs: 500,
+    anticipationGapMs: 90,
     lineWinCountMs: 300,
     lineWinGapMs: 40,
     moneyFlyMs: 130,
@@ -110,7 +114,8 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     stopAnimMs: 100,
     quickStopMs: 80,
     quickStopStaggerMs: 0,
-    anticipationExtraMs: 100,
+    anticipationMs: 200,
+    anticipationGapMs: 40,
     lineWinCountMs: 200,
     lineWinGapMs: 27,
     moneyFlyMs: 87,
