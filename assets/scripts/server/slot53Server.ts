@@ -40,6 +40,7 @@ export class Slot53Server implements Slot53Backend {
   private debugMode: boolean;
   private delayMinMs: number;
   private delayMaxMs: number;
+  private pendingDelays = new Set<() => void>();
 
   constructor(options: Slot53ServerOptions = {}) {
     this.rng = new Rng(options.seed ?? defaultSeed());
@@ -199,6 +200,13 @@ export class Slot53Server implements Slot53Backend {
     };
   }
 
+  /** 急停用：立即結束目前模擬中的回應延遲（沒有 pending 時無事發生） */
+  hurryDelay(): void {
+    for (const finish of Array.from(this.pendingDelays)) {
+      finish();
+    }
+  }
+
   private waitDelay(): Promise<void> {
     const min = Math.min(this.delayMinMs, this.delayMaxMs);
     const max = Math.max(this.delayMinMs, this.delayMaxMs);
@@ -208,7 +216,21 @@ export class Slot53Server implements Slot53Backend {
       return Promise.resolve();
     }
     return new Promise((resolve) => {
-      setTimeout(resolve, ms);
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const finish = (): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (timer !== null) {
+          clearTimeout(timer);
+        }
+        this.pendingDelays.delete(finish);
+        resolve();
+      };
+      timer = setTimeout(finish, ms);
+      this.pendingDelays.add(finish);
     });
   }
 }

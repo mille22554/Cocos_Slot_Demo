@@ -336,3 +336,14 @@ test('預設模擬延遲介於 150–400ms，Promise 回傳', async () => {
   const elapsed = Date.now() - start;
   assert.ok(elapsed >= 140 && elapsed <= 1000, `延遲 ${elapsed}ms 應在合理範圍（約 150–400ms）`);
 });
+
+test('急停加速：hurryDelay 立即結束模擬延遲並回傳正常結果', async () => {
+  const server = new Slot53Server({ seed: 1, delayMinMs: 1500, delayMaxMs: 1500 });
+  const start = Date.now();
+  const pending = server.spin({ bet: 50 });
+  server.hurryDelay();
+  const result = await pending;
+  const elapsed = Date.now() - start;
+  assert.ok(elapsed < 1000, `hurryDelay 應立即結束延遲（實際 ${elapsed}ms）`);
+  assertWinConsistent(result);
+});

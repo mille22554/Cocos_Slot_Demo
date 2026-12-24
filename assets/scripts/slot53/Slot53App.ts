@@ -70,6 +70,8 @@ const STATE_TRANSITIONS: Partial<Record<AppState, readonly AppState[]>> = {
 };
 
 const DEBUG_SCENARIOS: readonly DebugScenario[] = ['trigger-free', 'big-win', 'wild-collect', 'retrigger'];
+// 急停／跳過後的短暫輸入防護：避免連點第二下在回到 IDLE 後誤觸下一轉或重複觸發
+const ACTION_GUARD_MS = 300;
 
 @ccclass('Slot53App')
 export class Slot53App extends Component {
@@ -117,6 +119,8 @@ export class Slot53App extends Component {
   private quickStopRequested = false;
   private quickStopPromise: Promise<void> | null = null;
   private skipRequested = false;
+  /** 連點防護截止時間（Date.now 毫秒） */
+  private actionGuardUntil = 0;
   private activeTimed: TimedTask | null = null;
   private toastHideAt = 0;
   private bannerMask: Node | null = null;
@@ -272,7 +276,7 @@ export class Slot53App extends Component {
   }
 
   private handleStartPress(): void {
-    if (this.helpOverlay?.isOpen()) {
+    if (this.helpOverlay?.isOpen() || this.isActionGuarded()) {
       return;
     }
     if (this.stateMachine.getState() === 'IDLE') {
@@ -282,8 +286,12 @@ export class Slot53App extends Component {
     }
   }
 
+  private isActionGuarded(): boolean {
+    return Date.now() < this.actionGuardUntil;
+  }
+
   private requestSkip(): void {
-    if (this.helpOverlay?.isOpen()) {
+    if (this.helpOverlay?.isOpen() || this.isActionGuarded()) {
       return;
     }
     const state = this.stateMachine.getState();
@@ -293,14 +301,20 @@ export class Slot53App extends Component {
     }
     if (state === 'REQUESTING' || state === 'SPINNING') {
       this.quickStopRequested = true;
+      this.actionGuardUntil = Date.now() + ACTION_GUARD_MS;
+      if (state === 'REQUESTING') {
+        // 還在等假後端延遲：直接加速回應，讓急停不用等完 150–400ms
+        this.server.hurryDelay();
+      }
       this.finishActiveTimed();
       if (state === 'SPINNING' && this.pendingResult) {
-        // 立即轉為短時收輪動畫（若在正常停輪中則加速既有欄位）
+        // 結果已到：立即落位到最終盤面
         void this.startQuickStop(this.pendingResult.grid, this.pendingBet);
       }
       return;
     }
     this.skipRequested = true;
+    this.actionGuardUntil = Date.now() + ACTION_GUARD_MS;
     this.finishActiveTimed();
   }
 

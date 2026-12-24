@@ -1575,6 +1575,18 @@ check(
   !appSrc.includes('setAnticipation') && !appSrc.includes('anticipationExtraMs'),
   'Slot53App 不得殘留舊多位元期待框 API 或 anticipationExtraMs',
 );
+check(
+  appSrc.includes('hurryDelay()') &&
+    appSrc.includes('actionGuardUntil') &&
+    appSrc.includes('isActionGuarded()') &&
+    appSrc.includes('ACTION_GUARD_MS'),
+  'Slot53App 急停需加速假後端延遲（hurryDelay）並加入連點防護（避免第二下誤觸下一轉）',
+);
+const serverSrcForQuick = readFileSync(join(ASSETS, 'scripts', 'server', 'slot53Server.ts'), 'utf8');
+check(
+  serverSrcForQuick.includes('hurryDelay()') && serverSrcForQuick.includes('pendingDelays'),
+  'Slot53Server 需提供 hurryDelay 立即結束 pending 模擬延遲',
+);
 check(!appSrc.includes('setGrid(result.grid'), 'Slot53App 停輪後不可再 setGrid 替換可見符號（輪帶需自行停在 grid）');
 check(
   appSrc.includes('autoNextSpinGapMs') &&
