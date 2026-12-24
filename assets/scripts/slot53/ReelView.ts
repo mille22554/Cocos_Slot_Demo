@@ -41,9 +41,7 @@ const FX_CHANNEL_HALF_W = 66; // 光幕半寬（總寬 132 < 欄寬 150）
 const FX_CURTAIN_HALF_H = 225; // 光幕半高（466 內縮上下各 8）
 const FX_RAIL_OFFSET = REEL_CELL_SIZE / 2 + REEL_CELL_GAP / 2; // 79：靠欄間縫隙
 const FX_RAIL_HALF_H = 214; // 軌道上下端點
-const FX_RAIL_EDGE_LIMIT = FX_GRID_HALF_W - 5; // 386：外側軌不超出盤面
-const FX_RAIL_CORNER_ZONE = 48; // 第 5 欄右軌順圓角內縮區
-const FX_RAIL_CORNER_INSET = 12; // 圓角內縮最大量
+const FX_RAIL_EDGE_LIMIT = FX_GRID_HALF_W - 10; // 381：外側軌維持全程直線並收在盤面內緣（含 20px 彗星寬）
 const FX_PORT_Y = 220; // 上下投射光口中心（含光暈仍在 233 內）
 const FX_ARC_BODY_RADIUS = 62; // 引力連線起點在 SCATTER 本體外（0.78 縮圖視覺半徑約 53px）
 const FX_ARC_SEGMENTS = 10; // 每條弧線分母段數
@@ -660,24 +658,15 @@ export class ReelView extends Component {
     return (col - (BOARD_COLUMNS - 1) / 2) * REEL_PITCH;
   }
 
-  private fxRailX(col: number, side: 'left' | 'right', y: number): number {
+  private fxRailX(col: number, side: 'left' | 'right'): number {
     let x = this.fxColumnCenter(col) + (side === 'left' ? -FX_RAIL_OFFSET : FX_RAIL_OFFSET);
-    x = Math.max(-FX_RAIL_EDGE_LIMIT, Math.min(FX_RAIL_EDGE_LIMIT, x));
-    if (col === BOARD_COLUMNS - 1 && side === 'right') {
-      const cornerStart = FX_GRID_HALF_H - FX_RAIL_CORNER_ZONE;
-      const over = Math.max(0, Math.abs(y) - cornerStart);
-      if (over > 0) {
-        const t = Math.min(1, over / FX_RAIL_CORNER_ZONE);
-        const smooth = t * t * (3 - 2 * t);
-        x -= FX_RAIL_CORNER_INSET * smooth;
-      }
-    }
-    return x;
+    // 外側軌（含第 5 欄右軌）全程直線，不隨角落內縮；僅限制在盤面內緣
+    return Math.max(-FX_RAIL_EDGE_LIMIT, Math.min(FX_RAIL_EDGE_LIMIT, x));
   }
 
   private fxRailPoint(col: number, side: 'left' | 'right', t: number): FxPoint {
     const y = FX_RAIL_HALF_H - t * FX_RAIL_HALF_H * 2;
-    return { x: this.fxRailX(col, side, y), y };
+    return { x: this.fxRailX(col, side), y };
   }
 
   private updateFxCurtain(alpha: number, col: number): void {
@@ -810,7 +799,7 @@ export class ReelView extends Component {
     for (const src of scatters) {
       const side: 'left' | 'right' = src.x < focusX ? 'left' : 'right';
       const targetY = Math.max(-FX_RAIL_HALF_H + 16, Math.min(FX_RAIL_HALF_H - 16, src.y));
-      const target: FxPoint = { x: this.fxRailX(focusCol, side, targetY), y: targetY };
+      const target: FxPoint = { x: this.fxRailX(focusCol, side), y: targetY };
       const pts = this.buildFxArcPoints(src, target, scatters);
       if (!pts) {
         continue;

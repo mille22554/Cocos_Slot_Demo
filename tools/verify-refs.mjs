@@ -1517,10 +1517,11 @@ if (sceneDoc) {
       reelSrc.includes('fxCometPurpleFrame') &&
       reelSrc.includes('fxParticlePurpleFrame') &&
       reelSrc.includes('fxWarmFlashFrame') &&
-      reelSrc.includes('FX_RAIL_CORNER_ZONE') &&
-      reelSrc.includes('FX_RAIL_CORNER_INSET') &&
-      reelSrc.includes("col === BOARD_COLUMNS - 1 && side === 'right'"),
-    '最後欄強階需切換青白+電紫 PNG 並保留第 5 欄右軌圓角內縮；成功使用暖金 PNG 閃光',
+      reelSrc.includes('FX_RAIL_EDGE_LIMIT') &&
+      !reelSrc.includes('FX_RAIL_CORNER_ZONE') &&
+      !reelSrc.includes('FX_RAIL_CORNER_INSET') &&
+      reelSrc.includes('FX_GRID_HALF_W - 10'),
+    '最後欄強階需切換青白+電紫 PNG；雙軌（含第 5 欄右軌）全程直線不內縮，僅限制在盤面內緣；成功使用暖金 PNG 閃光',
   );
   for (const fxName of [
     'fx_curtain',
