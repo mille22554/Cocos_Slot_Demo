@@ -20,6 +20,10 @@ export interface SpeedProfile {
   minSpinMs: number;
   /** 單欄停輪動畫（毫秒） */
   stopAnimMs: number;
+  /** 急停單欄短時收尾動畫（毫秒） */
+  quickStopMs: number;
+  /** 急停逐欄錯開（毫秒；一般有短錯開、快／急速 0 同時收） */
+  quickStopStaggerMs: number;
   /** Scatter 期待每欄額外延長（毫秒） */
   anticipationExtraMs: number;
   /** 逐線輪播每線跑分（毫秒） */
@@ -60,6 +64,8 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     stopStaggerMs: 150,
     minSpinMs: 700,
     stopAnimMs: 300,
+    quickStopMs: 120,
+    quickStopStaggerMs: 35,
     anticipationExtraMs: 300,
     lineWinCountMs: 600,
     lineWinGapMs: 80,
@@ -80,6 +86,8 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     stopStaggerMs: 0,
     minSpinMs: 530,
     stopAnimMs: 220,
+    quickStopMs: 100,
+    quickStopStaggerMs: 0,
     anticipationExtraMs: 220,
     lineWinCountMs: 300,
     lineWinGapMs: 40,
@@ -100,6 +108,8 @@ export const SPEED_PROFILES: readonly SpeedProfile[] = [
     stopStaggerMs: 0,
     minSpinMs: 310,
     stopAnimMs: 100,
+    quickStopMs: 80,
+    quickStopStaggerMs: 0,
     anticipationExtraMs: 100,
     lineWinCountMs: 200,
     lineWinGapMs: 27,

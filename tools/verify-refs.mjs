@@ -1523,6 +1523,18 @@ check(
   controlSrc.includes("'停止自動'") && controlSrc.includes("'自動'"),
   'ControlBar 自動鈕文字需顯示 自動／停止自動',
 );
+const reelQuickSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
+check(
+  appSrc.includes('startQuickStop') && appSrc.includes('quickStopMs') && appSrc.includes('quickStopStaggerMs'),
+  'Slot53App 急停需使用 speedTiers 的短時收輪參數（不再直接瞬移）',
+);
+check(
+  reelQuickSrc.includes('QUICK_STOP_EXTRA_TURNS') &&
+    reelQuickSrc.includes('QUICK_STOP_BOUNCE') &&
+    reelQuickSrc.includes('quickPending') &&
+    !/skipToResult\\([^)]*\\)\\s*\\{\\s*\\n\\s*if \\(!this\\.ensureBuilt\\(\\)\\) \\{\\s*\\n\\s*return;\\s*\\n\\s*\\}\\s*\\n\\s*this\\.setAnticipation\\(\\[\\], false\\);\\s*\\n\\s*for \\(let col = 0; col < BOARD_COLUMNS; col \\+= 1\\) \\{\\s*\\n\\s*this\\.snapColumn/.test(reelQuickSrc),
+  'ReelView 急停需播放短程收尾動畫與逐欄錯開（snapColumn 僅為 fallback）',
+);
 const reelSrcForStrip = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
 check(reelSrcForStrip.includes('planStop(') && reelSrcForStrip.includes('quickStopPlan('), 'ReelView 停輪與快速停輪需使用 reelStrip 位置映射');
 for (const name of readdirSync(join(ASSETS, 'scripts', 'server'))) {

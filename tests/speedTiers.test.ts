@@ -30,6 +30,9 @@ test('加速三段參數：快／急速錯開歸零、各階段時長遞減且�
   // 最短轉動與停輪動畫依 sample 比例遞減
   assert.deepEqual(SPEED_PROFILES.map((p) => p.minSpinMs), [700, 530, 310]);
   assert.deepEqual(SPEED_PROFILES.map((p) => p.stopAnimMs), [300, 220, 100]);
+  // 急停：短時收尾遞減；逐欄錯開僅一般速度保留
+  assert.deepEqual(SPEED_PROFILES.map((p) => p.quickStopMs), [120, 100, 80]);
+  assert.deepEqual(SPEED_PROFILES.map((p) => p.quickStopStaggerMs), [35, 0, 0]);
   // 免費局間隔對齊 sample fgDelay 三段表
   assert.deepEqual(SPEED_PROFILES.map((p) => p.freeGameGapMs), [500, 300, 150]);
   // 自動模式下一局間隔依速度檔位遞減
@@ -39,6 +42,7 @@ test('加速三段參數：快／急速錯開歸零、各階段時長遞減且�
   const timedKeys = [
     'minSpinMs',
     'stopAnimMs',
+    'quickStopMs',
     'anticipationExtraMs',
     'lineWinCountMs',
     'lineWinGapMs',

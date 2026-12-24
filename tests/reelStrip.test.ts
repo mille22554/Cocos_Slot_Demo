@@ -70,6 +70,36 @@ test('停輪位置映射：多種 scroll 與盤面下，停輪後可見 3 格等
   }
 });
 
+test('急停短程映射：extraTurns=2 仍能在短距離內對齊 grid', () => {
+  const QUICK_EXTRA_TURNS = 2;
+  for (let seed = 0; seed < 5; seed += 1) {
+    const grid = makeGrid(seed);
+    for (const scroll of [0, 79, 157, 158, 159, 500, 2399.5]) {
+      for (let col = 0; col < grid.length; col += 1) {
+        const state = createStripState(STRIP_LENGTH);
+        advanceStrip(state, scroll + col * 37, PITCH, STRIP_LENGTH, OFFSCREEN_LIMIT);
+        const beforeScroll = state.scroll;
+        const plan = planStop(state, PITCH, STRIP_LENGTH, QUICK_EXTRA_TURNS, OFFSCREEN_LIMIT, VISIBLE);
+        const delta = plan.targetScroll - beforeScroll;
+        assert.ok(delta > 0, '急停目標 scroll 應大於目前 scroll');
+        assert.ok(delta >= PITCH - 1e-6 && delta <= 2 * PITCH + 1e-6, `急停距離約 1～2 格（實際 ${delta}）`);
+        const cellByIndex: (Cell | null)[] = new Array<Cell | null>(STRIP_LENGTH).fill(null);
+        for (let i = 0; i < STRIP_LENGTH; i += 1) {
+          const row = plan.finalRows[i];
+          if (row >= 0) {
+            cellByIndex[i] = grid[col][row];
+          }
+        }
+        assert.deepEqual(
+          visibleCellsAtScroll(plan.indices, plan.targetScroll, PITCH, VISIBLE, cellByIndex),
+          grid[col],
+          `col ${col} 急停後可見 3 格應等於 grid`,
+        );
+      }
+    }
+  }
+});
+
 test('快速停輪：可見 3 格直接等於 grid（不靠事後替換）', () => {
   for (let seed = 0; seed < 5; seed += 1) {
     const grid = makeGrid(seed);

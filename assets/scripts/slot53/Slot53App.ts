@@ -110,6 +110,7 @@ export class Slot53App extends Component {
   private pendingResult: SpinResult | null = null;
   private pendingBet = 0;
   private quickStopRequested = false;
+  private quickStopPromise: Promise<void> | null = null;
   private skipRequested = false;
   private activeTimed: TimedTask | null = null;
   private toastHideAt = 0;
@@ -274,7 +275,8 @@ export class Slot53App extends Component {
       this.quickStopRequested = true;
       this.finishActiveTimed();
       if (state === 'SPINNING' && this.pendingResult) {
-        this.reelView?.skipToResult(this.pendingResult.grid, this.pendingBet);
+        // 立即轉為短時收輪動畫（若在正常停輪中則加速既有欄位）
+        void this.startQuickStop(this.pendingResult.grid, this.pendingBet);
       }
       return;
     }
@@ -392,6 +394,7 @@ export class Slot53App extends Component {
     this.reelView?.clearHighlights();
     this.reelView?.setAnticipation([], false);
     this.quickStopRequested = false;
+    this.quickStopPromise = null;
     this.skipRequested = false;
     this.pendingResult = null;
     this.pendingBet = betForRequest;
@@ -445,16 +448,20 @@ export class Slot53App extends Component {
       await this.runTimed(minSpin - elapsed, () => {}, true);
     }
     if (this.quickStopRequested) {
-      this.reelView?.skipToResult(result.grid, betForRequest);
+      await this.startQuickStop(result.grid, betForRequest);
     } else {
       await this.stopColumnsSequentially(result.grid, betForRequest);
+      if (this.quickStopRequested) {
+        await this.startQuickStop(result.grid, betForRequest);
+      }
     }
     this.reelView?.setAnticipation([], false);
     // 停輪動畫結束時可見 3 格已是後端 grid；不可再 setGrid 替換可見符號
     this.lastGrid = result.grid;
 
-    // 快速停輪只縮短轉動；進入報獎前必須清掉，否則後續 runTimed 會被立刻跳過
+    // 急停只縮短轉動；進入報獎前必須清掉，否則後續 runTimed 會被立刻跳過
     this.quickStopRequested = false;
+    this.quickStopPromise = null;
     this.transition('PRESENTING_WIN');
     this.skipRequested = false;
     await this.presentSpinResult(result, betForRequest);
@@ -470,12 +477,8 @@ export class Slot53App extends Component {
     const stopPromises: Promise<void>[] = [];
     const profile = this.speedProfile;
     const stopDuration = profile.stopAnimMs;
-    const skipToResultNow = (): void => {
-      this.reelView?.skipToResult(grid, bet);
-    };
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       if (this.quickStopRequested) {
-        skipToResultNow();
         break;
       }
       // 逐欄停輪間隔 150ms；期待中的後續欄位每欄再延長 300ms
@@ -484,7 +487,6 @@ export class Slot53App extends Component {
         const delay = profile.stopStaggerMs + (expecting ? profile.anticipationExtraMs : 0);
         await this.runTimed(delay, () => {}, true);
         if (this.quickStopRequested) {
-          skipToResultNow();
           break;
         }
       }
@@ -506,10 +508,20 @@ export class Slot53App extends Component {
         });
       }
     }
-    if (this.quickStopRequested) {
-      skipToResultNow();
-    }
+    // 已開始的欄位由 startQuickStop 加速收尾；未開始的欄位由 quickStop 接手
     await Promise.all(stopPromises);
+  }
+
+  /** 急停短時收尾（共用同一個 Promise，重複點擊不重啟動畫） */
+  private startQuickStop(grid: Cell[][], bet: number): Promise<void> {
+    if (this.quickStopPromise) {
+      return this.quickStopPromise;
+    }
+    const profile = this.speedProfile;
+    const promise =
+      this.reelView?.skipToResult(grid, bet, profile.quickStopMs, profile.quickStopStaggerMs) ?? Promise.resolve();
+    this.quickStopPromise = promise;
+    return promise;
   }
 
   private async presentSpinResult(result: SpinResult, bet: number): Promise<void> {
