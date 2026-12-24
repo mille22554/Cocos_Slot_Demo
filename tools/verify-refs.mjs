@@ -130,6 +130,7 @@ const EXPECTED_BORDERS = {
   panel_panel: 28,
   panel_alt: 28,
   panel_frame: 44,
+  anticipation_frame: 24,
   panel_overlay: 32,
   button_normal: 24,
   button_pressed: 24,
@@ -739,7 +740,8 @@ const SCHEMAS = {
     prefabRefs: { symbolPrefab: 'Symbol' },
     nodeRefs: { columnsRoot: 'ColumnsRoot' },
     componentRefs: { symbolLibrary: 'SymbolLibrary' },
-    spriteFrameRefs: { anticipationFrame: 'panel_frame' },
+    spriteFrameRefs: { anticipationFrame: 'anticipation_frame' },
+    fontRefs: { boldFont: 'Bold' },
   },
   SymbolView: {
     componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label', specialLabel: 'cc.Label' },
@@ -1548,6 +1550,15 @@ check(
 );
 const reelSrcForStrip = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
 check(reelSrcForStrip.includes('planStop(') && reelSrcForStrip.includes('quickStopPlan('), 'ReelView 停輪與快速停輪需使用 reelStrip 位置映射');
+check(
+  reelSrcForStrip.includes('SCATTER 期待') &&
+    reelSrcForStrip.includes("getFrame('SCATTER')") &&
+    reelSrcForStrip.includes('Label.CacheMode.CHAR') &&
+    reelSrcForStrip.includes('node.setScale(0.5, 0.5, 1)') &&
+    reelSrcForStrip.includes('label.font = this.boldFont') &&
+    reelSrcForStrip.includes('label.enableOutline = true'),
+  'ReelView 期待徽章需使用 SCATTER 圖示與符合文字標準的 Bold 標籤（scale 0.5、CHAR、深色描邊、Sorting2D）',
+);
 for (const name of readdirSync(join(ASSETS, 'scripts', 'server'))) {
   if (!name.endsWith('.ts')) {
     continue;

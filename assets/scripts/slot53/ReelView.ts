@@ -4,7 +4,9 @@ import {
   _decorator,
   Color,
   Component,
+  Graphics,
   instantiate,
+  Label,
   Layers,
   Mask,
   Node,
@@ -12,6 +14,7 @@ import {
   Sorting2D,
   Sprite,
   SpriteFrame,
+  TTFFont,
   tween,
   UIOpacity,
   UITransform,
@@ -35,6 +38,7 @@ export const REEL_PITCH = REEL_CELL_SIZE + REEL_CELL_GAP;
 const ANTICIPATION_INSET_X = 4;
 const ANTICIPATION_INSET_Y = 8;
 const ANTICIPATION_MIN_OPACITY = 140;
+const ANTICIPATION_BADGE_TEXT = 'SCATTER 期待';
 const STRIP_LENGTH = 8; // 3 可見列 + 上下緩衝，物件池重用
 const OFFSCREEN_LIMIT = reelGridHeight() / 2 + REEL_CELL_SIZE / 2; // 308：格子中心超出即完全在可視區外
 const STOP_EXTRA_TURNS = 4; // 正常停輪前至少再轉 4 格，確保最終符號在可視區上方（delta > 3*pitch）
@@ -89,6 +93,7 @@ export class ReelView extends Component {
   @property(Node) columnsRoot: Node | null = null;
   @property(SymbolLibrary) symbolLibrary: SymbolLibrary | null = null;
   @property(SpriteFrame) anticipationFrame: SpriteFrame | null = null;
+  @property(TTFFont) boldFont: TTFFont | null = null;
 
   private columns: ColumnState[] = [];
   private rowViews: SymbolView[][] = [];
@@ -172,7 +177,8 @@ export class ReelView extends Component {
       sprite.type = Sprite.Type.SLICED;
       sprite.sizeMode = Sprite.SizeMode.CUSTOM;
       sprite.spriteFrame = this.anticipationFrame;
-      sprite.color = new Color(255, 209, 102, 255);
+      // 期待框 PNG 本身已是金色細框（透明中心），白色乘色維持原色
+      sprite.color = new Color(255, 255, 255, 255);
       ui.setContentSize(REEL_CELL_SIZE - ANTICIPATION_INSET_X * 2, reelGridHeight() - ANTICIPATION_INSET_Y * 2);
       const opacity = frame.addComponent(UIOpacity);
       opacity.opacity = 255;
@@ -180,6 +186,7 @@ export class ReelView extends Component {
       sorting.sortingLayer = 0;
       sorting.sortingOrder = 270;
       frame.active = false;
+      frame.addChild(this.createAnticipationBadge());
       effects.addChild(frame);
       this.anticipationFrames.push(frame);
       this.anticipationOpacities.push(opacity);
@@ -433,7 +440,88 @@ export class ReelView extends Component {
     };
   }
 
-  /** Scatter 期待演出：指定欄顯示閃爍框（特效層，不在 Mask 下） */
+  /** 期待徽章：透明金框內上方一個小藥丸（SCATTER 圖示＋「SCATTER 期待」），跟框同步脈動 */
+  private createAnticipationBadge(): Node {
+    const badge = new Node('AnticipationBadge');
+    badge.layer = Layers.Enum.UI_2D;
+    const ui = badge.addComponent(UITransform);
+    ui.setContentSize(130, 26);
+    ui.setAnchorPoint(0.5, 0.5);
+    badge.setPosition(0, 208, 0);
+    badge.addChild(this.createBadgeBackground());
+    badge.addChild(this.createBadgeIcon());
+    badge.addChild(this.createBadgeLabel());
+    return badge;
+  }
+
+  private createBadgeBackground(): Node {
+    const node = new Node('BadgeBg');
+    node.layer = Layers.Enum.UI_2D;
+    const ui = node.addComponent(UITransform);
+    ui.setContentSize(130, 26);
+    ui.setAnchorPoint(0.5, 0.5);
+    const graphics = node.addComponent(Graphics);
+    graphics.fillColor = new Color(16, 22, 46, 235);
+    graphics.strokeColor = new Color(51, 64, 110, 255);
+    graphics.lineWidth = 2;
+    graphics.roundRect(-65, -13, 130, 26, 8);
+    graphics.fill();
+    graphics.stroke();
+    const sorting = node.addComponent(Sorting2D);
+    sorting.sortingLayer = 0;
+    sorting.sortingOrder = 272;
+    return node;
+  }
+
+  private createBadgeIcon(): Node {
+    const node = new Node('BadgeIcon');
+    node.layer = Layers.Enum.UI_2D;
+    const ui = node.addComponent(UITransform);
+    ui.setContentSize(18, 18);
+    ui.setAnchorPoint(0.5, 0.5);
+    node.setPosition(-50, 0, 0);
+    const sprite = node.addComponent(Sprite);
+    sprite.type = Sprite.Type.SIMPLE;
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    sprite.spriteFrame = this.symbolLibrary?.getFrame('SCATTER') ?? null;
+    const sorting = node.addComponent(Sorting2D);
+    sorting.sortingLayer = 0;
+    sorting.sortingOrder = 273;
+    return node;
+  }
+
+  private createBadgeLabel(): Node {
+    const node = new Node('BadgeLabel');
+    node.layer = Layers.Enum.UI_2D;
+    const ui = node.addComponent(UITransform);
+    ui.setContentSize(96 * 2, 20 * 2);
+    ui.setAnchorPoint(0.5, 0.5);
+    node.setPosition(11, 0, 0);
+    node.setScale(0.5, 0.5, 1);
+    const label = node.addComponent(Label);
+    label.string = ANTICIPATION_BADGE_TEXT;
+    label.fontSize = 13 * 2;
+    label.lineHeight = 16 * 2;
+    label.color = new Color(222, 185, 105, 255);
+    label.horizontalAlign = Label.HorizontalAlign.LEFT;
+    label.verticalAlign = Label.VerticalAlign.CENTER;
+    label.overflow = Label.Overflow.SHRINK;
+    label.enableWrapText = false;
+    label.cacheMode = Label.CacheMode.CHAR;
+    label.isBold = false;
+    if (this.boldFont) {
+      label.font = this.boldFont;
+    }
+    label.enableOutline = true;
+    label.outlineColor = new Color(5, 8, 24, 255);
+    label.outlineWidth = 4;
+    const sorting = node.addComponent(Sorting2D);
+    sorting.sortingLayer = 0;
+    sorting.sortingOrder = 274;
+    return node;
+  }
+
+  /** Scatter 期待演出：指定欄顯示透明金框＋SCATTER 期待徽章（特效層，不在 Mask 下） */
   setAnticipation(cols: number[], on: boolean): void {
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       const frame = this.anticipationFrames[col];

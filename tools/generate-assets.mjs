@@ -764,6 +764,15 @@ makeFlatPanel('panel_overlay.png', 96, UI_RADIUS, UI_COLORS.panel, UI_COLORS.bor
 // 盤面框：3px 金色細框，深藍底，不做粗金框與漸層
 makeFlatPanel('panel_frame.png', 128, UI_RADIUS, UI_COLORS.bg, UI_COLORS.accent, 3);
 
+// Scatter 期待框：透明中心＋3px 金色細框（9-slice），不遮暗期待欄的滾動符號
+function buildAnticipationFrame() {
+  const size = 96;
+  const canvas = createCanvas(size, size);
+  strokeRoundRect(canvas, 4, 4, size - 8, size - 8, UI_RADIUS, 3, hex(UI_COLORS.accent));
+  savePng(canvas, join(UI_DIR, 'anticipation_frame.png'));
+}
+buildAnticipationFrame();
+
 function makeFlatButton(fileName, fill, border) {
   const size = 96;
   const canvas = createCanvas(size, size);

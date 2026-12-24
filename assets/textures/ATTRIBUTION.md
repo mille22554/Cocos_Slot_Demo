@@ -28,6 +28,7 @@
 | `ui/panel_panel.png` | 96×96 | 主要面板（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/panel_alt.png` | 96×96 | 次面板／卡片（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/panel_frame.png` | 128×128 | 機台外框（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
+| `ui/anticipation_frame.png` | 96×96 | SCATTER 期待框（透明中心＋3px 金框，9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/panel_overlay.png` | 96×96 | 說明彈窗面板（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/button_normal.png` | 96×96 | 一般按鈕 normal（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |
 | `ui/button_pressed.png` | 96×96 | 一般按鈕 pressed（9-slice） | 本專案自製（`tools/generate-assets.mjs`） | 本專案原創 |

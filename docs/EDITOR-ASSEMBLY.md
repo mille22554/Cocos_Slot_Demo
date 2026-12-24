@@ -45,6 +45,7 @@
 | `panel_panel.png` | 96×96 | 28 / 28 / 28 / 28 | SLICED |
 | `panel_alt.png` | 96×96 | 28 / 28 / 28 / 28 | SLICED |
 | `panel_frame.png` | 128×128 | 44 / 44 / 44 / 44 | SLICED |
+| `anticipation_frame.png` | 96×96 | 24 / 24 / 24 / 24 | SLICED（透明中心金框） |
 | `panel_overlay.png` | 96×96 | 32 / 32 / 32 / 32 | SLICED |
 | `button_normal.png` | 96×96 | 24 / 24 / 24 / 24 | SLICED |
 | `button_pressed.png` | 96×96 | 24 / 24 / 24 / 24 | SLICED |
@@ -259,7 +260,7 @@
 | `Background` | 節點 + `Sprite` | Sprite | 1280×720 | (0, 0) | `bg_stars.png`；SIMPLE、CUSTOM（放在最前面、所有 UI 之下） |
 | `TopBar` | 節點（內容同 TopBar.prefab） | TopBar | 1280×76 | (0, 322) | 根節點位置 |
 | `ReelFrame` | 節點 + `Sprite` | Sprite | 818×502 | (-142, 17) | `panel_frame.png`；SLICED、CUSTOM（Border 44） |
-| `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary`；`anticipationFrame` = `panel_frame.png` SpriteFrame（步驟 3.5 後不再有 `highlightFrame`） |
+| `ReelView` | 節點 + `ReelView` | ReelView | 782×466 | (-142, 17) | `symbolPrefab` = `Symbol.prefab`；`columnsRoot` = 子節點 `ColumnsRoot`；`symbolLibrary` = Canvas 的 `SymbolLibrary`；`anticipationFrame` = `anticipation_frame.png` SpriteFrame（透明中心金框）；`boldFont` = `NotoSansTC-Bold.ttf`（期待徽章文字用） |
 | `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態建立 5 欄符號帶（每欄 8 個 Symbol 物件池 + Mask 裁切）與 Mask 外的 `Effects` 特效層（5 個內縮期待框；中獎無框改符號脈動＋壓暗） |
 | `LineWinLabel` | `Label` | Label | 700×28 | (-142, -236) | 中獎線／本局贏分文字；字級 20、Line Height 24、顏色 `#FFD166`、粗體、**Active false（預設隱藏）** |
 | `Sidebar` | 空 Node | 無 | 260×502 | (486, 17) | 右側欄容器 |
@@ -334,7 +335,8 @@
 | `symbolPrefab` | `Symbol.prefab` |
 | `columnsRoot` | `ReelView/ColumnsRoot`（Node） |
 | `symbolLibrary` | Canvas 的 `SymbolLibrary` 元件（未指派時 Slot53App 也會在 onLoad 自動補上） |
-| `anticipationFrame` | `assets/textures/slot53/ui/panel_frame.png` 的 SpriteFrame（Scatter 期待框，142×450 內縮在欄位內） |
+| `anticipationFrame` | `assets/textures/slot53/ui/anticipation_frame.png` 的 SpriteFrame（透明中心金框，142×450 內縮在欄位內；上方內建「SCATTER 期待」徽章） |
+| `boldFont` | `assets/fonts/NotoSansTC-Bold.ttf`（期待徽章「SCATTER 期待」文字用） |
 
 6. `Ctrl+S` 儲存場景。專案設定的起始場景可設為 `assets/scenes/Slot53.scene`（或直接開此場景點 Play）。
 
