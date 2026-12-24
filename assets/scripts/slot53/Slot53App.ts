@@ -35,8 +35,10 @@ import type { SpeedProfile, SpeedTier } from '../common/speedTiers';
 import { formatAmount } from '../common/uiKit';
 import { StateMachine } from '../common/stateMachine';
 import { Slot53Server } from '../server/slot53Server';
+import { defaultSeed } from '../server/rng';
 import type { Cell, DebugScenario, SpinResult } from '../server/types';
 import { ControlBar } from './ControlBar';
+import { DebugPanel } from './DebugPanel';
 import { FreeGamePanel } from './FreeGamePanel';
 import { HelpOverlay } from './HelpOverlay';
 import { ReelView } from './ReelView';
@@ -105,6 +107,8 @@ export class Slot53App extends Component {
   private lastMultiplierShown = 1;
   private lastGrid: Cell[][] = [];
   private debugScenarios: DebugScenario[] = [];
+  private debugSeed = 0;
+  private debugPanel: DebugPanel | null = null;
 
   private spinStartTime = 0;
   private pendingResult: SpinResult | null = null;
@@ -127,15 +131,25 @@ export class Slot53App extends Component {
     view.setDesignResolutionSize(DESIGN_WIDTH, DESIGN_HEIGHT, ResolutionPolicy.SHOW_ALL);
 
     const params = this.readQueryParams();
-    const seed = params.seed !== undefined ? Number(params.seed) : undefined;
+    const seedParam = params.seed !== undefined ? Number(params.seed) : NaN;
+    const initialSeed = Number.isFinite(seedParam) ? seedParam : defaultSeed();
+    this.debugSeed = initialSeed;
     const initialBalance = params.balance !== undefined ? Number(params.balance) : undefined;
     const scenarioRaw = params.scenario ? params.scenario.split(',').map((s) => s.trim()).filter(Boolean) : [];
     this.debugScenarios = scenarioRaw.filter((s): s is DebugScenario => (DEBUG_SCENARIOS as readonly string[]).includes(s));
+    const debugParam = params.debug;
+    const debugRequested = debugParam === '1' || debugParam === 'true' || debugParam === '';
+    const debugOff = debugParam === '0' || debugParam === 'false';
+    const env = globalThis as { location?: { hostname?: string }; CC_EDITOR?: boolean };
+    const host = env.location?.hostname ?? '';
+    const localPreview = host === 'localhost' || host === '127.0.0.1' || host === '::1' || env.CC_EDITOR === true;
+    const showDebugPanel = debugRequested || (!debugOff && localPreview);
+    const debugModeEnabled = showDebugPanel || this.debugScenarios.length > 0;
 
     this.server = new Slot53Server({
-      seed: typeof seed === 'number' && Number.isFinite(seed) ? seed : undefined,
+      seed: initialSeed,
       initialBalance: typeof initialBalance === 'number' && Number.isFinite(initialBalance) ? initialBalance : undefined,
-      debugMode: this.debugScenarios.length > 0,
+      debugMode: debugModeEnabled,
     });
     const snapshot = this.server.getSnapshot();
     this.knownBalance = snapshot.balance;
@@ -194,6 +208,9 @@ export class Slot53App extends Component {
 
     this.applyStateUi('IDLE');
     this.syncBet();
+    if (showDebugPanel) {
+      this.createDebugPanel();
+    }
   }
 
   onDestroy(): void {
@@ -201,6 +218,8 @@ export class Slot53App extends Component {
     this.skipCatcher?.off(Node.EventType.TOUCH_END, this.onSkipTouch, this);
     this.bannerOverlay?.off(Node.EventType.TOUCH_END, this.onSkipTouch, this);
     this.bannerMask?.off(Node.EventType.TOUCH_END, this.onSkipTouch, this);
+    this.debugPanel?.destroy();
+    this.debugPanel = null;
   }
 
   update(dt: number): void {
@@ -1029,6 +1048,65 @@ export class Slot53App extends Component {
   private cancelAutoWait(): void {
     this.autoWaitPending = false;
     this.autoWaitRemainingMs = 0;
+  }
+
+  private createDebugPanel(): void {
+    this.debugPanel = new DebugPanel({
+      getSnapshot: () => ({
+        state: this.stateMachine.getState(),
+        balance: this.knownBalance,
+        bet: this.displayBet,
+        seed: this.debugSeed,
+        speedTier: this.liveSpeedTier,
+        autoActive: this.autoActive,
+        freeGameActive: this.freeGameActive,
+        queue: [...this.debugScenarios],
+      }),
+      setSeed: (value) => this.debugSetSeed(value),
+      queueScenario: (scenario) => {
+        this.debugScenarios.push(scenario);
+      },
+      removeScenario: (index) => {
+        if (index >= 0 && index < this.debugScenarios.length) {
+          this.debugScenarios.splice(index, 1);
+        }
+      },
+      clearScenarios: () => {
+        this.debugScenarios = [];
+      },
+      addCredits: (amount) => {
+        void this.debugAddCredits(amount);
+      },
+      setSpeedTier: (tier) => this.controlBar?.setSpeedTier(tier),
+      toggleAuto: () => this.handleAutoPress(),
+    });
+  }
+
+  private debugSetSeed(seedValue: number): void {
+    if (this.stateMachine.getState() !== 'IDLE') {
+      this.showToast('請待本局結束再套用種子');
+      return;
+    }
+    const normalized = seedValue >>> 0;
+    this.debugSeed = normalized;
+    this.server.setSeed(normalized);
+    this.showToast(`已套用種子 ${normalized}`);
+  }
+
+  private async debugAddCredits(amount: number): Promise<void> {
+    if (this.stateMachine.getState() !== 'IDLE' || this.helpOverlay?.isOpen()) {
+      this.showToast('請待本局結束再加點');
+      return;
+    }
+    try {
+      const result = await this.server.addCredits(amount);
+      this.knownBalance = result.balance;
+      this.topBar?.setBalance(result.balance);
+      this.showToast(`已加點 +${formatAmount(amount)}`);
+      this.debugPanel?.refresh();
+    } catch (err) {
+      this.showToast(err instanceof Error ? err.message : '加點失敗');
+    }
   }
 
   /** 單局（含免費遊戲與所有橫幅）完全結束回到 IDLE 後，依目前速度檔位排下一局 */

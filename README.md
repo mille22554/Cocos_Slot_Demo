@@ -122,3 +122,4 @@ npm run simulate -- 20261224    # 指定種子
 - 點「開始」或按空白鍵：開始轉動；轉動中再按可快速停輪；演出中可跳過輪播／BIG WIN／免費提示與結算。
 - 加速三段：一般／快／急速（轉動中可切換，下一轉生效；免費遊戲逐局鎖定）；快／急速為五欄同時起停、縮短各演出與等待（不自動跳過），參數集中於 `common/speedTiers.ts`；狀態存 `localStorage`。
 - 測試用 URL 參數（不影響一般遊玩）：`?scenario=trigger-free`、`?scenario=big-win`、`?scenario=wild-collect`、`?scenario=retrigger`（可逗號串接，依序套用，例如 `?scenario=trigger-free,retrigger`）；`?seed=123` 固定種子；`?balance=10` 指定初始餘額（測試餘額不足）。
+- Debug 面板：`?debug=1`（或本機預覽）顯示右上角 DOM 浮層，可輸入固定種子、排入／移除強制情境佇列、加點（+100／+1,000／+10,000）、快速切換加速與自動模式；`?debug=0` 關閉。

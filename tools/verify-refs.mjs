@@ -1528,6 +1528,17 @@ check(
   appSrc.includes('startQuickStop') && appSrc.includes('quickStopMs') && appSrc.includes('quickStopStaggerMs'),
   'Slot53App 急停需使用 speedTiers 的短時收輪參數（不再直接瞬移）',
 );
+const debugPanelSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'DebugPanel.ts'), 'utf8');
+check(
+  appSrc.includes('new DebugPanel') &&
+    appSrc.includes('createDebugPanel') &&
+    appSrc.includes('debugMode: debugModeEnabled') &&
+    debugPanelSrc.includes('queueScenario') &&
+    debugPanelSrc.includes('addCredits') &&
+    debugPanelSrc.includes('setSpeedTier') &&
+    debugPanelSrc.includes('toggleAuto'),
+  'Slot53App 與 DebugPanel 需提供 debug 模式（固定種子、情境佇列、加點、加速／自動切換）',
+);
 check(
   reelQuickSrc.includes('QUICK_STOP_EXTRA_TURNS') &&
     reelQuickSrc.includes('QUICK_STOP_BOUNCE') &&

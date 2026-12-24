@@ -245,9 +245,15 @@ interface SpinResult {
 
 ### Debug 模式
 
-- 網址參數 `?debug=1`（或編輯器預覽時）顯示 debug 面板，一般玩家看不到。
-- 功能：固定種子輸入、強制下一局情境（觸發免費遊戲／大獎／WILD 收集／再觸發）、加點。
-- 強制情境由假後端生成對應盤面（不是前端改畫面），確保演出與判定一致。
+- 網址參數 `?debug=1`（或 `?debug`）顯示 debug 面板；`?debug=0` 強制關閉；本機（`localhost`／`127.0.0.1`／`::1`）或編輯器預覽（`CC_EDITOR`）未指定 `?debug=0` 時預設顯示。一般玩家在遠端頁面看不到。
+- 面板實作在 `assets/scripts/slot53/DebugPanel.ts`，以瀏覽器 DOM 浮層（右上角、可收合）建立，不改 prefab／scene；`Slot53App.onDestroy()` 會移除面板與計時器。
+- 功能：
+  - 顯示目前狀態：狀態機、餘額、下注、目前 seed、免費遊戲狀態、加速檔位、自動開關。
+  - 固定種子：輸入數字並套用 `server.setSeed()`（僅 IDLE 可套用，下一轉生效；狀態列顯示實際使用的 seed）。
+  - 強制下一局情境佇列：按鈕排入 `trigger-free`／`big-win`／`wild-collect`／`retrigger`，面板顯示佇列並可點擊移除或清空；`retrigger` 僅免費局有效（可先排 `trigger-free` 再排 `retrigger`）。佇列依序套用於接下來每局（含免費局），由假後端生成對應盤面，前端不改畫面。
+  - 加點：`+100`／`+1,000`／`+10,000` 呼叫 `server.addCredits()`（僅 IDLE 且說明頁關閉時可加點），同步餘額與 TopBar。
+  - 快速操作：直接切換加速檔位（一般／快／急速，仍遵守下一轉生效），以及自動模式開關（使用與 ControlBar 相同的 `handleAutoPress` 守衛）。
+- Debug 面板開啟時（或網址已帶 `scenario`）Slot53Server 以 `debugMode: true` 建立，讓面板後續排入的情境生效。
 - 用途：自己實測與展示，不用等隨機觸發。
 
 ## 狀態機
@@ -325,7 +331,8 @@ interface SpinResult {
 - **步驟 3.8**：銅礦再改為礦石塊：不規則多邊形深灰岩體（多切面、暗描邊、非全黑）、表面明亮銅橙礦脈折線（暗底描邊＋亮銅反光）與 5 顆不規則銅色礦粒鑲嵌；輪廓與金磚堆／銀錠／水晶尖簇明顯不同，壓暗仍看得見形狀與礦脈；只改銅礦，重跑 `generate-assets.mjs`／`build-atlas.mjs` 更新 PNG、manifest sha256 與圖集，賠付表小圖示自動套用。
 - **步驟 3.10**：UI 換皮（扁平單色低飽和風）：深藍底 `#10162E`、面板 `#182040`、邊框 2px `#33406E`、圓角 16、強調金 `#DEB969`；重生 `bg_stars`（純色＋少量小星點）、`panel_*`（扁平面板，`panel_frame` 3px 金色細框）、`button_*`（扁平、開始鈕金底深字、按下／停用只差明暗）、`progress_*`、`highlight_frame`；符號圖示改外部 game-icons（CC BY 3.0，Lorc／Delapouite／Willdabeast，`generate-assets.mjs` 不覆寫 symbols/）；標題位置不變；文字標準不變。星幣修正：移除 AmountBg 底襯與 `amount_bg.png`，MONEY 圖示縮小至 0.78 倍並上移、金額 Label 置於下方格子內（y=-52，不重疊），pool 重用時重設圖示 scale/位置。說明頁修正：動態文字欄寬內縮（左 266／中 276／右 420）、中右欄下方文字手動換行並加大 Label 高度，全部留在面板內、不貼邊、不切字、括號不單獨掉行；中欄 WILD／MONEY 說明段落前與右欄 Scatter 標題左側緊鄰各加 28×28 特殊符號圖示（同 SymbolLibrary SpriteFrame、sizeMode CUSTOM 先設定再指派、Sorting2D 415）。盤面符號辨識：WILD／SCATTER 圖示縮小上移（0.78 倍、y=17），下方加 `SpecialLabel` 文字「WILD」「SCATTER」（Bold 字型、深色描邊、scale 0.5／字級×2／CHAR／Sorting2D 300），其他符號維持無文字；pool 重用時重設圖示位置與標籤開關，不殘留文字。
 - **步驟 4**：自動模式＋下注區對稱修正。下注區 －鈕／下注框／＋鈕各 12px 等距、－／＋同尺寸（`verify-refs` 加間距檢查）。自動模式：自動鈕切換（文字自動／停止自動），每局完整演出結束後依 `speedTiers.autoNextSpinGapMs` 短暫間隔自動下一局；免費遊戲期間持續、結束後回基本局繼續；手動停止、餘額不足（停自動＋提示）、開啟說明頁（停自動，轉動中待本局結束後開啟）三種停止條件；自動期間鎖定下注、速度可切換下一局生效；手動開始／快速停輪／跳過演出不變，共用狀態機守衛。急停手感修正：參考 sample 的 STOPPING→END 收尾概念，急停不再 `snapColumn` 瞬移，改為短程 `planStop` 收輪（`quickStopMs` 120／100／80、`quickStopStaggerMs` 35／0／0、`easeOutBack` 小回彈）；正常停輪中的欄位從目前位置加速收尾，`REQUESTING` 按下則等回應到就收輪，`snapColumn` 僅留錯誤／初始對齊。
-- **步驟 5**：音效、加速、debug 面板、細節打磨（按鈕狀態、錯誤提示、補點）。
+- **Debug 面板（步驟 4 追加）**：`?debug=1`／本機預覽顯示 DOM 浮層（可收合）；固定種子、強制情境佇列（4 種情境、顯示／移除／清空）、加點、加速與自動快速切換；狀態即時顯示；開啟面板時 server `debugMode: true`；不改 prefab／scene。
+- **步驟 5**：音效、debug 面板其餘工具、細節打磨（按鈕狀態、錯誤提示、補點）。
 - **步驟 6**：模擬複驗（用最終種子重跑並核對目標區間）、Web 建置、README（架構說明、玩法、測試指令、模擬結果、截圖）、公開前檢查。
 
 每步完成回報：做了什麼、改了哪些檔案、測試結果、需要使用者實測的項目。未經確認不跳步合併。

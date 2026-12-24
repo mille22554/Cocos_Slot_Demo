@@ -97,6 +97,22 @@ export class ControlBar extends Component {
     return this.speedTier;
   }
 
+  /** 程控設定加速檔位（debug 面板用）；仍遵守下一轉才生效與鎖定規則 */
+  setSpeedTier(tier: SpeedTier): void {
+    this.ensureInitialized();
+    if (this.locked) {
+      return;
+    }
+    const next = normalizeSpeedTier(tier);
+    if (next === this.speedTier) {
+      return;
+    }
+    this.speedTier = next;
+    this.writeRaw(SPEED_STORAGE_KEY, String(this.speedTier));
+    this.applySpeedVisual();
+    this.handlers?.onSpeedChange?.(this.speedTier);
+  }
+
   isSoundOn(): boolean {
     return this.soundOn;
   }
@@ -177,13 +193,7 @@ export class ControlBar extends Component {
   }
 
   private toggleSpeed(): void {
-    if (this.locked) {
-      return;
-    }
-    this.speedTier = nextSpeedTier(this.speedTier);
-    this.writeRaw(SPEED_STORAGE_KEY, String(this.speedTier));
-    this.applySpeedVisual();
-    this.handlers?.onSpeedChange?.(this.speedTier);
+    this.setSpeedTier(nextSpeedTier(this.speedTier));
   }
 
   private toggleSound(): void {
