@@ -180,23 +180,23 @@
 
 ## 5. Prefab：`FreeGamePanel.prefab` → `assets/prefabs/slot53/FreeGamePanel.prefab`
 
-根節點 **`FreeGamePanel`**：UITransform 260×224、anchor (0.5, 0.5)、position (0, 0)；元件 **`FreeGamePanel`**。prefab 內根節點 Active 保持勾選方便編輯（主場景實例會取消勾選，程式也會在 `setInfo(null)` 時隱藏）。
+根節點 **`FreeGamePanel`**：UITransform 260×244、anchor (0.5, 0.5)、position (0, 0)；元件 **`FreeGamePanel`**。prefab 內根節點 Active 保持勾選方便編輯（主場景實例會取消勾選，程式也會在 `setInfo(null)` 時隱藏）。
 
 | 節點 | 父節點 | 元件 | 尺寸 | 相對位置 | PNG / 文字 / 屬性 |
 |---|---|---|---|---|---|
-| `FreeGamePanel`（根） | — | `FreeGamePanel` | 260×224 | (0,0) | 見 @property |
-| `Bg` | `FreeGamePanel` | `Sprite` | 260×224 | (0,0) | `panel_alt.png`；SLICED、CUSTOM |
-| `Title` | `FreeGamePanel` | `Label` | 224×28 | (0, 88) | `免費遊戲`；字級 20、Line Height 26、顏色 `#FFD166`、LEFT/CENTER、SHRINK |
-| `RemainingName` | `FreeGamePanel` | `Label` | 120×24 | (-56, 52) | `剩餘次數`；字級 15、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER |
-| `RemainingValue` | `FreeGamePanel` | `Label` | 90×26 | (70, 52) | `0`；字級 20、Line Height 24、顏色 `#F4F7FF`、RIGHT/CENTER |
-| `MultiplierName` | `FreeGamePanel` | `Label` | 120×24 | (-56, 20) | `倍率`；同 RemainingName 樣式 |
-| `MultiplierValue` | `FreeGamePanel` | `Label` | 90×26 | (70, 20) | `×1`；同 RemainingValue 樣式 |
+| `FreeGamePanel`（根） | — | `FreeGamePanel` | 260×244 | (0,0) | 見 @property |
+| `Bg` | `FreeGamePanel` | `Sprite` | 260×244 | (0,0) | `panel_alt.png`；SLICED、CUSTOM |
+| `Title` | `FreeGamePanel` | `Label` | 224×28 | (0, 96) | `免費遊戲`；字級 20、Line Height 26、顏色 `#FFD166`、LEFT/CENTER、SHRINK |
+| `RemainingName` | `FreeGamePanel` | `Label` | 120×24 | (-56, 56) | `剩餘次數`；字級 15、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER |
+| `RemainingValue` | `FreeGamePanel` | `Label` | 90×26 | (70, 56) | `0`；字級 20、Line Height 24、顏色 `#F4F7FF`、RIGHT/CENTER |
+| `MultiplierName` | `FreeGamePanel` | `Label` | 120×24 | (-56, 22) | `倍率`；同 RemainingName 樣式 |
+| `MultiplierValue` | `FreeGamePanel` | `Label` | 90×26 | (70, 22) | `×1`；同 RemainingValue 樣式 |
 | `TotalWinName` | `FreeGamePanel` | `Label` | 120×24 | (-56, -12) | `累積贏分`；同 RemainingName 樣式 |
 | `TotalWinValue` | `FreeGamePanel` | `Label` | 90×26 | (70, -12) | `0`；同 RemainingValue 樣式 |
-| `ProgressLabel` | `FreeGamePanel` | `Label` | 224×20 | (0, -48) | `收集進度 0 / 6`；字級 15、Line Height 18、顏色 `#9FB2DB`、LEFT/CENTER |
-| `ProgressBar` | `FreeGamePanel` | `Sprite` | 196×16 | (0, -72) | `progress_bar_bg.png`；SLICED、CUSTOM |
+| `ProgressLabel` | `FreeGamePanel` | `Label` | 224×20 | (0, -46) | `收集進度 0 / 6`；字級 15、Line Height 18、顏色 `#9FB2DB`、LEFT/CENTER |
+| `ProgressBar` | `FreeGamePanel` | `Sprite` | 196×16 | (0, -70) | `progress_bar_bg.png`；SLICED、CUSTOM |
 | `ProgressBar/ProgressFill` | `ProgressBar` | `Sprite` | 196×16，**anchor (0, 0.5)** | (-98, 0) | `progress_fill.png`；SLICED、CUSTOM；**Active 取消勾選** |
-| `Note` | `FreeGamePanel` | `Label` | 224×30 | (0, -94) | `每收集 1 個星幣進度 +1，滿 6 升倍率（上限 ×10）`；字級 13、Line Height 14、顏色 `#6F82AD`、LEFT/CENTER、Wrap 勾選、SHRINK |
+| `Note` | `FreeGamePanel` | `Label` | 224×30 | (0, -100) | `每收集 1 個星幣進度 +1，滿 6 升倍率（上限 ×10）`；字級 13、Line Height 14、顏色 `#6F82AD`、LEFT/CENTER、Wrap 勾選、SHRINK |
 
 > `ProgressFill` 的 anchor 必須是 **(0, 0.5)**、position **(-98, 0)**，程式會用它從左往右調整寬度（基準寬 196）。
 
@@ -264,7 +264,7 @@
 | `ReelView/ColumnsRoot` | 空 Node | 無 | 782×466 | (0, 0) | 執行時由 ReelView 動態建立 5 欄符號帶（每欄 8 個 Symbol 物件池 + Mask 裁切）與 Mask 外的 `Effects` 特效層（5 個內縮期待框；中獎無框改符號脈動＋壓暗） |
 | `LineWinLabel` | `Label` | Label | 700×28 | (-142, -236) | 中獎線／本局贏分文字；字級 20、Line Height 24、顏色 `#FFD166`、粗體、**Active false（預設隱藏）** |
 | `Sidebar` | 空 Node | 無 | 260×502 | (486, 17) | 右側欄容器 |
-| `Sidebar/FreeGamePanel` | 節點（內容同 FreeGamePanel.prefab） | FreeGamePanel | 260×224 | (0, 139) | 相對 Sidebar；**Active false（預設隱藏）** |
+| `Sidebar/FreeGamePanel` | 節點（內容同 FreeGamePanel.prefab） | FreeGamePanel | 260×244 | (0, 129) | 相對 Sidebar；**Active false（預設隱藏）** |
 | `Sidebar/BetInfoCard` | 節點 + `Sprite` | Sprite | 260×220 | (0, -112) | `panel_alt.png`；SLICED、CUSTOM |
 | `Sidebar/BetInfoCard/Title` | `Label` | Label | 220×28 | (0, 78) | `下注資訊`；字級 20、Line Height 26、顏色 `#FFD166`、LEFT/CENTER、SHRINK |
 | `Sidebar/BetInfoCard/BetName` | `Label` | Label | 120×24 | (-58, 34) | `目前下注`；字級 15、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER |

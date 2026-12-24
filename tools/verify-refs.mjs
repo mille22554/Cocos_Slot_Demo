@@ -581,8 +581,8 @@ for (const name of PREFAB_NAMES) {
     expectNode(doc, 1, label, ['BetPlus'], { w: 64, h: 64, x: -261, y: 0 });
     expectNode(doc, 1, label, ['StartButton'], { w: 190, h: 66, x: -122, y: 0 });
   } else if (name === 'FreeGamePanel') {
-    expectNode(doc, 1, label, [], { w: 260, h: 224, active: true });
-    expectNode(doc, 1, label, ['ProgressBar'], { w: 196, h: 16, x: 0, y: -72 });
+    expectNode(doc, 1, label, [], { w: 260, h: 244, active: true });
+    expectNode(doc, 1, label, ['ProgressBar'], { w: 196, h: 16, x: 0, y: -70 });
     expectNode(doc, 1, label, ['ProgressBar', 'ProgressFill'], { w: 196, h: 16, x: -98, y: 0, ax: 0, ay: 0.5, active: false });
   } else if (name === 'HelpOverlay') {
     expectNode(doc, 1, label, [], { w: 1280, h: 720, active: true });
@@ -671,7 +671,7 @@ if (sceneDoc) {
     expectNode(sceneDoc, 1, label, ['Canvas', 'ReelView', 'ColumnsRoot'], { w: 782, h: 466, x: 0, y: 0 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'LineWinLabel'], { w: 700, h: 20, x: -142, y: -245, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar'], { w: 260, h: 502, x: 486, y: 17 });
-    expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar', 'FreeGamePanel'], { w: 260, h: 224, x: 0, y: 139, active: false });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar', 'FreeGamePanel'], { w: 260, h: 244, x: 0, y: 129, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'Sidebar', 'BetInfoCard'], { w: 260, h: 220, x: 0, y: -112 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'SkipCatcher'], { w: 1280, h: 720, x: 0, y: 0, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'ControlBar'], { w: 1280, h: 104, x: 0, y: -308, active: true });

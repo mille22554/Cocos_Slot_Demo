@@ -821,7 +821,7 @@ function buildFreeGamePanelContent(b, rootId) {
     x: 0,
     y: 0,
     w: 260,
-    h: 224,
+    h: 244,
     frame: 'panel_alt',
     sliced: true,
     sortingOrder: 110,
@@ -829,7 +829,7 @@ function buildFreeGamePanelContent(b, rootId) {
   createLabelNode(b, rootId, {
     name: 'Title',
     x: 0,
-    y: 88,
+    y: 96,
     w: 224,
     h: 28,
     text: '免費遊戲',
@@ -842,8 +842,8 @@ function buildFreeGamePanelContent(b, rootId) {
   });
 
   const rows = [
-    ['RemainingName', '剩餘次數', 'RemainingValue', '0', 52],
-    ['MultiplierName', '倍率', 'MultiplierValue', '×1', 20],
+    ['RemainingName', '剩餘次數', 'RemainingValue', '0', 56],
+    ['MultiplierName', '倍率', 'MultiplierValue', '×1', 22],
     ['TotalWinName', '累積贏分', 'TotalWinValue', '0', -12],
   ];
   const valueIds = {};
@@ -881,7 +881,7 @@ function buildFreeGamePanelContent(b, rootId) {
   const progressLabel = createLabelNode(b, rootId, {
     name: 'ProgressLabel',
     x: 0,
-    y: -48,
+    y: -46,
     w: 224,
     h: 20,
     text: '收集進度 0 / 6',
@@ -895,7 +895,7 @@ function buildFreeGamePanelContent(b, rootId) {
   const bar = createSpriteNode(b, rootId, {
     name: 'ProgressBar',
     x: 0,
-    y: -72,
+    y: -70,
     w: 196,
     h: 16,
     frame: 'progress_bar_bg',
@@ -919,7 +919,7 @@ function buildFreeGamePanelContent(b, rootId) {
   createLabelNode(b, rootId, {
     name: 'Note',
     x: 0,
-    y: -94,
+    y: -100,
     w: 224,
     h: 30,
     text: '每收集 1 個星幣進度 +1，滿 6 升倍率（上限 ×10）',
@@ -1027,7 +1027,7 @@ function buildPrefab(name, rootOptions, buildContent) {
 buildPrefab('Symbol', { w: 150, h: 150 }, buildSymbolContent);
 buildPrefab('TopBar', { w: 1280, h: 76 }, buildTopBarContent);
 buildPrefab('ControlBar', { w: 1280, h: 104 }, buildControlBarContent);
-buildPrefab('FreeGamePanel', { w: 260, h: 224 }, buildFreeGamePanelContent);
+buildPrefab('FreeGamePanel', { w: 260, h: 244 }, buildFreeGamePanelContent);
 buildPrefab('HelpOverlay', { w: 1280, h: 720 }, buildHelpOverlayContent);
 
 // ── 產生主場景 Slot53.scene ──────────────────────────────
@@ -1256,9 +1256,9 @@ function buildScene() {
   const freeGameNode = b.createNode(sidebar, {
     name: 'FreeGamePanel',
     x: 0,
-    y: 139,
+    y: 129,
     w: 260,
-    h: 224,
+    h: 244,
     active: false,
   });
   const freeGameCompId = buildFreeGamePanelContent(b, freeGameNode);
