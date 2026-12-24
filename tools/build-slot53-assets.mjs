@@ -730,7 +730,7 @@ function buildControlBarContent(b, rootId) {
     y: 0,
     w: 126,
     h: 64,
-    text: '加速：關',
+    text: '加速：一般',
     fontSize: 20,
     lineHeight: 24,
     textColor: '#9FB2DB',

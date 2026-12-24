@@ -148,7 +148,7 @@
 | `AutoButton` | `ControlBar` | `Sprite` + `Button` | 100×64 | (47, 0) | 按鈕圖組一般 |
 | `AutoButton/Label` | `AutoButton` | `Label` | 88×52 | (0,0) | `自動`；字級 24、Line Height 26、顏色 `#F4F7FF` |
 | `SpeedButton` | `ControlBar` | `Sprite` + `Button` | 126×64 | (174, 0) | 按鈕圖組一般 |
-| `SpeedButton/Label` | `SpeedButton` | `Label` | 114×52 | (0,0) | `加速：關`；字級 20、Line Height 24、顏色 `#9FB2DB` |
+| `SpeedButton/Label` | `SpeedButton` | `Label` | 114×52 | (0,0) | `加速：一般`；字級 20、Line Height 24、顏色 `#9FB2DB` |
 | `SoundButton` | `ControlBar` | `Sprite` + `Button` | 126×64 | (314, 0) | 按鈕圖組一般 |
 | `SoundButton/Label` | `SoundButton` | `Label` | 114×52 | (0,0) | `音效：開`；字級 20、Line Height 24、顏色 `#4FE09A` |
 | `HelpButton` | `ControlBar` | `Sprite` + `Button` | 96×64 | (439, 0) | 按鈕圖組一般 |
@@ -345,7 +345,7 @@
 - [ ] **符號週邊**：WILD 顯示「WILD／核心能源」、SCATTER 顯示「SCATTER／傳送門」、星幣顯示金額（250 與 50），其他符號顯示中文名稱；框與文字不互相遮擋。
 - [ ] **下注切換**：按 `-`／`+`，上方「下注」、下注投注匾額、右側「目前下注」與「線注（每線）」同步更新（50→線注 5；10→1；500→50）；切到 10 時 `-` 變成 disabled 外觀不可按，切到 500 時 `+` 變成 disabled 外觀不可按。
 - [ ] **開始／自動**：按下有 Button 按壓回饋，但沒有轉輪或餘額變化（本步驟尚未接假後端）。
-- [ ] **加速／音效開關**：點擊文字在「開／關」切換、顏色改變；重新開啟預覽後狀態保留（localStorage）。預設：加速關、音效開。
+- [ ] **加速／音效開關**：加速鈕點擊循環「一般／快／急速」並變色（轉動中也可按，下一轉生效），音效點擊在「開／關」切換；重新開啟預覽後狀態保留（localStorage）。預設：加速一般、音效開。
 - [ ] **賠付表**：點「說明」→ 彈窗開啟，底層操作列被鎖住不可點；左欄 10 個連線小圖、中欄 8 個一般符號賠付表（數值與 `slot53Config.ts` 一致）、右欄 Scatter／星幣收集（滿 6 升級、上限 ×10、倍率不套收集金額）／連線 WILD／大獎分級文字完整可讀不溢出；點「關閉」或點擊遮罩關閉，關閉後操作列恢復可用。
 - [ ] **預設隱藏**：`HelpOverlay` 與 `FreeGamePanel` 節點在場景中 Active 未勾選；執行初期看不到它們。想檢查免費遊戲面板樣式，可在執行前暫時把 `FreeGamePanel` 的 Active 打開（或之後由 `Slot53App.setFreeGameInfo({ remaining: 8, multiplier: 2, progress: 3, totalWin: 1200 })` 顯示）。
 - [ ] **高亮（選用）**：在執行中手動叫 `SymbolView.setHighlight(true)`（或 Console 取得元件）應看到高亮框顯示、格位放大 1.06，`setHighlight(false)` 恢復。

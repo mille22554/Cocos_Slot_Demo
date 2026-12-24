@@ -21,6 +21,8 @@ import type { Cell } from '../server/types';
 import { BOARD_COLUMNS, BOARD_ROWS, DEFAULT_BET, SYMBOL_IDS } from '../common/slot53Config';
 import { advanceStrip, createStripState, planSpinStart, planStop, quickStopPlan } from '../common/reelStrip';
 import type { StripState } from '../common/reelStrip';
+import { SPEED_PROFILES } from '../common/speedTiers';
+import type { SpeedTier } from '../common/speedTiers';
 import { SymbolLibrary } from './SymbolLibrary';
 import { SymbolView } from './SymbolView';
 
@@ -226,15 +228,16 @@ export class ReelView extends Component {
 
   /**
    * 開始轉動：可見 3 格保持原樣直接捲動，新符號由上方捲入；
-   * 五欄由左至右錯開起轉（一般每欄 150ms、加速減半）
+   * 起轉錯開與捲動速度由 speedTiers 三段檔位表決定（快／急速錯開為 0）
    */
-  startSpin(bet: number = DEFAULT_BET, fast = false): void {
+  startSpin(bet: number = DEFAULT_BET, speedTier: SpeedTier = 0): void {
     if (!this.ensureBuilt()) {
       return;
     }
     this.currentBet = bet;
-    this.spinSpeed = fast ? 2400 : 1600;
-    const staggerMs = fast ? 75 : 150;
+    const profile = SPEED_PROFILES[speedTier];
+    this.spinSpeed = profile.reelSpinSpeed;
+    const staggerMs = profile.startStaggerMs;
     this.clearHighlights();
     this.setAnticipation([], false);
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {

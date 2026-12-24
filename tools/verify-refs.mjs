@@ -921,7 +921,7 @@ for (const [file, rootId] of [[join(PREFAB_DIR, 'ControlBar.prefab'), 1], [SCENE
     [['BetPlus', 'Label'], '+'],
     [['StartButton', 'Label'], '開始'],
     [['AutoButton', 'Label'], '自動'],
-    [['SpeedButton', 'Label'], '加速：關'],
+    [['SpeedButton', 'Label'], '加速：一般'],
     [['SoundButton', 'Label'], '音效：開'],
     [['HelpButton', 'Label'], '說明'],
   ]);

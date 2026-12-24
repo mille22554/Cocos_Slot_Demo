@@ -2,6 +2,8 @@
 import { _decorator, Button, Component, Label, sys } from 'cc';
 import { THEME } from '../common/theme';
 import { formatAmount, hexColor } from '../common/uiKit';
+import { nextSpeedTier, normalizeSpeedTier, SPEED_TIER_LABELS } from '../common/speedTiers';
+import type { SpeedTier } from '../common/speedTiers';
 
 const { ccclass, property } = _decorator;
 
@@ -11,7 +13,7 @@ export interface ControlBarHandlers {
   onHelp: () => void;
   onStart?: () => void;
   onAuto?: () => void;
-  onSpeedChange?: (on: boolean) => void;
+  onSpeedChange?: (tier: SpeedTier) => void;
   onSoundChange?: (on: boolean) => void;
 }
 
@@ -34,7 +36,7 @@ export class ControlBar extends Component {
   @property(Label) startLabel: Label | null = null;
 
   private handlers: ControlBarHandlers | null = null;
-  private speedOn = false;
+  private speedTier: SpeedTier = 0;
   private soundOn = true;
   private locked = false;
   private busy = false;
@@ -80,8 +82,9 @@ export class ControlBar extends Component {
     this.refreshInteractivity();
   }
 
-  isSpeedOn(): boolean {
-    return this.speedOn;
+  /** 玩家目前選的加速檔位（0 一般／1 快／2 急速）；實際生效由轉動開始時鎖定 */
+  getSpeedTier(): SpeedTier {
+    return this.speedTier;
   }
 
   isSoundOn(): boolean {
@@ -93,7 +96,7 @@ export class ControlBar extends Component {
       return;
     }
     this.initialized = true;
-    this.speedOn = this.readFlag(SPEED_STORAGE_KEY, false);
+    this.speedTier = normalizeSpeedTier(this.readRaw(SPEED_STORAGE_KEY));
     this.soundOn = this.readFlag(SOUND_STORAGE_KEY, true);
     this.bindButtonEvents();
     this.applySpeedVisual();
@@ -145,7 +148,8 @@ export class ControlBar extends Component {
     // 開始鍵在 busy 時仍可點（作為停止／跳過）；說明彈窗開啟時才鎖定
     this.setButtonInteractable(this.startButton, !this.locked);
     this.setButtonInteractable(this.autoButton, base);
-    this.setButtonInteractable(this.speedButton, base);
+    // 加速鈕比照 sample Turbo：轉動中也能按，切到下一段、下一轉才生效
+    this.setButtonInteractable(this.speedButton, !this.locked);
     this.setButtonInteractable(this.soundButton, base);
     this.setButtonInteractable(this.helpButton, base);
   }
@@ -157,13 +161,13 @@ export class ControlBar extends Component {
   }
 
   private toggleSpeed(): void {
-    if (this.locked || this.busy) {
+    if (this.locked) {
       return;
     }
-    this.speedOn = !this.speedOn;
-    this.writeFlag(SPEED_STORAGE_KEY, this.speedOn);
+    this.speedTier = nextSpeedTier(this.speedTier);
+    this.writeRaw(SPEED_STORAGE_KEY, String(this.speedTier));
     this.applySpeedVisual();
-    this.handlers?.onSpeedChange?.(this.speedOn);
+    this.handlers?.onSpeedChange?.(this.speedTier);
   }
 
   private toggleSound(): void {
@@ -180,8 +184,8 @@ export class ControlBar extends Component {
     if (!this.speedLabel) {
       return;
     }
-    this.speedLabel.string = `加速：${this.speedOn ? '開' : '關'}`;
-    this.speedLabel.color = hexColor(this.speedOn ? THEME.toggleOnStroke : THEME.textSecondary);
+    this.speedLabel.string = `加速：${SPEED_TIER_LABELS[this.speedTier]}`;
+    this.speedLabel.color = hexColor(this.speedTier > 0 ? THEME.toggleOnStroke : THEME.textSecondary);
   }
 
   private applySoundVisual(): void {
@@ -193,25 +197,34 @@ export class ControlBar extends Component {
   }
 
   private readFlag(key: string, defaultValue: boolean): boolean {
-    try {
-      const raw = sys.localStorage.getItem(key);
-      if (raw === '1') {
-        return true;
-      }
-      if (raw === '0') {
-        return false;
-      }
-    } catch {
-      // localStorage 不可用時用預設值
+    const raw = this.readRaw(key);
+    if (raw === '1') {
+      return true;
+    }
+    if (raw === '0') {
+      return false;
     }
     return defaultValue;
   }
 
-  private writeFlag(key: string, value: boolean): void {
+  private readRaw(key: string): string | null {
     try {
-      sys.localStorage.setItem(key, value ? '1' : '0');
+      return sys.localStorage.getItem(key);
+    } catch {
+      // localStorage 不可用時用預設值
+      return null;
+    }
+  }
+
+  private writeRaw(key: string, value: string): void {
+    try {
+      sys.localStorage.setItem(key, value);
     } catch {
       // localStorage 不可用時忽略（僅本次失效）
     }
+  }
+
+  private writeFlag(key: string, value: boolean): void {
+    this.writeRaw(key, value ? '1' : '0');
   }
 }

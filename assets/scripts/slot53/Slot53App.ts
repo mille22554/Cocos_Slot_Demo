@@ -30,6 +30,8 @@ import {
 } from '../common/slot53Config';
 import type { SymbolId } from '../common/slot53Config';
 import { findAnticipationTriggerCol } from '../common/reelStrip';
+import { SPEED_PROFILES } from '../common/speedTiers';
+import type { SpeedProfile, SpeedTier } from '../common/speedTiers';
 import { formatAmount } from '../common/uiKit';
 import { StateMachine } from '../common/stateMachine';
 import { Slot53Server } from '../server/slot53Server';
@@ -95,7 +97,10 @@ export class Slot53App extends Component {
   private displayBet = DEFAULT_BET;
   private lockedBet = 0;
   private knownBalance = INITIAL_BALANCE;
-  private speedOn = false;
+  /** 玩家目前選的加速檔位；下一轉開始時才鎖定生效 */
+  private liveSpeedTier: SpeedTier = 0;
+  /** 這一轉鎖定的加速檔位（免費遊戲每局各自鎖定） */
+  private spinSpeedTier: SpeedTier = 0;
   private freeGameActive = false;
   private lastMultiplierShown = 1;
   private lastGrid: Cell[][] = [];
@@ -147,11 +152,11 @@ export class Slot53App extends Component {
       onHelp: () => this.openHelp(),
       onStart: () => this.handleStartPress(),
       onAuto: () => this.handleAutoPress(),
-      onSpeedChange: (on) => {
-        this.speedOn = on;
+      onSpeedChange: (tier) => {
+        this.liveSpeedTier = tier;
       },
     });
-    this.speedOn = this.controlBar?.isSpeedOn() ?? false;
+    this.liveSpeedTier = this.controlBar?.getSpeedTier() ?? 0;
 
     this.helpOverlay?.setup(() => {
       this.controlBar?.setInteractionLocked(false);
@@ -279,7 +284,7 @@ export class Slot53App extends Component {
         '免費遊戲',
         `獲得 ${result.freeGame.remaining} 次免費遊戲`,
         '點擊或按空白鍵繼續',
-        this.ms(1500),
+        this.speedProfile.triggerBannerMs,
       );
       this.transition('FREE_GAME_WAIT');
       await this.playFreeGameLoop();
@@ -299,7 +304,7 @@ export class Slot53App extends Component {
     this.lastMultiplierShown = snap.freeGame.multiplier;
 
     while (this.freeGameActive) {
-      await this.runTimed(this.ms(500), () => {}, true);
+      await this.runTimed(this.speedProfile.freeGameGapMs, () => {}, true);
       const result = await this.playSpin(true);
       if (!result) {
         this.freeGameActive = false;
@@ -320,7 +325,7 @@ export class Slot53App extends Component {
           '免費遊戲結束',
           `總贏分 ${formatAmount(result.freeGame.totalWin)}`,
           '點擊或按空白鍵繼續',
-          this.ms(1800),
+          this.speedProfile.endBannerMs,
         );
         this.freeGameActive = false;
         break;
@@ -355,7 +360,9 @@ export class Slot53App extends Component {
     this.skipRequested = false;
     this.pendingResult = null;
     this.pendingBet = betForRequest;
-    this.reelView?.startSpin(betForRequest, this.speedOn);
+    // 每轉開始鎖定當下檔位：轉動中切換加速只影響下一轉（免費遊戲下一局）
+    this.spinSpeedTier = this.liveSpeedTier;
+    this.reelView?.startSpin(betForRequest, this.spinSpeedTier);
     this.spinStartTime = Date.now();
     this.transition('REQUESTING');
 
@@ -395,7 +402,7 @@ export class Slot53App extends Component {
 
     this.transition('SPINNING');
     const elapsed = Date.now() - this.spinStartTime;
-    const minSpin = this.ms(700);
+    const minSpin = this.speedProfile.minSpinMs;
     if (!this.quickStopRequested && elapsed < minSpin) {
       await this.runTimed(minSpin - elapsed, () => {}, true);
     }
@@ -423,7 +430,8 @@ export class Slot53App extends Component {
     // 期待觸發欄由權威 grid 前綴決定：該欄停妥後累計 2 個 SCATTER 且全盤 ≥3 個
     const triggerCol = findAnticipationTriggerCol(grid, 'SCATTER');
     const stopPromises: Promise<void>[] = [];
-    const stopDuration = this.ms(300);
+    const profile = this.speedProfile;
+    const stopDuration = profile.stopAnimMs;
     const skipToResultNow = (): void => {
       this.reelView?.skipToResult(grid, bet);
     };
@@ -435,7 +443,7 @@ export class Slot53App extends Component {
       // 逐欄停輪間隔 150ms；期待中的後續欄位每欄再延長 300ms
       if (col > 0) {
         const expecting = triggerCol >= 0 && col > triggerCol;
-        const delay = this.ms(150) + (expecting ? this.ms(300) : 0);
+        const delay = profile.stopStaggerMs + (expecting ? profile.anticipationExtraMs : 0);
         await this.runTimed(delay, () => {}, true);
         if (this.quickStopRequested) {
           skipToResultNow();
@@ -488,7 +496,7 @@ export class Slot53App extends Component {
         );
         const from = displayedWin;
         const to = displayedWin + win.amount;
-        await this.animateCount(from, to, this.ms(600), (value) => {
+        await this.animateCount(from, to, this.speedProfile.lineWinCountMs, (value) => {
           displayedWin = value;
           this.topBar?.setWin(value);
         });
@@ -497,7 +505,7 @@ export class Slot53App extends Component {
           this.topBar?.setWin(displayedWin);
           break;
         }
-        await this.runTimed(this.ms(80), () => {}, true);
+        await this.runTimed(this.speedProfile.lineWinGapMs, () => {}, true);
       }
       this.highlightCells(lineWins.flatMap((win) => win.cells));
       this.showLineWin(`共 ${lineWins.length} 線中獎 +${formatAmount(lineSum)}`);
@@ -516,8 +524,8 @@ export class Slot53App extends Component {
       const from = displayedWin;
       const target = displayedWin + result.collectedMoney;
       const count = Math.max(1, moneyCells.length);
-      const flyMs = this.ms(260);
-      const staggerMs = this.ms(90);
+      const flyMs = this.speedProfile.moneyFlyMs;
+      const staggerMs = this.speedProfile.moneyStaggerMs;
       const totalMs = flyMs + (count - 1) * staggerMs;
       const spawned = new Array<boolean>(moneyCells.length).fill(false);
       await this.runTimed(
@@ -560,7 +568,7 @@ export class Slot53App extends Component {
         this.showLineWin(`SCATTER ×${result.scatterCount}  +${formatAmount(result.scatterWin)}`);
         const from = displayedWin;
         const to = displayedWin + result.scatterWin;
-        await this.animateCount(from, to, this.ms(450), (value) => {
+        await this.animateCount(from, to, this.speedProfile.scatterCountMs, (value) => {
           displayedWin = value;
           this.topBar?.setWin(value);
         });
@@ -653,7 +661,7 @@ export class Slot53App extends Component {
     if (this.bannerOverlay) {
       this.bannerOverlay.active = true;
     }
-    await this.animateCount(0, amount, this.ms(1200), (value) => {
+    await this.animateCount(0, amount, this.speedProfile.bigWinCountMs, (value) => {
       if (this.bannerAmount) {
         this.bannerAmount.string = formatAmount(value);
       }
@@ -661,7 +669,7 @@ export class Slot53App extends Component {
     if (this.bannerAmount) {
       this.bannerAmount.string = formatAmount(amount);
     }
-    await this.runTimed(this.ms(800), () => {}, true);
+    await this.runTimed(this.speedProfile.bigWinHoldMs, () => {}, true);
     this.hideBanner();
   }
 
@@ -825,7 +833,7 @@ export class Slot53App extends Component {
     if (this.toastNode) {
       this.toastNode.active = true;
     }
-    this.toastHideAt = Date.now() + (this.speedOn ? 700 : 1400);
+    this.toastHideAt = Date.now() + SPEED_PROFILES[this.liveSpeedTier].toastMs;
   }
 
   private applyStateUi(state: AppState): void {
@@ -847,8 +855,9 @@ export class Slot53App extends Component {
     }
   }
 
-  private ms(base: number): number {
-    return this.speedOn ? Math.max(1, Math.round(base / 2)) : base;
+  /** 這一轉鎖定的加速檔位設定（集中由 common/speedTiers 提供，不在各階段乘係數） */
+  private get speedProfile(): SpeedProfile {
+    return SPEED_PROFILES[this.spinSpeedTier];
   }
 
   private takeDebugScenario(): DebugScenario | undefined {
