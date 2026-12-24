@@ -35,6 +35,9 @@ import { SymbolLibrary } from './SymbolLibrary';
 
 const { ccclass, property } = _decorator;
 
+// 特殊符號（WILD／MONEY／SCATTER）說明圖示尺寸
+const SPECIAL_ICON_SIZE = 28;
+
 interface DynamicLabelOptions {
   fontSize?: number;
   lineHeight?: number;
@@ -388,21 +391,23 @@ export class HelpOverlay extends Component {
       }
     }
 
+    // 特殊符號說明：左側 28×28 圖示（與賠付表列同一批 SpriteFrame），右側文字寬 264 不貼邊
+    createDynamicSymbolIcon(root, symbolLibrary?.getFrame('WILD') ?? null, SPECIAL_ICON_SIZE, -133, -102);
     this.addLabel(
       root,
       [
         'WILD 核心能源：代替一般符號，',
-        '不代替 SCATTER／MONEY。整線 5 個',
-        'WILD 以星球 5 連計；同線同時可判時',
-        '取金額高者。',
+        '不代替 SCATTER／MONEY。',
+        '整線 5 個 WILD 以星球 5 連計；',
+        '同線同時可判時取金額高者。',
       ].join('\n'),
       {
         fontSize: 15,
         lineHeight: 17,
         color: THEME.textSecondary,
-        width: 276,
+        width: 264,
         height: 72,
-        x: 0,
+        x: 18,
         y: -124,
         align: 'left',
         valign: 'top',
@@ -410,21 +415,22 @@ export class HelpOverlay extends Component {
       },
     );
 
+    createDynamicSymbolIcon(root, symbolLibrary?.getFrame('MONEY') ?? null, SPECIAL_ICON_SIZE, -133, -182);
     this.addLabel(
       root,
       [
         'MONEY 星幣：金額 = 總下注 × 倍數。',
-        '基本局需盤面有至少 1 個 WILD 才收集',
-        '全部星幣（多個 WILD 不重複）；',
+        '基本局需盤面有至少 1 個 WILD 才',
+        '收集全部星幣（多個 WILD 不重複）；',
         '免費局自動收集。',
       ].join('\n'),
       {
         fontSize: 15,
         lineHeight: 17,
         color: THEME.textSecondary,
-        width: 276,
+        width: 264,
         height: 72,
-        x: 0,
+        x: 18,
         y: -204,
         align: 'left',
         valign: 'top',
@@ -454,6 +460,9 @@ export class HelpOverlay extends Component {
       align: 'left',
       bold: true,
     });
+    // SCATTER 圖示放在 Scatter 段落標題右側，對齊文字欄右界（不與標題文字重疊）
+    const symbolLibrary = this.findSymbolLibrary();
+    createDynamicSymbolIcon(root, symbolLibrary?.getFrame('SCATTER') ?? null, SPECIAL_ICON_SIZE, 196, 252);
     // 手動換行：每行留足右側內距，括號與其內容不拆行
     const scatterLines = SCATTER_AWARDS.map(
       (award) => `・${award.count} 個：總下注 ×${award.payMultiplier}，免費遊戲 ${award.freeSpins} 次`,

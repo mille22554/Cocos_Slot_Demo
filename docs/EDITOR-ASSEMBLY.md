@@ -214,7 +214,7 @@
 
 根節點 **`HelpOverlay`**：UITransform 1280×720、anchor (0.5, 0.5)、position (0, 0)；元件 **`BlockInputEvents`** + **`HelpOverlay`**。prefab 內根節點 Active 保持勾選方便編輯（主場景實例取消勾選，程式 `setup()` 也會隱藏）。
 
-框架與標題由 prefab 節點提供；`LineContent` / `PaytableContent` / `RulesContent` 三個容器保持**空節點**（UITransform anchor 皆為 (0.5, 0.5)），內容（連線小圖、賠付表、規則文字）由 `HelpOverlay` 執行時依 `slot53Config.ts` 動態生成，座標已對齊以下容器尺寸。步驟 3.6 起賠付表 8 個一般符號列左側各有 22×22 符號小圖示（`SymbolIcon`，向 Canvas 的 `SymbolLibrary.getFrame(symbol)` 取與盤面同一批 SpriteFrame，SIMPLE／CUSTOM／Sorting2D 415），名稱文字往右對齊圖示。步驟 3.10 修正：動態文字欄寬內縮（左欄 266、中欄 276、右欄 420），中／右欄下方說明改手動換行並加大 Label 高度，括號與內容不拆行，全部留在面板內且不貼邊。
+框架與標題由 prefab 節點提供；`LineContent` / `PaytableContent` / `RulesContent` 三個容器保持**空節點**（UITransform anchor 皆為 (0.5, 0.5)），內容（連線小圖、賠付表、規則文字）由 `HelpOverlay` 執行時依 `slot53Config.ts` 動態生成，座標已對齊以下容器尺寸。步驟 3.6 起賠付表 8 個一般符號列左側各有 22×22 符號小圖示（`SymbolIcon`，向 Canvas 的 `SymbolLibrary.getFrame(symbol)` 取與盤面同一批 SpriteFrame，SIMPLE／CUSTOM／Sorting2D 415），名稱文字往右對齊圖示。步驟 3.10 修正：動態文字欄寬內縮（左欄 266、中欄 276、右欄 420），中／右欄下方說明改手動換行並加大 Label 高度，括號與內容不拆行，全部留在面板內且不貼邊。另於中欄 WILD／MONEY 說明段落前與右欄 Scatter 段落標題旁各加 28×28 特殊符號圖示（向 SymbolLibrary 取同一批 SpriteFrame，SIMPLE／CUSTOM 先設定再指派、Sorting2D 415）。
 
 | 節點 | 父節點 | 元件 | 尺寸 | 相對位置 | PNG / 文字 / 屬性 |
 |---|---|---|---|---|---|

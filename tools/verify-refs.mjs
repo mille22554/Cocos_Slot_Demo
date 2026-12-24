@@ -1394,6 +1394,13 @@ check(
 );
 check(helpSrc.includes('sortingOrder = 420') && helpSrc.includes('sortingOrder = 415'), 'HelpOverlay 動態排序需分層（文字 420、連線小圖與符號小圖示 415）');
 check(
+  helpSrc.includes('SPECIAL_ICON_SIZE = 28') &&
+    helpSrc.includes("symbolLibrary?.getFrame('WILD')") &&
+    helpSrc.includes("symbolLibrary?.getFrame('MONEY')") &&
+    helpSrc.includes("symbolLibrary?.getFrame('SCATTER')"),
+  'HelpOverlay 需在 WILD／MONEY 說明段落前與 Scatter 標題旁加 28×28 特殊符號圖示（SymbolLibrary 同一批 SpriteFrame）',
+);
+check(
   helpSrc.includes('findSymbolLibrary') && helpSrc.includes('getFrame(symbol)'),
   'HelpOverlay 賠付表需向 SymbolLibrary 取同一批符號 SpriteFrame',
 );
