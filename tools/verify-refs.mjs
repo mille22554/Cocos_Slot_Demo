@@ -452,6 +452,7 @@ const SUBTREES = {
   Symbol: {
     Icon: {},
     AmountLabel: {},
+    SpecialLabel: {},
   },
   TopBar: {
     Bg: {},
@@ -569,6 +570,7 @@ for (const name of PREFAB_NAMES) {
     expectNode(doc, 1, label, [], { w: 150, h: 150, active: true });
     expectNode(doc, 1, label, ['Icon'], { w: 150, h: 150, x: 0, y: 0 });
     expectNode(doc, 1, label, ['AmountLabel'], { w: 120, h: 34, x: 0, y: -52 });
+    expectNode(doc, 1, label, ['SpecialLabel'], { w: 120, h: 22, x: 0, y: -52 });
   } else if (name === 'TopBar') {
     expectNode(doc, 1, label, [], { w: 1280, h: 76 });
   } else if (name === 'ControlBar') {
@@ -683,7 +685,7 @@ const SCHEMAS = {
     spriteFrameRefs: { anticipationFrame: 'panel_frame' },
   },
   SymbolView: {
-    componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label' },
+    componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label', specialLabel: 'cc.Label' },
   },
   TopBar: {
     labelRefs: ['balanceLabel', 'betLabel', 'winLabel'],
@@ -1025,6 +1027,7 @@ const labelSpec = (fontSize, lineHeight, w, h, bold) => ({ fontSize, lineHeight,
 const PREFAB_LABEL_SPECS = {
   Symbol: {
     AmountLabel: labelSpec(30, 34, 120, 34, true),
+    SpecialLabel: labelSpec(15, 20, 120, 22, true),
   },
   TopBar: {
     Title: labelSpec(30, 38, 230, 40, true),
@@ -1228,6 +1231,12 @@ if (sceneDoc) {
       check(ui._contentSize.width * node._lscale.x <= 150 - 2 * 15, 'Symbol.prefab AmountLabel 視覺寬度應 ≤ 120');
       check(label && label._enableOutline === true && label._outlineWidth > 0, 'Symbol.prefab AmountLabel 需開啟文字描邊（不依賴名牌框）');
     }
+    const specialNode = getPath(symbolDoc, 1, ['SpecialLabel']);
+    check(specialNode !== null, 'Symbol.prefab 應有 SpecialLabel（WILD／SCATTER 文字標籤）');
+    if (specialNode !== null) {
+      const label = symbolDoc[componentOfType(symbolDoc, specialNode, 'cc.Label')];
+      check(label && label._enableOutline === true && label._outlineWidth > 0, 'Symbol.prefab SpecialLabel 需開啟文字描邊');
+    }
   }
   const symbolSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'SymbolView.ts'), 'utf8');
   check(!symbolSrc.includes('nameLabel'), 'SymbolView 不應再有 nameLabel @property');
@@ -1236,10 +1245,13 @@ if (sceneDoc) {
     'SymbolView 不應再參照 AmountBg／amount_bg（星幣金額不加底襯）',
   );
   check(
-    symbolSrc.includes('MONEY_ICON_SCALE = 0.78') &&
+    symbolSrc.includes('SHRUNK_ICON_SCALE = 0.78') &&
       symbolSrc.includes('this.icon.node.setScale(iconScale, iconScale, 1)') &&
-      symbolSrc.includes('this.icon.node.setPosition(0, isMoney ? MONEY_ICON_Y : 0, 0)'),
-    'SymbolView 需在每次 setSymbol 重設圖示 scale/位置（MONEY 縮小約 0.78 並上移、其他符號回 1.0 置中，pool 重用不殘留）',
+      symbolSrc.includes("const hasTextLabel = cell.symbol === 'WILD' || cell.symbol === 'SCATTER'") &&
+      symbolSrc.includes('this.icon.node.setPosition(0, shrinkIcon ? SHRUNK_ICON_Y : 0, 0)') &&
+      symbolSrc.includes('this.specialLabel.node.active = hasTextLabel') &&
+      symbolSrc.includes("this.specialLabel.string = hasTextLabel ? cell.symbol : ''"),
+    'SymbolView 需在每次 setSymbol 重設圖示 scale/位置並開關 WILD／SCATTER 文字標籤（pool 重用不殘留）',
   );
   const genSrc = readFileSync(join(ROOT, 'tools', 'generate-assets.mjs'), 'utf8');
   check(
@@ -1401,6 +1413,11 @@ check(
   'HelpOverlay 需在 WILD／MONEY 說明段落前與 Scatter 標題旁加 28×28 特殊符號圖示（SymbolLibrary 同一批 SpriteFrame）',
 );
 check(
+  helpSrc.includes("symbolLibrary?.getFrame('SCATTER') ?? null, SPECIAL_ICON_SIZE, -196, 252") &&
+    helpSrc.includes('width: 386'),
+  'HelpOverlay SCATTER 圖示需緊鄰 Scatter 段落標題左側，不孤立在欄位右界',
+);
+check(
   helpSrc.includes('findSymbolLibrary') && helpSrc.includes('getFrame(symbol)'),
   'HelpOverlay 賠付表需向 SymbolLibrary 取同一批符號 SpriteFrame',
 );
@@ -1476,7 +1493,7 @@ if (check(existsSync(charsetPath), '缺少 tools/font-charset.txt')) {
 
 // Sorting2D 覆蓋率與順序
 const PREFAB_SORTING = {
-  Symbol: { Icon: 200, AmountLabel: 300 },
+  Symbol: { Icon: 200, AmountLabel: 300, SpecialLabel: 300 },
   TopBar: {
     Bg: 100,
     Title: 300,

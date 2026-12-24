@@ -453,16 +453,16 @@ export class HelpOverlay extends Component {
       fontSize: 20,
       lineHeight: 24,
       color: THEME.accent,
-      width,
+      width: 386,
       height: 24,
-      x: 0,
+      x: 17,
       y: 252,
       align: 'left',
       bold: true,
     });
-    // SCATTER 圖示放在 Scatter 段落標題右側，對齊文字欄右界（不與標題文字重疊）
+    // SCATTER 圖示緊鄰 Scatter 標題左側（與標題文字起點相距 6px，不孤立在欄位右界）
     const symbolLibrary = this.findSymbolLibrary();
-    createDynamicSymbolIcon(root, symbolLibrary?.getFrame('SCATTER') ?? null, SPECIAL_ICON_SIZE, 196, 252);
+    createDynamicSymbolIcon(root, symbolLibrary?.getFrame('SCATTER') ?? null, SPECIAL_ICON_SIZE, -196, 252);
     // 手動換行：每行留足右側內距，括號與其內容不拆行
     const scatterLines = SCATTER_AWARDS.map(
       (award) => `・${award.count} 個：總下注 ×${award.payMultiplier}，免費遊戲 ${award.freeSpins} 次`,

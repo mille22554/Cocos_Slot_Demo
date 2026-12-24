@@ -74,8 +74,9 @@
 | `Symbol`（根） | — | `SymbolView` | 150×150 / (0.5,0.5) | (0,0) | 見下方 @property |
 | `Icon` | `Symbol` | `Sprite` | 150×150 / (0.5,0.5) | (0,0) | SpriteFrame 暫放 `symbol_planet.png`（透明底、無名牌／無文字、圖形置中填滿）；Type SIMPLE、Size Mode CUSTOM、`_isTrimmedMode=false`（不套 trim rect）；11 張符號 PNG meta 皆 `trimType=none`、保留完整 raw 256×256 正方形 |
 | `AmountLabel` | `Symbol` | `Label` | 120×34 / (0.5,0.5) | (0,-52) | 文字 `0`（佔位）；字級 30、Line Height 34、顏色 `#DEB969`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 MONEY 開關） |
+| `SpecialLabel` | `Symbol` | `Label` | 120×22 / (0.5,0.5) | (0,-52) | 文字 `WILD`（佔位，程式依符號改 `WILD`／`SCATTER`）；字級 15、Line Height 20、顏色 `#F4F7FF`、水平 CENTER、垂直 CENTER、Overflow SHRINK、Wrap 關、粗體、**文字描邊 `#050818` 寬 4**；Active 保持勾選（程式會依是否 WILD／SCATTER 開關，其他符號無文字） |
 
-> 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`。步驟 3.5：中獎改無框呈現（中獎符號原亮度＋輕微放大脈動，其餘符號乘色壓暗），`ReelView` 不再建立矩形高亮框或參照 `highlight_frame.png`；期待框在 Mask 外的 `Effects` 特效層（Sorting2D 270），尺寸內縮為 142×450 並以透明度脈動，不超出該欄、不與鄰欄重疊。步驟 3.10 修正：移除 `AmountBg` 底襯與 `amount_bg.png`；`SymbolView.setSymbol` 每次重設圖示 scale／位置（MONEY 圖示 0.78 倍、y=17 上移，其餘符號 1.0 倍置中，pool 重用不殘留），MONEY 金額 Label 在圖示下方（y=-52）格子內，不重疊。
+> 步驟 3.1：`Symbol.prefab` 不再有 `NameLabel` 與 `Highlight`。步驟 3.5：中獎改無框呈現（中獎符號原亮度＋輕微放大脈動，其餘符號乘色壓暗），`ReelView` 不再建立矩形高亮框或參照 `highlight_frame.png`；期待框在 Mask 外的 `Effects` 特效層（Sorting2D 270），尺寸內縮為 142×450 並以透明度脈動，不超出該欄、不與鄰欄重疊。步驟 3.10 修正：移除 `AmountBg` 底襯與 `amount_bg.png`；`SymbolView.setSymbol` 每次重設圖示 scale／位置（MONEY／WILD／SCATTER 圖示 0.78 倍、y=17 上移，其餘符號 1.0 倍置中，pool 重用不殘留），MONEY 金額 Label 與 WILD／SCATTER 文字標籤在圖示下方（y=-52）格子內，不與圖示重疊；`SpecialLabel` 只對 WILD／SCATTER 顯示，其他符號維持無文字。
 
 `Symbol` 根節點的 `SymbolView` @property 指派：
 
@@ -83,6 +84,7 @@
 |---|---|
 | `icon` | `Icon`（Sprite） |
 | `amountLabel` | `AmountLabel`（Label） |
+| `specialLabel` | `SpecialLabel`（Label） |
 
 完成後把根節點 `Symbol` 拖到 `assets/prefabs/slot53/` 產生 `Symbol.prefab`。
 
@@ -214,7 +216,7 @@
 
 根節點 **`HelpOverlay`**：UITransform 1280×720、anchor (0.5, 0.5)、position (0, 0)；元件 **`BlockInputEvents`** + **`HelpOverlay`**。prefab 內根節點 Active 保持勾選方便編輯（主場景實例取消勾選，程式 `setup()` 也會隱藏）。
 
-框架與標題由 prefab 節點提供；`LineContent` / `PaytableContent` / `RulesContent` 三個容器保持**空節點**（UITransform anchor 皆為 (0.5, 0.5)），內容（連線小圖、賠付表、規則文字）由 `HelpOverlay` 執行時依 `slot53Config.ts` 動態生成，座標已對齊以下容器尺寸。步驟 3.6 起賠付表 8 個一般符號列左側各有 22×22 符號小圖示（`SymbolIcon`，向 Canvas 的 `SymbolLibrary.getFrame(symbol)` 取與盤面同一批 SpriteFrame，SIMPLE／CUSTOM／Sorting2D 415），名稱文字往右對齊圖示。步驟 3.10 修正：動態文字欄寬內縮（左欄 266、中欄 276、右欄 420），中／右欄下方說明改手動換行並加大 Label 高度，括號與內容不拆行，全部留在面板內且不貼邊。另於中欄 WILD／MONEY 說明段落前與右欄 Scatter 段落標題旁各加 28×28 特殊符號圖示（向 SymbolLibrary 取同一批 SpriteFrame，SIMPLE／CUSTOM 先設定再指派、Sorting2D 415）。
+框架與標題由 prefab 節點提供；`LineContent` / `PaytableContent` / `RulesContent` 三個容器保持**空節點**（UITransform anchor 皆為 (0.5, 0.5)），內容（連線小圖、賠付表、規則文字）由 `HelpOverlay` 執行時依 `slot53Config.ts` 動態生成，座標已對齊以下容器尺寸。步驟 3.6 起賠付表 8 個一般符號列左側各有 22×22 符號小圖示（`SymbolIcon`，向 Canvas 的 `SymbolLibrary.getFrame(symbol)` 取與盤面同一批 SpriteFrame，SIMPLE／CUSTOM／Sorting2D 415），名稱文字往右對齊圖示。步驟 3.10 修正：動態文字欄寬內縮（左欄 266、中欄 276、右欄 420），中／右欄下方說明改手動換行並加大 Label 高度，括號與內容不拆行，全部留在面板內且不貼邊。另於中欄 WILD／MONEY 說明段落前與右欄 Scatter 段落標題左側緊鄰各加 28×28 特殊符號圖示（向 SymbolLibrary 取同一批 SpriteFrame，SIMPLE／CUSTOM 先設定再指派、Sorting2D 415）。
 
 | 節點 | 父節點 | 元件 | 尺寸 | 相對位置 | PNG / 文字 / 屬性 |
 |---|---|---|---|---|---|

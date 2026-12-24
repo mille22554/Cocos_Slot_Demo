@@ -508,8 +508,8 @@ function buildSymbolContent(b, rootId) {
     trimmed: false, // 使用完整 raw 256×256 正方形，不套用 trim rect
     sortingOrder: 200,
   });
-  // 符號無文字化：不建名稱標籤、不建高亮框（高亮框改由 ReelView 特效層在 Mask 外管理）
-  // MONEY 版面由 SymbolView 動態調整（圖示 0.78 倍上移），金額 Label 留在圖示下方格子內，金色＋深色描邊
+  // 一般符號維持無文字；只有 MONEY 金額與 WILD／SCATTER 文字標籤（不建 NameLabel、不建高亮框）
+  // 版面由 SymbolView 動態調整（圖示 0.78 倍上移），標籤留在圖示下方格子內
   const amountLabel = createLabelNode(b, rootId, {
     name: 'AmountLabel',
     x: 0,
@@ -529,9 +529,31 @@ function buildSymbolContent(b, rootId) {
     outlineWidth: 4,
     sortingOrder: 300,
   });
+  // WILD／SCATTER 專用文字標籤（Bold 字型＋深色描邊；由 SymbolView 依符號開關，其他符號維持無文字）
+  const specialLabel = createLabelNode(b, rootId, {
+    name: 'SpecialLabel',
+    x: 0,
+    y: -52,
+    w: 120,
+    h: 22,
+    // 15 級 Bold＋深色描邊；預設文字 WILD，實際由 SymbolView 依 cell.symbol 設定
+    text: 'WILD',
+    fontSize: 15,
+    lineHeight: 20,
+    color: '#F4F7FF',
+    align: 'center',
+    valign: 'center',
+    overflow: 2,
+    bold: true,
+    outline: true,
+    outlineColor: '#050818',
+    outlineWidth: 4,
+    sortingOrder: 300,
+  });
   b.addComponent(rootId, SCRIPT_TYPES.SymbolView, {
     icon: ref(icon.compId),
     amountLabel: ref(amountLabel.compId),
+    specialLabel: ref(specialLabel.compId),
   });
 }
 
