@@ -473,7 +473,7 @@ function createButtonNode(b, parentId, spec) {
   });
   b.addComponent(sprite.nodeId, 'cc.Sorting2D', {
     _sortingLayer: 0,
-    _sortingOrder: spec.sortingOrder ?? 120,
+    _sortingOrder: spec.sortingOrder ?? 100,
   });
   const label = createLabelNode(b, sprite.nodeId, {
     name: 'Label',
@@ -571,7 +571,7 @@ function createStatCard(b, parentId, name, title, value, x) {
     h: 58,
     frame: 'panel_alt',
     sliced: true,
-    sortingOrder: 110,
+    sortingOrder: 100,
   });
   createLabelNode(b, card.nodeId, {
     name: 'Name',
@@ -693,7 +693,7 @@ function buildControlBarContent(b, rootId) {
     h: 64,
     frame: 'panel_alt',
     sliced: true,
-    sortingOrder: 110,
+    sortingOrder: 100,
   });
   createLabelNode(b, pill.nodeId, {
     name: 'Caption',
@@ -828,7 +828,7 @@ function buildFreeGamePanelContent(b, rootId) {
     h: 244,
     frame: 'panel_alt',
     sliced: true,
-    sortingOrder: 110,
+    sortingOrder: 100,
   });
   createLabelNode(b, rootId, {
     name: 'Title',
@@ -1563,7 +1563,7 @@ function buildScene() {
     h: 220,
     frame: 'panel_alt',
     sliced: true,
-    sortingOrder: 110,
+    sortingOrder: 100,
   });
   createLabelNode(b, infoCard.nodeId, {
     name: 'Title',

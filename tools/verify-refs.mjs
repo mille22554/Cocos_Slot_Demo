@@ -2339,38 +2339,38 @@ const PREFAB_SORTING = {
     Bg: 100,
     Title: 300,
     TitleEn: 300,
-    BalanceCard: 110,
+    BalanceCard: 100,
     'BalanceCard/Name': 300,
     'BalanceCard/Value': 300,
-    BetCard: 110,
+    BetCard: 100,
     'BetCard/Name': 300,
     'BetCard/Value': 300,
-    WinCard: 110,
+    WinCard: 100,
     'WinCard/Name': 300,
     'WinCard/Value': 300,
   },
   ControlBar: {
     Bg: 100,
-    BetMinus: 120,
+    BetMinus: 100,
     'BetMinus/Label': 300,
-    BetPill: 110,
+    BetPill: 100,
     'BetPill/Caption': 300,
     'BetPill/Value': 300,
-    BetPlus: 120,
+    BetPlus: 100,
     'BetPlus/Label': 300,
-    StartButton: 120,
+    StartButton: 100,
     'StartButton/Label': 300,
-    AutoButton: 120,
+    AutoButton: 100,
     'AutoButton/Label': 300,
-    SpeedButton: 120,
+    SpeedButton: 100,
     'SpeedButton/Label': 300,
-    SoundButton: 120,
+    SoundButton: 100,
     'SoundButton/Label': 300,
-    HelpButton: 120,
+    HelpButton: 100,
     'HelpButton/Label': 300,
   },
   FreeGamePanel: {
-    Bg: 110,
+    Bg: 100,
     Title: 300,
     RemainingName: 300,
     RemainingValue: 300,
@@ -2448,7 +2448,7 @@ if (sceneDoc) {
     Background: 0,
     ReelFrame: 100,
     LineWinLabel: 360,
-    'Sidebar/BetInfoCard': 110,
+    'Sidebar/BetInfoCard': 100,
     'Sidebar/BetInfoCard/Title': 300,
     'Sidebar/BetInfoCard/BetName': 300,
     'Sidebar/BetInfoCard/BetValue': 300,
@@ -2618,6 +2618,209 @@ if (sceneDoc) {
           orderAt(['Card', 'PayoutPill', 'Label']) === 500 &&
           orderAt(['Card', 'HintPill', 'Label']) === 500,
         `${fgTag}: 未合併節點需維持原 order（Dim 450／StarDisc 480／Bg 490／Sweep 515／文字 500）`,
+      );
+    }
+  }
+
+  // ── 主畫面靜態層 100/110/120 合批斷言（=== 100、同 order 遍歷順序、跨父遮擋不翻轉）──
+  {
+    const canvasIdMain = findChildByName(sceneDoc, 1, 'Canvas');
+    const mainTag = '主畫面靜態層合批';
+    if (canvasIdMain !== null) {
+      const expected100 = [
+        'TopBar/Bg',
+        'TopBar/BalanceCard',
+        'TopBar/BetCard',
+        'TopBar/WinCard',
+        'ReelFrame',
+        'Sidebar/FreeGamePanel/Bg',
+        'Sidebar/BetInfoCard',
+        'ControlBar/Bg',
+        'ControlBar/BetMinus',
+        'ControlBar/BetPill',
+        'ControlBar/BetPlus',
+        'ControlBar/StartButton',
+        'ControlBar/AutoButton',
+        'ControlBar/SpeedButton',
+        'ControlBar/SoundButton',
+        'ControlBar/HelpButton',
+      ];
+      // 合併前原始 order（用於重疊節點遮擋不翻轉檢查）
+      const originalOrder = {
+        'TopBar/Bg': 100,
+        'TopBar/BalanceCard': 110,
+        'TopBar/BetCard': 110,
+        'TopBar/WinCard': 110,
+        ReelFrame: 100,
+        'Sidebar/FreeGamePanel/Bg': 110,
+        'Sidebar/BetInfoCard': 110,
+        'ControlBar/Bg': 100,
+        'ControlBar/BetMinus': 120,
+        'ControlBar/BetPill': 110,
+        'ControlBar/BetPlus': 120,
+        'ControlBar/StartButton': 120,
+        'ControlBar/AutoButton': 120,
+        'ControlBar/SpeedButton': 120,
+        'ControlBar/SoundButton': 120,
+        'ControlBar/HelpButton': 120,
+      };
+      const orderOfMain = (id) => {
+        const sid = componentOfType(sceneDoc, id, 'cc.Sorting2D');
+        return sid !== null ? sceneDoc[sid]._sortingOrder : null;
+      };
+      const mainRenderers = [];
+      const walkMain = (id, base, inMask) => {
+        const n = sceneDoc[id];
+        const p = id === canvasIdMain ? '' : base ? `${base}/${n._name}` : n._name;
+        const spId = componentOfType(sceneDoc, id, 'cc.Sprite');
+        const lbId = componentOfType(sceneDoc, id, 'cc.Label');
+        if (spId !== null || lbId !== null) {
+          mainRenderers.push({ path: p, id, order: orderOfMain(id), isSprite: spId !== null, inMask });
+        }
+        const maskNext = inMask || componentOfType(sceneDoc, id, 'cc.Mask') !== null;
+        for (const childId of nodeChildren(sceneDoc, id)) {
+          walkMain(childId, p, maskNext);
+        }
+      };
+      walkMain(canvasIdMain, '', false);
+      mainRenderers.forEach((r, i) => {
+        r.dfs = i;
+      });
+      const paths100 = mainRenderers.filter((r) => r.order === 100).map((r) => r.path);
+      check(
+        paths100.length === expected100.length && paths100.every((p, i) => p === expected100[i]),
+        `${mainTag}: order 100 群組需為 ${expected100.join(' → ')}（實際 ${paths100.join(' → ')}）`,
+      );
+      // 全 scene／prefab（含隱藏節點）不得有 101..129 的夾層 order
+      const trapped = [];
+      for (const [file, doc] of Object.entries(docs)) {
+        if (!doc) {
+          continue;
+        }
+        for (let i = 0; i < doc.length; i += 1) {
+          const comp = doc[i];
+          if (comp && comp.__type__ === 'cc.Sorting2D' && comp._sortingOrder > 100 && comp._sortingOrder < 130) {
+            trapped.push(`${rel(file)}@${i}:${comp._sortingOrder}`);
+          }
+        }
+      }
+      check(trapped.length === 0, `${mainTag}: 101..129 不得有夾層 order（${trapped.join(', ')}）`);
+      // 同 sortingLayer／同 UI atlas／同材質與 BlendMode；且不在任何 Mask 之下
+      const uiTexDirMain = join(ASSETS, 'textures', 'slot53', 'ui');
+      const mainAtlasDirs = new Set();
+      const entries100 = mainRenderers.filter((r) => expected100.includes(r.path));
+      for (const r of entries100) {
+        const sid = componentOfType(sceneDoc, r.id, 'cc.Sorting2D');
+        check(sid !== null && sceneDoc[sid]._sortingLayer === 0, `${mainTag}: ${r.path} sortingLayer 應為 0`);
+        check(!r.inMask, `${mainTag}: ${r.path} 不得位於 Mask 之下`);
+        const spId = componentOfType(sceneDoc, r.id, 'cc.Sprite');
+        const sp = spId !== null ? sceneDoc[spId] : null;
+        if (check(!!sp, `${mainTag}: ${r.path} 需為 Sprite`)) {
+          check(
+            sp._customMaterial === null && sp._srcBlendFactor === 2 && sp._dstBlendFactor === 4,
+            `${mainTag}: ${r.path} 需同為預設材質與 BlendMode（src ${sp._srcBlendFactor} / dst ${sp._dstBlendFactor}）`,
+          );
+          const frameUuid = sp._spriteFrame ? sp._spriteFrame.__uuid__ : null;
+          const resolved = frameUuid ? resolveUuid(frameUuid) : null;
+          if (check(!!resolved, `${mainTag}: ${r.path} 缺少 SpriteFrame 參照`)) {
+            const metaDir = dirname(resolved.entry.path);
+            mainAtlasDirs.add(metaDir);
+            check(
+              metaDir === uiTexDirMain && existsSync(join(metaDir, 'slot53-ui.pac')),
+              `${mainTag}: ${r.path} 需使用 UI atlas（slot53-ui.pac）貼圖`,
+            );
+          }
+        }
+      }
+      check(mainAtlasDirs.size === 1, `${mainTag}: 100 群組需全數落在同一個 atlas（實際 ${[...mainAtlasDirs].join(', ')}）`);
+      // 排序後繪製順序中 100 群組連續（不被 Mask／異貼圖／異材質穿插）
+      const sortedMain = [...mainRenderers].sort((a, b) => {
+        if (a.order !== b.order) {
+          return (a.order ?? 0) - (b.order ?? 0);
+        }
+        return a.dfs - b.dfs;
+      });
+      const first100 = sortedMain.findIndex((r) => r.order === 100);
+      const run100 = sortedMain.slice(first100, first100 + expected100.length);
+      check(
+        first100 >= 0 && run100.every((r) => r.order === 100),
+        `${mainTag}: 100 群組在排序後繪製順序中需連續（不可穿插 Mask／字型貼圖／不同材質）`,
+      );
+      // 跨父節點遮擋核對：合併後所有重疊節點的相對前後順序不得翻轉
+      const absRect = (id) => {
+        const r = nodeVisualRect(sceneDoc, id);
+        let p = sceneDoc[id]._parent ? sceneDoc[id]._parent.__id__ : null;
+        let ox = 0;
+        let oy = 0;
+        while (p !== null && p !== canvasIdMain) {
+          const pn = sceneDoc[p];
+          ox += pn._lpos.x;
+          oy += pn._lpos.y;
+          p = pn._parent ? pn._parent.__id__ : null;
+        }
+        return { left: r.left + ox, right: r.right + ox, bottom: r.bottom + oy, top: r.top + oy };
+      };
+      const rects100 = new Map(entries100.map((r) => [r.path, absRect(r.id)]));
+      let overlapPairs = 0;
+      const flips = [];
+      for (let i = 0; i < entries100.length; i += 1) {
+        for (let j = i + 1; j < entries100.length; j += 1) {
+          const a = entries100[i];
+          const b = entries100[j];
+          const ra = rects100.get(a.path);
+          const rb = rects100.get(b.path);
+          const overlap =
+            ra.left < rb.right && ra.right > rb.left && ra.bottom < rb.top && ra.top > rb.bottom;
+          if (!overlap) {
+            continue;
+          }
+          overlapPairs += 1;
+          const oa = originalOrder[a.path];
+          const ob = originalOrder[b.path];
+          const oldBefore = oa !== ob ? oa < ob : a.dfs < b.dfs;
+          const newBefore = a.dfs < b.dfs;
+          if (oldBefore !== newBefore) {
+            flips.push(`${a.path} vs ${b.path}`);
+          }
+        }
+      }
+      check(
+        overlapPairs > 0 && flips.length === 0,
+        `${mainTag}: 重疊節點合併後前後順序不可翻轉（重疊 ${overlapPairs} 對，翻轉 ${flips.join(', ') || '無'}）`,
+      );
+      // 跨群組關鍵遮擋維持嚴格 >；未合併節點維持原 order
+      const orderAtMain = (path) => {
+        const id = getPath(sceneDoc, canvasIdMain, path);
+        return id !== null ? orderOfMain(id) : null;
+      };
+      check(
+        orderAtMain(['Background']) === 0 &&
+          orderAtMain(['TopBar', 'Bg']) === 100 &&
+          orderAtMain(['Sidebar', 'FreeGamePanel', 'ProgressBar']) === 130 &&
+          orderAtMain(['Sidebar', 'FreeGamePanel', 'ProgressBar', 'ProgressFill']) === 131 &&
+          orderAtMain(['TopBar', 'Title']) === 300 &&
+          orderAtMain(['Toast']) === 355 &&
+          orderAtMain(['HelpOverlay', 'Mask']) === 400 &&
+          orderAtMain(['HelpOverlay', 'Panel']) === 410 &&
+          orderAtMain(['HelpOverlay', 'Panel', 'CloseButton']) === 415 &&
+          orderAtMain(['HelpOverlay', 'Panel', 'Title']) === 420 &&
+          orderAtMain(['HelpOverlay', 'Panel', 'CloseButton', 'Label']) === 425 &&
+          orderAtMain(['BannerOverlay', 'Mask']) === 430 &&
+          orderAtMain(['BannerOverlay', 'Title']) === 440 &&
+          orderAtMain(['BannerOverlay', 'Amount']) === 441 &&
+          orderAtMain(['BannerOverlay', 'Hint']) === 442 &&
+          orderAtMain(['FreeGameIntro', 'Dim']) === 450,
+        `${mainTag}: 未合併節點需維持原 order（背景 0／進度 130-131／文字 300／Toast 355／Help 400-425／Banner 430-442／報獎 450+）`,
+      );
+      check(
+        orderAtMain(['Background']) < orderAtMain(['TopBar', 'Bg']) &&
+          orderAtMain(['TopBar', 'Bg']) < orderAtMain(['Sidebar', 'FreeGamePanel', 'ProgressBar']) &&
+          orderAtMain(['Sidebar', 'FreeGamePanel', 'ProgressBar']) < orderAtMain(['TopBar', 'Title']) &&
+          orderAtMain(['TopBar', 'Title']) < orderAtMain(['Toast']) &&
+          orderAtMain(['Toast']) < orderAtMain(['HelpOverlay', 'Mask']) &&
+          orderAtMain(['HelpOverlay', 'Mask']) < orderAtMain(['BannerOverlay', 'Mask']) &&
+          orderAtMain(['BannerOverlay', 'Mask']) < orderAtMain(['FreeGameIntro', 'Dim']),
+        `${mainTag}: 跨群組關鍵遮擋需維持嚴格 >（0 < 100 < 130 < 300 < 355 < 400 < 430 < 450）`,
       );
     }
   }
