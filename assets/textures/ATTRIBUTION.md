@@ -76,8 +76,8 @@
 
 ## 圖集（Auto Atlas）
 
-- `assets/textures/slot53/symbols/slot53-symbols.pac`：11 張符號圖自動圖集（max 1024×1024、padding 2、MaxRects、不允許旋轉）。建置實測因 4 排 256×256 放不進 1024 高度而拆成 **2 頁**（786×786 與 262×524）。
-- `assets/textures/slot53/ui/slot53-ui.pac`：UI 圖自動圖集（不含 `packable=false` 的大圖，規格同上）；建置實測 **1 頁**（546×1024，34 張 UI 圖；未使用的 `highlight_frame.png` 不進建置圖集）。
+- `assets/textures/slot53/slot53-all.pac`：單一自動圖集（max 2048×2048、padding 2、MaxRects、不允許旋轉、filterUnused true；遞迴收納 `symbols/` 與 `ui/`）。建置實測 **1 頁**（698×1938，45 個 frame：11 張符號＋34 張 UI）。
+- `symbols/` 11 張符號與 `ui/` 34 張 UI 圖皆已進圖集（未使用的 `ui/highlight_frame.png` 不進建置圖集）。
 - `assets/textures/slot53/ui/bg_stars.png`、`fg_vignette.png`：`packable=false`，背景／暗角大圖獨立不進圖集。
-- 原始 PNG 與 atlas 頁都保留在建置 bundle（`.pac.meta` 的 `removeImageInBundle: false`）。
+- 被合圖的 45 張原始 PNG 仍留在建置 bundle（Cocos 3.8.8 對 prefab／scene 靜態引用採保守全量匯出；`.pac.meta` 的 `removeTextureInBundle`／`removeImageInBundle`／`removeSpriteAtlasInBundle` 皆為 true），執行期只載入圖集頁與兩張獨立大圖。
 - 9-slice border 保存在各 PNG 的 SpriteFrame userData，Cocos Auto Atlas 打包後沿用。

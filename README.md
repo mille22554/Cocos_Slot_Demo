@@ -30,7 +30,7 @@ assets/
                FreeGamePanel、FreeGameIntro、FreeGameEnd、Slot53Audio、DebugPanel
   prefabs/slot53/  5 個 prefab：Symbol、TopBar、ControlBar、FreeGamePanel、HelpOverlay
   scenes/     主場景 Slot53.scene
-  textures/slot53/  symbols/（11 張符號 PNG＋.pac）、ui/（37 張 UI PNG＋.pac）、ATTRIBUTION.md
+  textures/slot53/  slot53-all.pac（單一 Auto Atlas），symbols/（11 張符號 PNG）、ui/（37 張 UI PNG）、ATTRIBUTION.md
   fonts/      Noto Sans TC Regular / Bold 子集 TTF（OFL 1.1）
 tools/        素材產生（generate-assets.mjs）、字型子集（build-fonts.mjs）、Auto Atlas 設定（build-atlas.mjs）、
               序列化檔產生（build-slot53-assets.mjs）、參照驗證（verify-refs.mjs）、
@@ -60,7 +60,7 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
 
 - 文字：全部 Label scale 0.5、fontSize／lineHeight／UITransform 加倍（視覺不變）、`cacheMode = CHAR`、Noto Sans TC Regular／Bold 子集 TTF（OFL 1.1，粗體用 Bold 字型檔不用 `isBold`）。字級統一為邏輯 13／15／16／20／24／30、文字色票統一為 6 色，以減少 CHAR 字元快取組合；CHAR 字元圖集容量調查與調整見 `docs/notes/CHAR-ATLAS-CAPACITY.md`。
 - 排序：全部 Sprite／Label 掛 `cc.Sorting2D`（default layer + sortingOrder 分層：背景 0、面板 100–131、符號 200／期待框 270、文字 300、彈窗 400–425）。
-- 圖集：`symbols/slot53-symbols.pac` 與 `ui/slot53-ui.pac`（Auto Atlas，max 1024×1024、padding 2、MaxRects、不旋轉）；`bg_stars.png`、`fg_vignette.png` 設 `packable=false` 獨立。Cocos Auto Atlas 於建置時才合圖，編輯器預覽仍用碎圖。
+- 圖集：`assets/textures/slot53/slot53-all.pac`（單一 Auto Atlas，遞迴收納 `symbols/` 與 `ui/`；max 2048×2048、padding 2、MaxRects、不旋轉）；`bg_stars.png`、`fg_vignette.png` 設 `packable=false` 獨立。Cocos Auto Atlas 於建置時才合圖，編輯器預覽仍用碎圖。
 - 素材重新產生：`node tools/generate-assets.mjs`（UI PNG 由程式自製，不覆寫 `symbols/`；來源與授權見 `assets/textures/ATTRIBUTION.md`）。
 - 字型子集：`node tools/build-fonts.mjs`；圖集設定：`node tools/build-atlas.mjs`；序列化檔重新產生：`node tools/build-slot53-assets.mjs`。
 - 參照驗證：`node tools/verify-refs.mjs`（UUID／`__id__`、@property 指派、節點階層、Label scale/字級/CHAR/字型/不超框、Sorting2D 覆蓋與順序、Auto Atlas 覆蓋、9-slice border）。
@@ -188,14 +188,14 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
 ### Web 建置（Release）與 Auto Atlas
 
 - 平台 `web-desktop`、Cocos Creator 3.8.8、`debug=false`、`md5Cache=false`。
-- 產物總量：**137 個檔案、8,440,633 bytes（約 8.05 MiB）**。
+- 產物總量：**131 個檔案、8,454,685 bytes（約 8.06 MiB）**。
 - 依副檔名拆解：
 
 | 類型 | 檔數 | bytes |
 |---|---|---|
 | `.js` | 16 | 4,779,138 |
-| `.json` | 62 | 1,155,167 |
-| `.png` | 50 | 1,091,341 |
+| `.json` | 58 | 1,154,732 |
+| `.png` | 48 | 1,105,828 |
 | `.ttf` | 2 | 710,580 |
 | `.wasm` | 2 | 674,630 |
 | `.bin` | 2 | 25,753 |
@@ -203,44 +203,40 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
 | `.ico` | 1 | 1,150 |
 | `.css` | 1 | 1,141 |
 
-- 最大檔案：`cocos-js/_virtual_cc-*.js` 3,137,323 bytes、`assets/internal/import/07/07d3aae9f.json` 1,077,339、`cocos-js/bullet.release.asm-*.js` 940,787、`cocos-js/assets/bullet.release.wasm` 469,455、`cocos-js/spine.asm-*.js` 362,717、`NotoSansTC-Bold.ttf` 355,468、`NotoSansTC-Regular.ttf` 355,112、符號圖集頁 `1a2729637.png` 255,438、UI 圖集頁 `17960614d.png` 235,798。
-- Auto Atlas 實際產出 **3 頁**：
-  - symbols：`max 1024×1024` 放不下 4 排 256×256，拆成 **2 頁**：`786×786`（9 顆符號）＋`262×524`（rover、ship）。
-  - UI：**1 頁** `546×1024`（34 張 UI 圖）。
-  - 原始 PNG 與 atlas 頁都保留在 bundle（`removeImageInBundle: false`）；`bg_stars.png`、`fg_vignette.png` 為 `packable=false` 獨立大圖。
-- CHAR 未爆頁：Release 建置與 Debug 建置全程（含報獎宣告卡、結算卡、說明彈窗）Console 未出現 warning 12100 或 `Can't find letter definition`；Release 首次載入為 0 錯誤 0 警告。
+- 最大檔案：`cocos-js/_virtual_cc-*.js` 3,137,323 bytes、`assets/internal/import/07/07d3aae9f.json` 1,077,339、`cocos-js/bullet.release.asm-*.js` 940,787、單一圖集頁 `assets/main/native/18/1854cc823.png` 548,378（698×1938）、`cocos-js/assets/bullet.release.wasm` 469,455、`cocos-js/spine.asm-*.js` 362,717、`NotoSansTC-Bold.ttf` 355,468、`NotoSansTC-Regular.ttf` 355,112。
+- Auto Atlas 實際產出 **1 頁**（`698×1938`，45 個 frame：11 符號＋34 UI；頁內大圖：`fg_star_disc` 360×360、`fx_warm_flash`／`fx_curtain` 160×512、`fg_sweep` 64×320）：
+  - 參數：`maxWidth`／`maxHeight` 2048、`padding` 2、`allowRotation` false、`forceSquared` false、`MaxRects`、`filterUnused` true、`removeTextureInBundle`／`removeImageInBundle`／`removeSpriteAtlasInBundle` true。
+  - `bg_stars.png`、`fg_vignette.png` 為 `packable=false` 獨立大圖（節點直接參照、各佔 1 次繪製）；未使用的 `highlight_frame.png` 不進建置。
+  - 被合圖的 45 張原圖（501 KB）仍留在 bundle：Cocos Creator 3.8.8 對 prefab／scene 靜態引用碎圖採保守全量匯出（`use_image_in_atlas` 警告），即使勾選剔除選項也不移除；但執行期只載入 3 張 PNG（`bg_stars`、`fg_vignette`、單一圖集頁），原始碎圖不會被讀取。
+- CHAR 未爆頁：Release、Debug 建置與預覽全程（含期待、報獎宣告卡、結算卡、說明彈窗）Console 未出現 warning 12100 或 `Can't find letter definition`；Release 首次載入 0 錯誤 0 警告。
 - 建置版無強制盤面入口（不注入除錯程式碼）：DC 量測只走實際可達狀態。
 
 ### DC（Draw Call）實測
 
-量測方式：Playwright 開啟 `?debug=0` 頁面，先 `cc.profiler.hideStats()` 關閉 Stats 疊層，再逐幀讀取 `cc.director.root.device._numDrawCalls`；瀏覽器視窗 1280×720，以自動模式＋急速實際遊玩取樣（含免費遊戲與說明彈窗）。
+量測方式：Playwright 開啟 `?debug=0&seed=1`（既有 `?seed` 測試參數固定同一局序列；`?debug=0` 保持 debug 面板關閉），`cc.profiler.hideStats()` 關閉 Stats 疊層後逐幀讀取 `cc.director.root.device._numDrawCalls`；瀏覽器視窗 1280×720（可視 1280×720），以自動模式＋急速遊玩取樣。期待取「SPINNING、`ant=focus`、`focusCol=4`、`strong=true`」（同一欄位、同一盤面）；報獎取 `FreeGameIntro` phase `idle` 且 `sweepNode.active=false`（無掃光時點）。
 
-- **預覽**（編輯器 Preview，`localhost:7456`，畫布 1280×673、可視 1280×720）：取樣約 45 秒。
-- **建置**：Release 版沒有 Stats／profiler 疊層，因此建置狀態數據以 `debug=true` 的 Debug 建置（`build/web-desktop`，與 Release 同專案同設定、只差 debug 旗標）量測，取樣約 105 秒；另於 Release 版（`debug=false`）單獨確認 IDLE 為 18。
-- 「報獎」＝免費遊戲報獎宣告卡（`FreeGameIntro`），並附結算卡（`FreeGameEnd`）與中獎演出（`PRESENTING_WIN`）。
+- **預覽**：編輯器 Preview（`localhost:7456`，畫布 1280×673）。
+- **建置**：Release 版沒有 Stats／profiler 疊層，故以 `debug=true` 建置（與 Release 同專案同設定、只差 debug 旗標）量測；另於 Release 版（`debug=false`）以 `device._numDrawCalls` 直接讀值，結果與 Debug 相同（差異 0）。
 
-| 狀態 | 預覽 | 建置（Debug 量測） |
-|---|---|---|
-| IDLE（穩定 60 幀） | 10 | 18（Release 亦為 18） |
-| 期待演出中（SPINNING、`ant=focus`、`strong`） | 11–16（眾數 15） | 15–24（眾數 21） |
-| 中獎演出 `PRESENTING_WIN` | 11–20（眾數 11） | 11–23（眾數 14） |
-| 報獎宣告卡 `FreeGameIntro`（待機 idle） | 23–28（眾數 23） | 30–32（眾數 30） |
-| 免費局等待 `FREE_GAME_WAIT` | 12–19（眾數 14） | 16–23（眾數 20） |
-| 結算卡 `FreeGameEnd`（待機 idle） | 22 | 27–31（眾數 31） |
-| 說明彈窗 `HelpOverlay` 開啟 | 26 | 37 |
-| 全段最大（含過場，如 `REQUESTING`） | 28 | 41 |
+| 狀態 | 預覽 | 建置（調整前，3 頁圖集） | 建置（調整後，單頁圖集） |
+|---|---|---|---|
+| IDLE（穩定 60 幀） | 10 | 18 | 10 |
+| 期待中（`ant=focus`、`focusCol=4`、`strong`） | 12 | 22（20–22） | 12 |
+| 報獎宣告卡 `FreeGameIntro`（idle、無掃光） | 17 | 20 | 17 |
+| 說明彈窗 `HelpOverlay` 開啟 | 26 | 37 | 26 |
+| 全段最大 | 17 | 32 | 17 |
 
 備註：
 
-- 實際隨機盤面取樣（非固定盤面），DC 隨盤面符號、中獎線數與演出階段浮動，故列區間／眾數；部分狀態取樣幀數較少（如結算卡預覽僅 72 幀穩定定格）。
-- 預覽使用未合圖碎圖（畫布 1280×673），建置使用 Auto Atlas（畫布 1280×960、可視 1280×720），兩欄量測條件不同，分開標示不直接比較。
-- 建置版只用實際可達狀態量測，未注入任何除錯入口；低機率狀態（BIG WIN／MEGA WIN、再觸發、單欄落空期待等）在取樣期間未出現，未量測。
+- 調整前為 symbols 2 頁＋UI 1 頁（max 1024）；調整後為單一 `slot53-all.pac`（max 2048）1 頁，跨頁切批消失，四項狀態（IDLE／期待／報獎／說明）皆與預覽一致。
+- 同一固定樣本下數值穩定（例如調整後 IDLE 60/60 幀皆 10、期待 60–132 幀皆 12、報獎 74–216 幀皆 17）；Release 與 Debug 量測差異為 0。
+- 僅用實際可達狀態與既有 `?seed` 測試參數，未注入除錯入口、無新增 debug 開關；低機率狀態（BIG WIN／MEGA WIN、再觸發、單欄落空等）未量測。
 
 ## 測試與驗證
 
 - `npm test`：**91 個測試全數通過**（9 個測試檔：`paytable`、`server`、`reelStrip`、`speedTiers`、`anticipation`、`freeGameIntro`、`freeGameEnd`、`displayTiming`、`audio`）。
 - `npm run typecheck`：通過。
-- `node tools/verify-refs.mjs`：**PASS**（9,727 項檢查）。
+- `node tools/verify-refs.mjs`：**PASS**（9,723 項檢查）。
 
 ## 授權與素材（與 `assets/textures/ATTRIBUTION.md` 逐項一致）
 
@@ -263,3 +259,4 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
 - 步驟 4：自動模式（自動／停止自動切換、每局結束依速度檔位間隔自動下一局、免費遊戲期間持續、手動停止／餘額不足／開說明頁停止、自動期間鎖定下注）＋下注區 －／下注框／＋ 對稱間距；急停短時收輪
 - 步驟 5：程序化音效（WebAudio 合成、無音檔、靜音開關存 `localStorage`）與 `tests/audio.test.ts`；免費遊戲報獎宣告卡（`FreeGameIntro`）／結束結算卡（`FreeGameEnd`）與測試；期待光效改 PNG Sprite；排序與 Mask 合併效能優化；UI 更新時機防劇透
 - 步驟 6：模擬複驗（2 種子 × 10 萬局）、Web 建置（Release 參考產物＋Debug 量 DC）、Auto Atlas 頁數與 CHAR 驗證、DC 量測、README 完整化、公開前邊界掃描
+- 步驟 7：建置版 DC 診斷與 Auto Atlas 調整（單一 `slot53-all.pac` 2048×2048、1 頁；DC 與預覽一致；README 數字更新）

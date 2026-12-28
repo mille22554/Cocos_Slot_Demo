@@ -9,6 +9,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = join(ROOT, 'assets');
 const PREFAB_DIR = join(ASSETS, 'prefabs', 'slot53');
 const TEX_ROOT = join(ASSETS, 'textures', 'slot53');
+const ATLAS_PAC_PATH = join(TEX_ROOT, 'slot53-all.pac');
 const SCENE_PATH = join(ASSETS, 'scenes', 'Slot53.scene');
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -3210,8 +3211,8 @@ if (sceneDoc) {
             const metaDir = dirname(resolved.entry.path);
             seenAtlasDirs.add(metaDir);
             check(
-              metaDir === uiTexDir && existsSync(join(metaDir, 'slot53-ui.pac')),
-              `${fgTag}: ${r.path} 需使用 UI atlas（slot53-ui.pac）貼圖`,
+              metaDir === uiTexDir && existsSync(ATLAS_PAC_PATH),
+              `${fgTag}: ${r.path} 需使用 UI atlas（slot53-all.pac）貼圖`,
             );
           }
         }
@@ -3358,8 +3359,8 @@ if (sceneDoc) {
             const metaDir = dirname(resolved.entry.path);
             mainAtlasDirs.add(metaDir);
             check(
-              metaDir === uiTexDirMain && existsSync(join(metaDir, 'slot53-ui.pac')),
-              `${mainTag}: ${r.path} 需使用 UI atlas（slot53-ui.pac）貼圖`,
+              metaDir === uiTexDirMain && existsSync(ATLAS_PAC_PATH),
+              `${mainTag}: ${r.path} 需使用 UI atlas（slot53-all.pac）貼圖`,
             );
           }
         }
@@ -3510,26 +3511,31 @@ if (check(existsSync(ENGINE_SETTINGS_PATH), `缺少引擎模組設定檔: ${rel(
   }
 }
 
-// 圖集（Auto Atlas .pac）設定與 SpriteFrame 覆蓋
-const PAC_DIRS = [join(TEX_ROOT, 'symbols'), join(TEX_ROOT, 'ui')];
-for (const dir of PAC_DIRS) {
-  const pacs = readdirSync(dir).filter((f) => f.endsWith('.pac'));
-  check(pacs.length === 1, `${rel(dir)} 應有 1 個 .pac（實際 ${pacs.length}）`);
-  for (const pac of pacs) {
-    const pacPath = join(dir, pac);
-    const data = readJson(pacPath);
-    check(data.__type__ === 'cc.SpriteAtlas', `${rel(pacPath)} 應為 cc.SpriteAtlas`);
-    const metaPath = `${pacPath}.meta`;
-    check(existsSync(metaPath), `缺少 ${rel(metaPath)}`);
-    if (existsSync(metaPath)) {
-      const meta = readJson(metaPath);
-      check(meta.importer === 'auto-atlas', `${rel(metaPath)} importer 應為 auto-atlas`);
-      const ud = meta.userData;
-      check(ud.maxWidth === 1024 && ud.maxHeight === 1024, `${rel(metaPath)} 圖集最大尺寸應為 1024×1024`);
-      check(ud.padding === 2, `${rel(metaPath)} padding 應為 2`);
-      check(ud.algorithm === 'MaxRects', `${rel(metaPath)} algorithm 應為 MaxRects`);
-      check(ud.allowRotation === false, `${rel(metaPath)} allowRotation 應為 false`);
-    }
+// 圖集（Auto Atlas .pac）設定與 SpriteFrame 覆蓋：單一 .pac 位於 textures/slot53/，遞迴收納 symbols/ 與 ui/
+const rootPacs = readdirSync(TEX_ROOT).filter((f) => f.endsWith('.pac'));
+check(rootPacs.length === 1 && rootPacs[0] === 'slot53-all.pac', `textures/slot53 應有唯一 .pac（slot53-all.pac；實際 ${rootPacs.join(', ') || '(無)'}）`);
+for (const sub of ['symbols', 'ui']) {
+  const strayPacs = readdirSync(join(TEX_ROOT, sub)).filter((f) => f.endsWith('.pac'));
+  check(strayPacs.length === 0, `textures/slot53/${sub} 不可再有 .pac（實際 ${strayPacs.join(', ')}；單一圖集在 slot53-all.pac）`);
+}
+if (existsSync(ATLAS_PAC_PATH)) {
+  const data = readJson(ATLAS_PAC_PATH);
+  check(data.__type__ === 'cc.SpriteAtlas', `${rel(ATLAS_PAC_PATH)} 應為 cc.SpriteAtlas`);
+  const metaPath = `${ATLAS_PAC_PATH}.meta`;
+  check(existsSync(metaPath), `缺少 ${rel(metaPath)}`);
+  if (existsSync(metaPath)) {
+    const meta = readJson(metaPath);
+    check(meta.importer === 'auto-atlas', `${rel(metaPath)} importer 應為 auto-atlas`);
+    const ud = meta.userData;
+    check(ud.maxWidth === 2048 && ud.maxHeight === 2048, `${rel(metaPath)} 圖集最大尺寸應為 2048×2048`);
+    check(ud.padding === 2, `${rel(metaPath)} padding 應為 2`);
+    check(ud.algorithm === 'MaxRects', `${rel(metaPath)} algorithm 應為 MaxRects`);
+    check(ud.allowRotation === false, `${rel(metaPath)} allowRotation 應為 false`);
+    check(ud.filterUnused === true, `${rel(metaPath)} filterUnused 應為 true`);
+    check(
+      ud.removeTextureInBundle === true && ud.removeImageInBundle === true && ud.removeSpriteAtlasInBundle === true,
+      `${rel(metaPath)} removeTextureInBundle／removeImageInBundle／removeSpriteAtlasInBundle 應為 true（移除已被圖集取代的原圖）`,
+    );
   }
 }
 
@@ -3561,8 +3567,7 @@ for (const metaPath of referencedFrames) {
     check(userData.packable === false, `${baseName}.png 應設 packable=false（超過圖集上限獨立不進圖集）`);
     standaloneFrames.push(baseName);
   } else {
-    const pacExists = readdirSync(dir).some((f) => f.endsWith('.pac'));
-    check(pacExists, `${rel(metaPath)} 所在資料夾缺少 .pac 自動圖集`);
+    check(existsSync(ATLAS_PAC_PATH), `${rel(metaPath)} 缺少自動圖集（${rel(ATLAS_PAC_PATH)}）`);
     check(userData.packable !== false, `${rel(metaPath)} 應 packable=true 以進圖集`);
     packedFrames.add(baseName);
   }

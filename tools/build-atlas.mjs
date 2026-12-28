@@ -1,6 +1,9 @@
 // 產生 Cocos Creator 3.8.8 Auto Atlas（.pac）設定與 PNG .meta 的 packable 標記
-// - 符號圖（symbols/）打包成一個自動圖集
-// - UI 圖（ui/）打包成一個自動圖集；超過圖集上限的大圖（bg_stars、fg_vignette）設 packable=false 獨立不進圖集
+// - 符號圖（symbols/）打包成一個自動圖集（max 2048×2048，讓 11 張 256×256 符號合成單頁）
+// - UI 圖（ui/）打包成一個自動圖集（max 1024×1024）；超過圖集上限的大圖（bg_stars、fg_vignette）設 packable=false 獨立不進圖集
+// - removeTextureInBundle／removeImageInBundle／removeSpriteAtlasInBundle=true（Cocos 3.8.8 預設值）：
+//   已確認沒有任何程式直接讀原圖／Texture2D，但 3.8.8 遇到 prefab/scene 靜態引用碎圖時仍會發出
+//   use_image_in_atlas 警告並把原圖留在 bundle（double retention，執行期不會載入）；旗標維持預設 true
 // - 9-slice border 保留在各 PNG 的 SpriteFrame userData，Auto Atlas 打包後會沿用
 // 執行：node tools/build-atlas.mjs
 import { createHash } from 'node:crypto';
@@ -41,9 +44,9 @@ function buildAtlasConfig(maxWidth, maxHeight) {
     contourBleed: true,
     paddingBleed: true,
     filterUnused: true,
-    removeTextureInBundle: false,
-    removeImageInBundle: false,
-    removeSpriteAtlasInBundle: false,
+    removeTextureInBundle: true,
+    removeImageInBundle: true,
+    removeSpriteAtlasInBundle: true,
     compressSettings: {},
     textureSetting: {
       wrapModeS: 'clamp-to-edge',
@@ -152,15 +155,15 @@ function disableSpriteTrim(dir) {
 const symbolsDir = join(TEX_ROOT, 'symbols');
 const uiDir = join(TEX_ROOT, 'ui');
 
-const symbolPac = writePac(symbolsDir, 'slot53-symbols', buildAtlasConfig(1024, 1024));
-const uiPac = writePac(uiDir, 'slot53-ui', buildAtlasConfig(1024, 1024));
+// 單一 .pac 放在 textures/slot53/ 根目錄：Auto Atlas 會遞迴收納子資料夾（symbols/、ui/）的 SpriteFrame，
+// 讓 11 張符號與 34 張 UI 圖合成同一頁（建置實測 1 頁），避免符號／UI 之間的跨頁切批。
+const allPac = writePac(TEX_ROOT, 'slot53-all', buildAtlasConfig(2048, 2048));
 
 const symbolResult = updatePngPackable(symbolsDir, new Set());
 const uiResult = updatePngPackable(uiDir, new Set(['bg_stars', 'fg_vignette']));
 const trimDisabled = disableSpriteTrim(symbolsDir);
 
 console.log('Auto Atlas 設定已寫入：');
-console.log(`- symbols: ${symbolResult.packed.length} frames -> ${symbolPac.pacPath.slice(ROOT.length + 1)} (max 1024x1024, padding 2, MaxRects, no rotation) uuid=${symbolPac.uuid}`);
+console.log(`- symbols: ${symbolResult.packed.length} frames；ui: ${uiResult.packed.length} frames -> ${allPac.pacPath.slice(ROOT.length + 1)} (max 2048x2048, padding 2, MaxRects, no rotation) uuid=${allPac.uuid}`);
 console.log(`- symbols trim disabled (trimType=none, full raw rect): ${trimDisabled.length} frames`);
-console.log(`- ui: ${uiResult.packed.length} frames -> ${uiPac.pacPath.slice(ROOT.length + 1)} (max 1024x1024, padding 2, MaxRects, no rotation) uuid=${uiPac.uuid}`);
 console.log(`- excluded (packable=false): ${uiResult.excluded.join(', ') || '(none)'}`);
