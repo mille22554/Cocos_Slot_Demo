@@ -28,6 +28,8 @@ export interface FreeGameEndShowOptions {
   autoClose: boolean;
   /** 結算卡退出完成回呼（面板更新觸發，不影響視覺與互動） */
   onExit?: () => void;
+  /** 結算 count-up 進行中回呼（音效滴答節流由音效層處理；0 不呼叫） */
+  onCountUpTick?: () => void;
 }
 
 const CARD_ENTER_SCALE = 0.94;
@@ -62,6 +64,7 @@ export class FreeGameEnd extends Component {
   private totalWin = 0;
   private amountFitScale = 1;
   private exitCallback: (() => void) | null = null;
+  private countUpTickCallback: (() => void) | null = null;
   private resolveShow: (() => void) | null = null;
 
   onLoad(): void {
@@ -113,6 +116,7 @@ export class FreeGameEnd extends Component {
     this.timings = freeGameEndTimings(SPEED_PROFILES[opts.tier], opts.tier, opts.autoClose);
     this.totalWin = Number.isFinite(opts.totalWin) && opts.totalWin > 0 ? opts.totalWin : 0;
     this.exitCallback = opts.onExit ?? null;
+    this.countUpTickCallback = opts.onCountUpTick ?? null;
     this.node.active = true;
     const center = this.boardCenterLocal();
     this.placeParts(center);
@@ -266,6 +270,7 @@ export class FreeGameEnd extends Component {
     }
     // 入場／count-up 中點擊：立刻跳最終值落定待機
     this.setAmountText(formatSettlementAmount(this.totalWin));
+    this.countUpTickCallback = null;
   }
 
   private renderPhase(): void {
@@ -286,6 +291,13 @@ export class FreeGameEnd extends Component {
       }
       this.renderSweep(p);
       this.setAmountText(settlementCountUpText(this.totalWin, p));
+      if (this.totalWin > 0) {
+        try {
+          this.countUpTickCallback?.();
+        } catch {
+          // 音效回呼失敗不影響演出
+        }
+      }
       if (this.starDiscNode) {
         this.starDiscNode.angle = (this.fxTime * DISC_ROTATE_SPEED) % 360;
       }
@@ -355,6 +367,7 @@ export class FreeGameEnd extends Component {
       this.cardNode.setScale(1, 1, 1);
     }
     this.node.active = false;
+    this.countUpTickCallback = null;
     const exitCb = this.exitCallback;
     this.exitCallback = null;
     exitCb?.();

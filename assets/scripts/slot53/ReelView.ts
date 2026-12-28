@@ -161,6 +161,8 @@ export class ReelView extends Component {
   private fxParticleSprites: FxSprite[] = [];
   private fxAllNodes: Node[] = [];
   private fxTimeline = new AnticipationFxTimeline();
+  /** 旁路音效回呼：正常逐欄停輪完成（不含急停 snap） */
+  private columnStopCallback: ((col: number, cells: readonly Cell[]) => void) | null = null;
   private fxParticleSeeds: FxParticleSeed[] = [];
   private fxSettled: boolean[] = [];
   private fxTime = 0;
@@ -509,6 +511,11 @@ export class ReelView extends Component {
       this.applyAnticipationSpotlightOff(false);
     }
     this.updateFxSprites();
+  }
+
+  /** Slot53App 於 onLoad 掛接音效：正常逐欄停輪時回報最終欄位（不含急停 5 欄合併） */
+  setColumnStopCallback(cb: ((col: number, cells: readonly Cell[]) => void) | null): void {
+    this.columnStopCallback = cb;
   }
 
   /** 急停／強制中斷：0ms 中斷所有光效、transition 與 tween，壓暗／脈動／縮放全部硬復原 */
@@ -1127,6 +1134,7 @@ export class ReelView extends Component {
     for (const view of c.symbols) {
       this.refreshAnticipationView(col, view);
     }
+    this.columnStopCallback?.(col, st.finalCells);
     st.resolve();
   }
 

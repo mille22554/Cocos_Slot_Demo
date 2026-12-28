@@ -31,6 +31,7 @@ import {
 } from '../common/slot53Config';
 import type { SymbolId } from '../common/slot53Config';
 import { AnticipationController, findAnticipationTriggerCol } from '../common/anticipation';
+import type { AnticipationViewState } from '../common/anticipation';
 import {
   fgActionGuardUntil,
   hideRoundWinForIntro,
@@ -52,6 +53,7 @@ import { FreeGameIntro } from './FreeGameIntro';
 import { FreeGamePanel } from './FreeGamePanel';
 import { HelpOverlay } from './HelpOverlay';
 import { ReelView } from './ReelView';
+import { Slot53AudioService } from './Slot53Audio';
 import { SymbolLibrary } from './SymbolLibrary';
 import { TopBar } from './TopBar';
 
@@ -148,7 +150,10 @@ export class Slot53App extends Component {
   /** UI 顯示時序模型：狀態層即時寫入，畫面欄位依事件／計時更新（防回應劇透） */
   private displayModel = new Slot53DisplayModel(0);
   private lastPanelKey = 'hidden';
+  private lastPanelMultiplier: number | null = null;
   private activeCoins: { node: Node; tween: Tween<Node> }[] = [];
+  /** 程序化音效服務（無外部音檔；首次互動才建 AudioContext） */
+  private audio = new Slot53AudioService();
 
   onLoad(): void {
     view.setDesignResolutionSize(DESIGN_WIDTH, DESIGN_HEIGHT, ResolutionPolicy.SHOW_ALL);
@@ -198,6 +203,12 @@ export class Slot53App extends Component {
       onHelp: () => this.openHelp(),
       onStart: () => this.handleStartPress(),
       onAuto: () => this.handleAutoPress(),
+      onButtonClick: () => {
+        this.audio.buttonClick();
+      },
+      onSoundChange: (on) => {
+        this.audio.setEnabled(on);
+      },
       onSpeedChange: (tier) => {
         this.liveSpeedTier = tier;
         // 自動模式回合間隔也依新檔位調整（下一局開始時才鎖定轉動檔位）
@@ -206,10 +217,14 @@ export class Slot53App extends Component {
         }
       },
     });
+    // 音效開關沿用既有按鈕與 localStorage（存關時不建立 AudioContext）
+    this.audio.setInitialEnabled(this.controlBar?.isSoundOn() ?? true);
+    this.audio.attachLifecycle();
     this.liveSpeedTier = this.controlBar?.getSpeedTier() ?? 0;
     this.controlBar?.setAutoActive(false);
 
     this.helpOverlay?.setup(() => {
+      this.audio.buttonClick();
       this.controlBar?.setInteractionLocked(false);
     });
 
@@ -220,6 +235,9 @@ export class Slot53App extends Component {
         this.reelView.symbolLibrary = this.symbolLibrary;
       }
       this.reelView.ensureBuilt();
+      this.reelView.setColumnStopCallback((_col, cells) => {
+        this.audio.reelStop(cells.some((cell) => cell.symbol === 'SCATTER'));
+      });
       this.lastGrid = buildDemoGrid();
       this.reelView.setGrid(this.lastGrid, this.currentBet);
     }
@@ -242,6 +260,7 @@ export class Slot53App extends Component {
     this.skipCatcher?.off(Node.EventType.TOUCH_END, this.onSkipTouch, this);
     this.bannerOverlay?.off(Node.EventType.TOUCH_END, this.onSkipTouch, this);
     this.bannerMask?.off(Node.EventType.TOUCH_END, this.onSkipTouch, this);
+    this.audio.dispose();
     this.debugPanel?.destroy();
     this.debugPanel = null;
   }
@@ -284,10 +303,12 @@ export class Slot53App extends Component {
   }
 
   private onSkipTouch(): void {
+    this.audio.onUserGesture();
     this.requestSkip();
   }
 
   private onKeyDown(event: EventKeyboard): void {
+    this.audio.onUserGesture();
     if (event.keyCode !== KeyCode.SPACE) {
       return;
     }
@@ -362,6 +383,8 @@ export class Slot53App extends Component {
     }
     this.skipRequested = true;
     this.actionGuardUntil = Date.now() + ACTION_GUARD_MS;
+    // 跳過／中斷停全部目前與排程音（急停 SPINNING/REQUESTING 不走此分支，只停期待音）
+    this.audio.stopAll();
     if (state === 'PRESENTING_WIN') {
       // 跳過演出：一次同步最終值並取消所有延遲 callback（急停 SPINNING/REQUESTING 不走此分支）
       this.flushDisplayForSkip();
@@ -429,6 +452,7 @@ export class Slot53App extends Component {
           tier: this.spinSpeedTier,
           autoClose: this.autoActive,
           onGoldDotArrived: () => this.handleGoldDotArrived(),
+          onCardShown: () => this.audio.freeGameIntro(),
         });
       } else {
         this.handleGoldDotArrived();
@@ -440,8 +464,9 @@ export class Slot53App extends Component {
     }
   }
 
-  /** 報獎退場金點抵達：揭曉初次觸發的剩餘次數 */
+  /** 報獎退場金點抵達：揭曉初次觸發的剩餘次數（報獎待機跳過仍保留此抵達音） */
   private handleGoldDotArrived(): void {
+    this.audio.goldDotArrive();
     if (this.displayModel.onGoldDotArrived()) {
       this.syncPanelUi();
     }
@@ -451,6 +476,17 @@ export class Slot53App extends Component {
   private handleSettlementExit(): void {
     if (this.displayModel.onSettlementExit()) {
       this.syncPanelUi();
+    }
+  }
+
+  /** 期待音效旁路：聚焦升調、空檔熄音、最後一欄強階再升、正常結束收尾 */
+  private handleAnticipationAudio(state: AnticipationViewState): void {
+    if (state.active && state.focusCol >= 0) {
+      this.audio.startAnticipation(state.strong, state.focusCol);
+    } else if (state.phase === 'complete' || state.phase === 'miss') {
+      this.audio.finishAnticipation();
+    } else {
+      this.audio.stopAnticipation();
     }
   }
 
@@ -473,6 +509,7 @@ export class Slot53App extends Component {
           tier: this.spinSpeedTier,
           autoClose: this.autoActive,
           onExit: () => this.handleSettlementExit(),
+          onCountUpTick: () => this.audio.settlementCountTick(result.freeGame.totalWin),
         });
       }
     } finally {
@@ -530,6 +567,7 @@ export class Slot53App extends Component {
         if (this.displayModel.onRetriggerBannerShown()) {
           this.syncPanelUi();
         }
+        this.audio.retriggerBanner();
         await this.showFreeGameRetrigger(retriggerAdded > 0 ? retriggerAdded : result.freeGame.remaining);
       }
       if (after.freeGame.active && after.freeGame.multiplier > this.lastMultiplierShown) {
@@ -571,6 +609,7 @@ export class Slot53App extends Component {
     }
     this.setShownWin(0);
     this.hideLineWin();
+    this.audio.stopAnticipation();
     this.reelView?.clearHighlights();
     this.reelView?.clearAnticipationImmediate();
     this.anticipation = null;
@@ -582,6 +621,7 @@ export class Slot53App extends Component {
     // 每轉開始鎖定當下檔位：轉動中切換加速只影響下一轉（免費遊戲下一局）
     this.spinSpeedTier = this.liveSpeedTier;
     this.reelView?.startSpin(betForRequest, this.spinSpeedTier);
+    this.audio.spinStart();
     this.spinStartTime = Date.now();
     this.transition('REQUESTING');
 
@@ -590,6 +630,7 @@ export class Slot53App extends Component {
       const scenario = this.takeDebugScenario();
       result = await this.server.spin({ bet: betForRequest, debugScenario: scenario });
     } catch (err) {
+      this.audio.stopAll();
       if (!isFreeSpin) {
         this.setKnownBalance(this.knownBalance + this.currentBet);
       }
@@ -613,7 +654,8 @@ export class Slot53App extends Component {
 
     this.pendingResult = result;
     this.pendingBet = betForRequest;
-    // 回應到達：只即時寫入狀態層，不更新任何會劇透的 UI 顯示欄位
+    // 回應到達：只即時寫入狀態層，不更新任何會劇透的 UI 顯示欄位，也不播音效
+    this.audio.onSpinResponse();
     const postSnapshot = this.server.getSnapshot();
     this.displayModel.onResponse({
       isFreeSpin,
@@ -662,6 +704,8 @@ export class Slot53App extends Component {
     this.quickStopPromise = null;
     this.transition('PRESENTING_WIN');
     this.skipRequested = false;
+    // 停輪完成當下：免費觸發（停輪集滿）音效與報獎卡彈出音效分屬不同事件，錯開播
+    this.audio.reelsStopped(result.freeGame.triggered || result.freeGame.retriggered);
     await this.presentSpinResult(result, betForRequest);
 
     // 本局派彩演出結束後才更新面板倍率／落定累積贏分；餘額入帳沿用既有口徑
@@ -702,7 +746,9 @@ export class Slot53App extends Component {
           const gapMs = SPEED_PROFILES[this.liveSpeedTier].anticipationGapMs;
           const transition = controller.onColumnSettled(col, cells, gapMs);
           if (transition.type === 'focus') {
-            this.reelView?.syncAnticipation(controller.getViewState());
+            const focusState = controller.getViewState();
+            this.reelView?.syncAnticipation(focusState);
+            this.handleAnticipationAudio(focusState);
           }
         }),
       );
@@ -724,6 +770,7 @@ export class Slot53App extends Component {
       const tier = this.liveSpeedTier;
       const anticProfile = SPEED_PROFILES[tier];
       this.reelView?.syncAnticipation(state);
+      this.handleAnticipationAudio(state);
       const cells = grid[col] ?? [];
       const stopPromise =
         this.reelView?.stopColumn(col, cells, bet, anticProfile.anticipationMs, true, tier === 2) ??
@@ -743,7 +790,9 @@ export class Slot53App extends Component {
       }
       // 落空立即熄框（淡出 ≤ 當檔空檔，急速直接熄滅）；壓暗與已停 SCATTER 脈動維持
       const fadeMs = this.liveSpeedTier === 2 ? 0 : gapMs;
-      this.reelView?.syncAnticipation(controller.getViewState(), { frameFadeMs: fadeMs });
+      const gapState = controller.getViewState();
+      this.reelView?.syncAnticipation(gapState, { frameFadeMs: fadeMs });
+      this.handleAnticipationAudio(gapState);
       await this.runTimed(gapMs, () => {}, true);
       if (this.quickStopRequested) {
         return;
@@ -759,7 +808,9 @@ export class Slot53App extends Component {
       }
       if (baton.type === 'final-miss') {
         // 最終欄落空：框淡出、亮度回穩、脈動平滑回 1.0
-        this.reelView?.syncAnticipation(controller.getViewState(), { frameFadeMs: 0 });
+        const missState = controller.getViewState();
+        this.reelView?.syncAnticipation(missState, { frameFadeMs: 0 });
+        this.handleAnticipationAudio(missState);
         return;
       }
       return;
@@ -774,7 +825,9 @@ export class Slot53App extends Component {
     completedCol: number,
     cells: Cell[],
   ): Promise<void> {
-    this.reelView?.syncAnticipation(controller.getViewState());
+    const completeState = controller.getViewState();
+    this.reelView?.syncAnticipation(completeState);
+    this.handleAnticipationAudio(completeState);
     const scatterRows: number[] = [];
     for (let row = 0; row < cells.length; row += 1) {
       if (cells[row]?.symbol === 'SCATTER') {
@@ -826,6 +879,9 @@ export class Slot53App extends Component {
       return this.quickStopPromise;
     }
     // 急停：立即結束期待延長、清除框/壓暗/脈動、取消接棒計時器，全部欄位直接落位到 grid
+    // 音效：急停只停期待音；5 欄同幀合併單次停輪音
+    this.audio.stopAnticipation();
+    this.audio.reelQuickStop();
     this.anticipation?.onQuickStop();
     const promise = this.reelView?.snapToResult(grid, bet) ?? Promise.resolve();
     this.quickStopPromise = promise;
@@ -858,6 +914,9 @@ export class Slot53App extends Component {
         await this.animateCount(from, to, this.speedProfile.lineWinCountMs, (value) => {
           displayedWin = value;
           this.setShownWin(value);
+          if (!this.skipRequested) {
+            this.audio.lineCountTick(win.amount);
+          }
         });
         if (this.skipRequested) {
           displayedWin = to;
@@ -904,7 +963,11 @@ export class Slot53App extends Component {
                 const [col, row] = moneyCells[i];
                 const view = this.reelView?.getSymbolView(col, row);
                 if (view) {
-                  this.flyMoneyCoin(view.node, flyMs, () => this.handleMoneyCoinArrived());
+                  // 星幣只做抵達音：飛行途中無聲，抵達才播並加進度
+                  this.flyMoneyCoin(view.node, flyMs, () => {
+                    this.handleMoneyCoinArrived();
+                    this.audio.coinArrive();
+                  });
                 }
               }
             }
@@ -1019,6 +1082,8 @@ export class Slot53App extends Component {
   }
 
   private async showBigWinBanner(title: string, amount: number): Promise<void> {
+    // 大獎沿用既有門檻事件（BIG_WIN_THRESHOLD／MEGA_WIN_THRESHOLD）觸發
+    this.audio.bigWin(title === 'MEGA WIN');
     if (this.bannerTitle) {
       this.bannerTitle.string = title;
     }
@@ -1198,17 +1263,23 @@ export class Slot53App extends Component {
       return;
     }
     this.lastPanelKey = key;
-    this.freeGamePanel?.setInfo(
-      info
-        ? {
-            remaining: info.remaining,
-            multiplier: info.multiplier,
-            progress: info.progress,
-            totalWin: info.totalWin,
-            active: true,
-          }
-        : null,
-    );
+    if (!info) {
+      this.lastPanelMultiplier = null;
+      this.freeGamePanel?.setInfo(null);
+      return;
+    }
+    // 倍率實際更新（演出後）才播音；初次顯示不播
+    if (this.lastPanelMultiplier !== null && info.multiplier > this.lastPanelMultiplier) {
+      this.audio.multiplierUpgrade();
+    }
+    this.lastPanelMultiplier = info.multiplier;
+    this.freeGamePanel?.setInfo({
+      remaining: info.remaining,
+      multiplier: info.multiplier,
+      progress: info.progress,
+      totalWin: info.totalWin,
+      active: true,
+    });
   }
 
   private showLineWin(text: string): void {

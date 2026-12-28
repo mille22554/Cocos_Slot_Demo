@@ -2760,6 +2760,151 @@ check(
   '缺少免費遊戲報獎測試 tests/freeGameIntro.test.ts 或未納入 npm test',
 );
 
+// ── 程序化音效（步驟 5）結構檢查：無外部音檔、WebAudio 合成、開關與旁路掛接 ──
+const audioCommonSrc = readFileSync(join(ASSETS, 'scripts', 'common', 'slot53Audio.ts'), 'utf8');
+const audioServiceSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'Slot53Audio.ts'), 'utf8');
+const controlBarSrcForAudio = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ControlBar.ts'), 'utf8');
+const reelSrcForAudio = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
+const pkgSrcForAudio = readFileSync(join(ROOT, 'package.json'), 'utf8');
+{
+  const externalAudioFiles = walk(ASSETS).filter((file) => /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(file));
+  check(
+    externalAudioFiles.length === 0,
+    `不得新增外部音檔（發現 ${externalAudioFiles.map(rel).join(', ')}）`,
+  );
+  check(
+    !/(\.mp3|\.wav|\.ogg|\.m4a|\.aac|\.flac|\.opus)['"`]/i.test(`${audioCommonSrc}\n${audioServiceSrc}\n${appSrc}`),
+    '音效程式不得引用外部音檔',
+  );
+  check(
+    !/from\s+['"](?!\.)/.test(audioCommonSrc) &&
+      !/from\s+['"](?!\.)/.test(audioServiceSrc) &&
+      !/require\(/.test(`${audioCommonSrc}\n${audioServiceSrc}`),
+    '音效模組不得載入第三方音效庫（僅相對匯入）',
+  );
+  check(
+    audioServiceSrc.includes('AudioContext') &&
+      audioServiceSrc.includes('webkitAudioContext') &&
+      audioServiceSrc.includes('createOscillator') &&
+      audioServiceSrc.includes('createGain') &&
+      audioServiceSrc.includes('createDynamicsCompressor') &&
+      audioServiceSrc.includes('MASTER_GAIN_CAP') &&
+      audioServiceSrc.includes('linearRampToValueAtTime') &&
+      audioServiceSrc.includes('disconnect()'),
+    '音效需為 WebAudio 程序化合成並具 master GainNode 上限＋DynamicsCompressor 限幅',
+  );
+  check(
+    audioCommonSrc.includes('export const MAX_AUDIO_VOICES') &&
+      audioCommonSrc.includes('export const STOP_FADE_MIN_MS = 5') &&
+      audioCommonSrc.includes('export const STOP_FADE_MAX_MS = 20') &&
+      audioCommonSrc.includes('SOUND_SPECS') &&
+      audioCommonSrc.includes('cooldownMs') &&
+      audioCommonSrc.includes('critical?: boolean') &&
+      audioCommonSrc.includes('if (!this.enabled || !this.unlocked || this.backgrounded)') &&
+      audioCommonSrc.includes('stopAnticipation') &&
+      audioCommonSrc.includes('stopAll') &&
+      audioCommonSrc.includes('setBackgrounded'),
+    '音效控制需含同類 cooldown、voice cap、關鍵單次音保護、解鎖前丟棄、停止清理與背景停持續音',
+  );
+  check(
+    audioCommonSrc.includes("export const SLOT53_SOUND_STORAGE_KEY = 'slot53.sound'") &&
+      audioCommonSrc.includes('detectStorage') &&
+      audioCommonSrc.includes('SoundPreferenceStore') &&
+      audioCommonSrc.includes("raw !== '0'") &&
+      controlBarSrcForAudio.includes('SoundPreferenceStore') &&
+      controlBarSrcForAudio.includes('detectStorage') &&
+      controlBarSrcForAudio.includes('this.soundStore?.write(this.soundOn)') &&
+      !controlBarSrcForAudio.includes('SOUND_STORAGE_KEY'),
+    '音效開關需接既有按鈕、localStorage feature detect＋try/catch 降級記憶體、異常值預設開且 key 不撞既有',
+  );
+  check(
+    appSrc.includes("import { Slot53AudioService } from './Slot53Audio'") &&
+      appSrc.includes('this.audio.setInitialEnabled(this.controlBar?.isSoundOn() ?? true)') &&
+      appSrc.includes('this.audio.attachLifecycle()') &&
+      appSrc.includes('this.audio.dispose()') &&
+      appSrc.includes('onButtonClick: () =>') &&
+      appSrc.includes('onSoundChange: (on) =>') &&
+      appSrc.includes('this.audio.onUserGesture()') &&
+      appSrc.includes('this.audio.spinStart()') &&
+      appSrc.includes('this.audio.reelStop(') &&
+      appSrc.includes('this.audio.reelQuickStop()') &&
+      appSrc.includes('this.audio.startAnticipation(') &&
+      appSrc.includes('this.audio.stopAnticipation()') &&
+      appSrc.includes('this.audio.finishAnticipation()') &&
+      appSrc.includes('this.audio.lineCountTick(') &&
+      appSrc.includes('this.audio.settlementCountTick(') &&
+      appSrc.includes('this.audio.coinArrive()') &&
+      appSrc.includes('this.audio.bigWin(') &&
+      appSrc.includes('this.audio.reelsStopped(') &&
+      appSrc.includes('this.audio.freeGameIntro()') &&
+      appSrc.includes('this.audio.goldDotArrive()') &&
+      appSrc.includes('this.audio.retriggerBanner()') &&
+      appSrc.includes('this.audio.multiplierUpgrade()') &&
+      appSrc.includes('this.audio.onSpinResponse()') &&
+      appSrc.includes('this.audio.stopAll()'),
+    'Slot53App 需在既有演出入口旁路掛接全部音效事件，且回應到達不播音',
+  );
+  check(
+    controlBarSrcForAudio.includes('onButtonClick?: () => void') &&
+      controlBarSrcForAudio.includes('!this.locked && !this.busy && !this.atMin') &&
+      controlBarSrcForAudio.includes('!this.locked && !this.busy && !this.atMax') &&
+      controlBarSrcForAudio.includes('this.handlers?.onButtonClick?.()') &&
+      controlBarSrcForAudio.includes('this.handlers?.onSoundChange?.(this.soundOn);'),
+    '按鈕點擊音需只在實際可點（未被點擊層擋住／未鎖定／未禁用）時觸發',
+  );
+  check(
+    reelSrcForAudio.includes('setColumnStopCallback(') &&
+      reelSrcForAudio.includes('this.columnStopCallback?.(col, st.finalCells)') &&
+      (reelSrcForAudio.match(/columnStopCallback\?\.\(/g) || []).length === 1 &&
+      fgIntroSrc.includes('onCardShown?: () => void') &&
+      fgIntroSrc.includes('opts.onCardShown?.()') &&
+      endSrcForTiming.includes('onCountUpTick?: () => void') &&
+      endSrcForTiming.includes('this.countUpTickCallback?.()'),
+    '停輪／報獎卡彈出／結算 count-up 需提供音效旁路回呼，不改既有演出流程',
+  );
+  check(
+    appSrc.includes('onCardShown: () => this.audio.freeGameIntro()') &&
+      appSrc.includes('onCountUpTick: () => this.audio.settlementCountTick(result.freeGame.totalWin)') &&
+      appSrc.includes('this.audio.reelStop(cells.some((cell) => cell.symbol === \'SCATTER\'))') &&
+      appSrc.includes('this.audio.reelsStopped(result.freeGame.triggered || result.freeGame.retriggered)') &&
+      appSrc.includes('this.audio.goldDotArrive()') &&
+      appSrc.includes('this.audio.retriggerBanner()') &&
+      appSrc.includes('this.audio.multiplierUpgrade()') &&
+      appSrc.includes('this.audio.bigWin(title === \'MEGA WIN\')') &&
+      appSrc.includes('this.audio.spinStart()') &&
+      appSrc.includes('this.audio.settlementCountTick(result.freeGame.totalWin)'),
+    '音效事件需掛在既有演出入口：停輪（SCATTER 升調）、金點抵達、再觸發、倍率實際更新、大獎門檻、免費觸發與報獎入場錯開',
+  );
+  {
+    const quickStopIdx = appSrc.indexOf('if (state === \'REQUESTING\' || state === \'SPINNING\')');
+    const skipAllIdx = appSrc.indexOf('this.audio.stopAll();');
+    const quickStopSection = appSrc.slice(quickStopIdx, appSrc.indexOf('return;', quickStopIdx));
+    check(
+      quickStopIdx >= 0 &&
+        skipAllIdx > quickStopIdx &&
+        !quickStopSection.includes('this.audio.stopAll()') &&
+        appSrc.includes('this.audio.stopAnticipation();\n    this.audio.reelQuickStop();'),
+      '急停只停期待音並合併單次停輪音；跳過/中斷才 stopAll',
+    );
+  }
+  check(
+    audioServiceSrc.includes('ensureContext()') &&
+      audioServiceSrc.includes('if (!this.controller.isEnabled())') &&
+      audioServiceSrc.includes('this.controller.setUnlocked(true)') &&
+      audioServiceSrc.includes('.catch(() =>') &&
+      audioServiceSrc.includes("win.addEventListener('pointerdown', gesture, true)") &&
+      audioServiceSrc.includes("doc.addEventListener('visibilitychange', onVisibility)") &&
+      audioServiceSrc.includes('this.controller.setBackgrounded(hidden)'),
+    '首次互動才建立／恢復 AudioContext、resume catch 靜默、visibilitychange 停持續音',
+  );
+  check(
+    existsSync(join(ROOT, 'tests', 'audio.test.ts')) &&
+      pkgSrcForAudio.includes('tests/audio.test.ts') &&
+      audioCommonSrc.includes('onSpinResponse(): void'),
+    'npm test 需納入音效測試 tests/audio.test.ts',
+  );
+}
+
 for (const name of readdirSync(join(ASSETS, 'scripts', 'server'))) {
   if (!name.endsWith('.ts')) {
     continue;

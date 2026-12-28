@@ -5,6 +5,8 @@ import { THEME } from '../common/theme';
 import { formatAmount, hexColor } from '../common/uiKit';
 import { nextSpeedTier, normalizeSpeedTier, SPEED_TIER_LABELS } from '../common/speedTiers';
 import type { SpeedTier } from '../common/speedTiers';
+import { SoundPreferenceStore, detectStorage } from '../common/slot53Audio';
+import type { StorageLike } from '../common/slot53Audio';
 
 const { ccclass, property } = _decorator;
 
@@ -16,10 +18,11 @@ export interface ControlBarHandlers {
   onAuto?: () => void;
   onSpeedChange?: (tier: SpeedTier) => void;
   onSoundChange?: (on: boolean) => void;
+  /** 實際生效的按鈕點擊（被點擊層擋住／鎖定／禁用不觸發） */
+  onButtonClick?: () => void;
 }
 
 const SPEED_STORAGE_KEY = 'slot53.speed';
-const SOUND_STORAGE_KEY = 'slot53.sound';
 
 @ccclass('ControlBar')
 export class ControlBar extends Component {
@@ -47,6 +50,7 @@ export class ControlBar extends Component {
   private atMax = false;
   private initialized = false;
   private skipElevationSaved: { spriteOrder: number; labelOrder: number } | null = null;
+  private soundStore: SoundPreferenceStore | null = null;
 
   onLoad(): void {
     this.ensureInitialized();
@@ -164,7 +168,8 @@ export class ControlBar extends Component {
     }
     this.initialized = true;
     this.speedTier = normalizeSpeedTier(this.readRaw(SPEED_STORAGE_KEY));
-    this.soundOn = this.readFlag(SOUND_STORAGE_KEY, true);
+    this.soundStore = new SoundPreferenceStore(this.resolveStorage());
+    this.soundOn = this.soundStore.read();
     this.bindButtonEvents();
     this.applySpeedVisual();
     this.applySoundVisual();
@@ -174,31 +179,43 @@ export class ControlBar extends Component {
 
   private bindButtonEvents(): void {
     this.bindClick(this.betMinusButton, () => {
-      if (!this.locked && !this.busy) {
+      if (!this.locked && !this.busy && !this.atMin) {
+        this.handlers?.onButtonClick?.();
         this.handlers?.onBetMinus();
       }
     });
     this.bindClick(this.betPlusButton, () => {
-      if (!this.locked && !this.busy) {
+      if (!this.locked && !this.busy && !this.atMax) {
+        this.handlers?.onButtonClick?.();
         this.handlers?.onBetPlus();
       }
     });
     this.bindClick(this.startButton, () => {
       if (!this.locked) {
+        this.handlers?.onButtonClick?.();
         this.handlers?.onStart?.();
       }
     });
     this.bindClick(this.autoButton, () => {
       // 自動進行中即使忙碌也允許點擊停止；非自動時維持忙碌鎖定
       if (!this.locked && (this.autoActive || !this.busy)) {
+        this.handlers?.onButtonClick?.();
         this.handlers?.onAuto?.();
       }
     });
-    this.bindClick(this.speedButton, () => this.toggleSpeed());
+    this.bindClick(this.speedButton, () => {
+      if (this.locked) {
+        return;
+      }
+      this.handlers?.onButtonClick?.();
+      this.toggleSpeed();
+    });
+    // 音效鈕：切關立即靜音不播點擊音；切開由音效服務播確認音
     this.bindClick(this.soundButton, () => this.toggleSound());
     this.bindClick(this.helpButton, () => {
       // 自動進行中可開說明頁（由 Slot53App 停止自動）；非自動時維持忙碌鎖定
       if (!this.locked && (this.autoActive || !this.busy)) {
+        this.handlers?.onButtonClick?.();
         this.handlers?.onHelp();
       }
     });
@@ -242,7 +259,7 @@ export class ControlBar extends Component {
       return;
     }
     this.soundOn = !this.soundOn;
-    this.writeFlag(SOUND_STORAGE_KEY, this.soundOn);
+    this.soundStore?.write(this.soundOn);
     this.applySoundVisual();
     this.handlers?.onSoundChange?.(this.soundOn);
   }
@@ -271,15 +288,13 @@ export class ControlBar extends Component {
     this.autoLabel.color = hexColor(this.autoActive ? THEME.toggleOnStroke : THEME.textPrimary);
   }
 
-  private readFlag(key: string, defaultValue: boolean): boolean {
-    const raw = this.readRaw(key);
-    if (raw === '1') {
-      return true;
+  private resolveStorage(): StorageLike | null {
+    try {
+      return detectStorage(sys.localStorage as unknown as StorageLike);
+    } catch {
+      // localStorage 不可用時降級記憶體
+      return null;
     }
-    if (raw === '0') {
-      return false;
-    }
-    return defaultValue;
   }
 
   private readRaw(key: string): string | null {
@@ -297,9 +312,5 @@ export class ControlBar extends Component {
     } catch {
       // localStorage 不可用時忽略（僅本次失效）
     }
-  }
-
-  private writeFlag(key: string, value: boolean): void {
-    this.writeRaw(key, value ? '1' : '0');
   }
 }

@@ -40,6 +40,8 @@ export interface FreeGameIntroShowOptions {
   autoClose: boolean;
   /** 退場金點抵達剩餘次數格的回呼（面板更新觸發；不影響視覺與互動） */
   onGoldDotArrived?: () => void;
+  /** 報獎卡彈出時回呼（音效旁路；不影響視覺與互動） */
+  onCardShown?: () => void;
 }
 
 interface DustSeed {
@@ -185,6 +187,11 @@ export class FreeGameIntro extends Component {
     this.spawnDust(center);
     this.applyEnterStart();
     this.ctrl.start(this.timings);
+    try {
+      opts.onCardShown?.();
+    } catch {
+      // 音效回呼失敗不影響演出
+    }
     return new Promise((resolve) => {
       this.resolveShow = resolve;
     });
