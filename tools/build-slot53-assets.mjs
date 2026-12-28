@@ -185,6 +185,7 @@ const SCRIPT_NAMES = [
   'FreeGamePanel',
   'HelpOverlay',
   'FreeGameIntro',
+  'FreeGameEnd',
   'Slot53App',
 ];
 const SCRIPT_TYPES = {};
@@ -1276,6 +1277,193 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
   });
 }
 
+// 免費遊戲結束結算卡：沿用報獎卡視覺與既有 fg_* 資產（無新圖源），沿用既有排序 order 值
+// 靜態位置採「統計列隱藏」版面（後端目前無 totalSpins／maxMultiplier；執行時由 layoutFreeGameEndRows 動態排列）
+function buildFreeGameEndContent(b, rootId, bx, by) {
+  createSpriteNode(b, rootId, {
+    name: 'Dim',
+    x: 0,
+    y: 0,
+    w: 1280,
+    h: 720,
+    frame: 'fg_vignette',
+    sliced: false,
+    sortingOrder: 450,
+  });
+  createSpriteNode(b, rootId, {
+    name: 'StarDisc',
+    x: bx,
+    y: by,
+    w: 420,
+    h: 420,
+    frame: 'fg_star_disc',
+    sliced: false,
+    sortingOrder: 480,
+  });
+
+  const card = b.createNode(rootId, { name: 'Card', x: bx, y: by, w: 560, h: 380 });
+  createSpriteNode(b, card, {
+    name: 'Bg',
+    x: 0,
+    y: 0,
+    w: 560,
+    h: 380,
+    frame: 'fg_card_bg',
+    sliced: true,
+    sortingOrder: 490,
+  });
+  createSpriteNode(b, card, {
+    name: 'Border',
+    x: 0,
+    y: 0,
+    w: 560,
+    h: 380,
+    frame: 'fg_card_border',
+    sliced: true,
+    sortingOrder: 491,
+  });
+  for (const [name, x, y] of [
+    ['CornerTL', -262, 172],
+    ['CornerTR', 262, 172],
+    ['CornerBL', -262, -172],
+    ['CornerBR', 262, -172],
+  ]) {
+    createSpriteNode(b, card, {
+      name,
+      x,
+      y,
+      w: 36,
+      h: 36,
+      frame: 'fg_corner',
+      sliced: false,
+      sortingOrder: 491,
+    });
+  }
+  for (const [name, x] of [
+    ['LeftLine', -340],
+    ['RightLine', 340],
+  ]) {
+    createSpriteNode(b, card, {
+      name,
+      x,
+      y: 0,
+      w: 110,
+      h: 8,
+      frame: 'fg_gold_line',
+      sliced: false,
+      sortingOrder: 491,
+    });
+  }
+  const eyebrow = createLabelNode(b, card, {
+    name: 'Eyebrow',
+    x: 0,
+    y: 93,
+    w: 360,
+    h: 18,
+    text: 'FREE GAMES COMPLETE',
+    fontSize: 13,
+    lineHeight: 16,
+    color: '#9FB2DB',
+    align: 'center',
+    sortingOrder: 500,
+  });
+  const title = createLabelNode(b, card, {
+    name: 'Title',
+    x: 0,
+    y: 46,
+    w: 360,
+    h: 40,
+    text: '免費遊戲結束',
+    fontSize: 30,
+    lineHeight: 36,
+    color: '#DEB969',
+    align: 'center',
+    bold: true,
+    sortingOrder: 500,
+  });
+  const amount = createLabelNode(b, card, {
+    name: 'AmountNumber',
+    x: 0,
+    y: -20,
+    w: 440,
+    h: 56,
+    text: '0',
+    fontSize: 45,
+    lineHeight: 52,
+    color: '#F4F7FF',
+    align: 'center',
+    bold: true,
+    outline: true,
+    outlineColor: '#DEB969',
+    outlineWidth: 4,
+    sortingOrder: 500,
+  });
+  const stats = createLabelNode(b, card, {
+    name: 'StatsText',
+    x: 0,
+    y: -57,
+    w: 440,
+    h: 22,
+    text: '共0次旋轉｜最高×1',
+    fontSize: 15,
+    lineHeight: 20,
+    color: '#9FB2DB',
+    align: 'center',
+    active: false,
+    sortingOrder: 500,
+  });
+
+  const hintPill = b.createNode(card, { name: 'HintPill', x: 0, y: -84, w: 300, h: 36 });
+  createSpriteNode(b, hintPill, {
+    name: 'Bg',
+    x: 0,
+    y: 0,
+    w: 300,
+    h: 36,
+    frame: 'fg_capsule',
+    sliced: true,
+    sortingOrder: 491,
+  });
+  createLabelNode(b, hintPill, {
+    name: 'Label',
+    x: 0,
+    y: 0,
+    w: 270,
+    h: 24,
+    text: '點擊畫面／空白鍵繼續',
+    fontSize: 15,
+    lineHeight: 20,
+    color: '#9FB2DB',
+    align: 'center',
+    sortingOrder: 500,
+  });
+
+  const sweep = createSpriteNode(b, card, {
+    name: 'Sweep',
+    x: 0,
+    y: 0,
+    w: 56,
+    h: 280,
+    frame: 'fg_sweep',
+    sliced: false,
+    active: false,
+    sortingOrder: 515,
+  });
+
+  return b.addComponent(rootId, SCRIPT_TYPES.FreeGameEnd, {
+    reelView: null,
+    dimNode: ref(getChildId(b, rootId, 'Dim')),
+    starDiscNode: ref(getChildId(b, rootId, 'StarDisc')),
+    cardNode: ref(card),
+    sweepNode: ref(sweep.nodeId),
+    eyebrowNode: ref(eyebrow.nodeId),
+    titleNode: ref(title.nodeId),
+    hintPill: ref(hintPill),
+    amountLabel: ref(amount.compId),
+    statsLabel: ref(stats.compId),
+  });
+}
+
 function getChildId(b, parentId, name) {
   const node = b.doc[parentId];
   for (const childRef of node._children) {
@@ -1807,6 +1995,19 @@ function buildScene() {
   b.doc[freeGameIntroCompId].freeGamePanel = ref(freeGameCompId);
   b.addComponent(freeGameIntroNode, 'cc.BlockInputEvents', {});
 
+  // 免費遊戲結束結算卡（與報獎互斥顯示；放在最後，全畫面點擊層擋住底部按鈕）
+  const freeGameEndNode = b.createNode(canvasId, {
+    name: 'FreeGameEnd',
+    x: 0,
+    y: 0,
+    w: 1280,
+    h: 720,
+    active: false,
+  });
+  const freeGameEndCompId = buildFreeGameEndContent(b, freeGameEndNode, -142, 17);
+  b.doc[freeGameEndCompId].reelView = ref(reelViewCompId);
+  b.addComponent(freeGameEndNode, 'cc.BlockInputEvents', {});
+
   // Canvas：Slot53App + SymbolLibrary
   const appCompId = b.addComponent(canvasId, SCRIPT_TYPES.Slot53App, {
     topBar: ref(topBarCompId),
@@ -1826,6 +2027,7 @@ function buildScene() {
     bannerHint: ref(bannerHint.compId),
     skipCatcher: ref(skipCatcherId),
     freeGameIntro: ref(freeGameIntroCompId),
+    freeGameEnd: ref(freeGameEndCompId),
   });
   const symbolLibraryCompId = b.addComponent(canvasId, SCRIPT_TYPES.SymbolLibrary, {
     planet: spriteFrameRef('symbol_planet'),

@@ -45,6 +45,7 @@ import { defaultSeed } from '../server/rng';
 import type { Cell, DebugScenario, SpinResult } from '../server/types';
 import { ControlBar } from './ControlBar';
 import { DebugPanel } from './DebugPanel';
+import { FreeGameEnd } from './FreeGameEnd';
 import { FreeGameIntro } from './FreeGameIntro';
 import { FreeGamePanel } from './FreeGamePanel';
 import { HelpOverlay } from './HelpOverlay';
@@ -96,6 +97,7 @@ export class Slot53App extends Component {
   @property(Node) toastNode: Node | null = null;
   @property(Label) toastLabel: Label | null = null;
   @property(FreeGameIntro) freeGameIntro: FreeGameIntro | null = null;
+  @property(FreeGameEnd) freeGameEnd: FreeGameEnd | null = null;
   @property(Node) bannerOverlay: Node | null = null;
   @property(Label) bannerTitle: Label | null = null;
   @property(Label) bannerAmount: Label | null = null;
@@ -293,6 +295,10 @@ export class Slot53App extends Component {
       this.freeGameIntro.press();
       return;
     }
+    if (this.freeGameEnd?.isDialogActive()) {
+      this.freeGameEnd.press();
+      return;
+    }
     if (this.freeGameIntro?.isRetriggerActive()) {
       return;
     }
@@ -316,6 +322,10 @@ export class Slot53App extends Component {
     }
     if (this.freeGameIntro?.isDialogActive()) {
       this.freeGameIntro.press();
+      return;
+    }
+    if (this.freeGameEnd?.isDialogActive()) {
+      this.freeGameEnd.press();
       return;
     }
     if (this.freeGameIntro?.isRetriggerActive() || this.isActionGuarded()) {
@@ -410,6 +420,33 @@ export class Slot53App extends Component {
     }
   }
 
+  /**
+   * 免費遊戲結束結算卡：沿用報獎卡視覺／既有排序，取代舊「免費遊戲結束」裸文字橫幅；
+   * 報獎期間同樣只隱藏盤面下方「本局贏分」（不動計算），退出後原樣恢復；不顯示星軌／金點。
+   */
+  private async showFreeGameEnd(result: SpinResult): Promise<void> {
+    const rawFree = result.freeGame as unknown as Record<string, unknown>;
+    const totalSpins = rawFree.totalSpins;
+    const maxMultiplier = rawFree.maxMultiplier;
+    this.setRoundWinHiddenForIntro(true);
+    this.controlBar?.setSkipElevated(true);
+    try {
+      if (this.freeGameEnd) {
+        await this.freeGameEnd.show({
+          totalWin: result.freeGame.totalWin,
+          totalSpins,
+          maxMultiplier,
+          tier: this.spinSpeedTier,
+          autoClose: this.autoActive,
+        });
+      }
+    } finally {
+      this.controlBar?.setSkipElevated(false);
+      this.setRoundWinHiddenForIntro(false);
+      this.actionGuardUntil = fgActionGuardUntil(Date.now());
+    }
+  }
+
   /** 再觸發輕量橫幅（期間忽略點擊／空白／跳過；不隱藏本局贏分、無星軌與金點） */
   private async showFreeGameRetrigger(remaining: number): Promise<void> {
     if (this.freeGameIntro) {
@@ -462,12 +499,7 @@ export class Slot53App extends Component {
       if (result.freeGame.justEnded) {
         this.skipRequested = false;
         this.transition('BANNER');
-        await this.showBanner(
-          '免費遊戲結束',
-          `總贏分 ${formatAmount(result.freeGame.totalWin)}`,
-          '點擊或按空白鍵繼續',
-          this.speedProfile.endBannerMs,
-        );
+        await this.showFreeGameEnd(result);
         this.freeGameActive = false;
         break;
       }
