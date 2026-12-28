@@ -7,15 +7,35 @@ Cocos Creator 3.8.8 + TypeScript 的 5 欄 × 3 列老虎機 Demo（太空採礦
 核心架構：**假後端決定結果，前端只播演出。**
 前端只送出下注意圖，盤面、派彩、免費遊戲、錢包餘額全部由 `assets/scripts/server/` 的假後端產生並回傳；前端不自行計算中獎、不自行加減餘額。
 
-## 畫面（文字佔位）
+## 畫面
 
-本 README 不放圖片連結，僅以文字佔位描述畫面：
+以下為 `web-desktop` Release 建置（`debug=false`）以 `?debug=0`（無 Stats／Debug 面板）在 1280×720 視窗擷取的遊戲畫面，僅保留遊戲可視區域：
 
-- 主畫面（IDLE）：上方餘額／贏分區、中央 5×3 轉輪、右側免費遊戲面板（未啟動時隱藏）、下方控制列（下注 －／下注框／＋、開始、自動、加速、音效、說明）。［截圖佔位］
-- 轉輪中與 Scatter 期待演出：垂直能量通道、引力連線、雙軌彗星光束、星塵粒子。［截圖佔位］
-- 中獎演出：中獎線輪播（中獎符號原亮度脈動、其餘壓暗）、BIG WIN／MEGA WIN 全屏字樣。［截圖佔位］
-- 免費遊戲報獎宣告卡（`FreeGameIntro`）與免費遊戲進行中面板／結算卡（`FreeGameEnd`）。［截圖佔位］
-- 說明與賠付表彈窗（`HelpOverlay`）：連線圖、符號賠付表、規則文字（由設定檔動態產生）。［截圖佔位］
+### 主畫面（IDLE）
+
+![主畫面：餘額、5×3 轉輪、下注資訊與控制列](docs/screenshots/main.png)
+
+*主畫面（來源：`web-desktop` Release 建置、`?debug=0`、1280×720）。*
+
+### Scatter 期待演出
+
+![期待演出：已停兩顆 SCATTER，最後一欄亮起垂直能量通道與光軌](docs/screenshots/anticipation.png)
+
+*Scatter 期待演出，最後一欄為強階聚焦（來源：同上）。*
+
+### 免費遊戲觸發報獎
+
+![免費遊戲報獎宣告卡：8 次免費旋轉、觸發派彩 +100](docs/screenshots/free-game-award.png)
+
+*免費遊戲報獎宣告卡 `FreeGameIntro`（來源：同上；待機、無掃光時點）。*
+
+### 免費遊戲結算
+
+![免費遊戲結算卡：免費遊戲結束，本輪累積贏分 70](docs/screenshots/settlement.png)
+
+*免費遊戲結算 `FreeGameEnd`（來源：同上）。*
+
+其餘畫面（中獎線輪播、BIG WIN／MEGA WIN、免費遊戲進行中面板、說明與賠付表彈窗）以文字描述，不另附圖。
 
 ## 目錄結構
 
