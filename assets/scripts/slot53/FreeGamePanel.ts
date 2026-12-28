@@ -71,7 +71,8 @@ export class FreeGamePanel extends Component {
     if (this.totalWinLabel) {
       this.totalWinLabel.string = formatAmount(info.totalWin);
     }
-    const progress = Math.max(0, Math.min(MULTIPLIER_UPGRADE_PROGRESS - 1, Math.floor(info.progress)));
+    // 允許 6/6 滿格（跨門檻滿格演出、×10 封頂固定滿條）
+    const progress = Math.max(0, Math.min(MULTIPLIER_UPGRADE_PROGRESS, Math.floor(info.progress)));
     if (this.progressLabel) {
       this.progressLabel.string = `收集進度 ${progress} / ${MULTIPLIER_UPGRADE_PROGRESS}`;
     }

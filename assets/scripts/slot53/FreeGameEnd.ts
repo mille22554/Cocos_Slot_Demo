@@ -26,6 +26,8 @@ export interface FreeGameEndShowOptions {
   maxMultiplier?: unknown;
   tier: SpeedTier;
   autoClose: boolean;
+  /** 結算卡退出完成回呼（面板更新觸發，不影響視覺與互動） */
+  onExit?: () => void;
 }
 
 const CARD_ENTER_SCALE = 0.94;
@@ -59,6 +61,7 @@ export class FreeGameEnd extends Component {
   private fxTime = 0;
   private totalWin = 0;
   private amountFitScale = 1;
+  private exitCallback: (() => void) | null = null;
   private resolveShow: (() => void) | null = null;
 
   onLoad(): void {
@@ -109,6 +112,7 @@ export class FreeGameEnd extends Component {
     this.fxTime = 0;
     this.timings = freeGameEndTimings(SPEED_PROFILES[opts.tier], opts.tier, opts.autoClose);
     this.totalWin = Number.isFinite(opts.totalWin) && opts.totalWin > 0 ? opts.totalWin : 0;
+    this.exitCallback = opts.onExit ?? null;
     this.node.active = true;
     const center = this.boardCenterLocal();
     this.placeParts(center);
@@ -351,6 +355,9 @@ export class FreeGameEnd extends Component {
       this.cardNode.setScale(1, 1, 1);
     }
     this.node.active = false;
+    const exitCb = this.exitCallback;
+    this.exitCallback = null;
+    exitCb?.();
     const resolve = this.resolveShow;
     this.resolveShow = null;
     resolve?.();

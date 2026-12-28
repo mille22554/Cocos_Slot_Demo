@@ -2675,6 +2675,60 @@ check(
     fgIntroSrc.includes('convertToNodeSpaceAR(labelNode.worldPosition)'),
   '金點需飛向右側剩餘次數格（座標由節點動態計算）並觸發暖金脈衝',
 );
+// ── UI 更新時機（防劇透）結構檢查 ─────────────
+const displayModelSrc = readFileSync(join(ASSETS, 'scripts', 'common', 'slot53Display.ts'), 'utf8');
+const endSrcForTiming = readFileSync(join(ASSETS, 'scripts', 'slot53', 'FreeGameEnd.ts'), 'utf8');
+const pkgSrcForTiming = readFileSync(join(ROOT, 'package.json'), 'utf8');
+check(
+  fgIntroSrc.includes('onGoldDotArrived?: () => void') &&
+    fgIntroSrc.includes('this.goldDotCallback = opts.onGoldDotArrived ?? null') &&
+    fgIntroSrc.includes('const cb = this.goldDotCallback') &&
+    fgIntroSrc.includes('pendingGoldDot?.()') &&
+    fgIntroSrc.includes('this.goldDotCallback = null;'),
+  '報獎卡退場金點抵達需掛接面板更新回呼，且 callback 觸發一次後清除',
+);
+check(
+  endSrcForTiming.includes('onExit?: () => void') &&
+    endSrcForTiming.includes('this.exitCallback = opts.onExit ?? null') &&
+    endSrcForTiming.includes('const exitCb = this.exitCallback') &&
+    endSrcForTiming.includes('exitCb?.()'),
+  '結算卡退出完成需掛接面板清空回呼（不影響視覺互動）',
+);
+check(
+  appSrc.includes("import { Slot53DisplayModel } from '../common/slot53Display'") &&
+    appSrc.includes('this.displayModel.onResponse({') &&
+    appSrc.includes('this.displayModel.applyPayoutEnd()') &&
+    appSrc.includes('this.displayModel.onTriggerPanelShown()') &&
+    appSrc.includes('onGoldDotArrived: () => this.handleGoldDotArrived()') &&
+    appSrc.includes('onExit: () => this.handleSettlementExit()') &&
+    appSrc.includes('this.displayModel.onRetriggerBannerShown()') &&
+    appSrc.includes('this.displayModel.onMoneyCoinArrived()') &&
+    appSrc.includes('this.displayModel.onSettlementExit()') &&
+    appSrc.includes('this.displayModel.flushFinalForSkip()') &&
+    appSrc.includes('this.displayModel.tick(dt * 1000)') &&
+    !appSrc.includes('updateFreeGamePanel'),
+  'Slot53App 需以顯示時序模型分離狀態層／UI 顯示層，回應不即時更新劇透欄位',
+);
+check(
+  displayModelSrc.includes('onResponse(input: SpinResponseInput): void') &&
+    displayModelSrc.includes('回應到達：只即時寫入狀態層，不改任何 UI 顯示值') &&
+    displayModelSrc.includes('onMoneyCoinArrived') &&
+    displayModelSrc.includes('onRetriggerBannerShown') &&
+    displayModelSrc.includes('flushFinalForSkip') &&
+    displayModelSrc.includes('onSettlementExit') &&
+    displayModelSrc.includes('MAX_FREE_MULTIPLIER') &&
+    displayModelSrc.includes('UI_PROGRESS_FULL_HOLD_MS'),
+  '顯示時序模型需含回應防劇透、星幣進度、再觸發、跳過 flush、結算清空與封頂處理',
+);
+check(
+  freeGamePanelSrcForFg.includes('Math.min(MULTIPLIER_UPGRADE_PROGRESS, Math.floor(info.progress))') &&
+    !freeGamePanelSrcForFg.includes('Math.min(MULTIPLIER_UPGRADE_PROGRESS - 1, Math.floor(info.progress))'),
+  '免費面板收集進度需允許 6/6 滿格顯示',
+);
+check(
+  pkgSrcForTiming.includes('tests/displayTiming.test.ts'),
+  'npm test 需納入 UI 更新時序（displayTiming）測試',
+);
 // 版面／亮度調整：底板 alpha 0.95、命中 SCATTER 統一外暈（複用 fx_particle_cyan）、星軌透明度微調
 {
   const genAssetsSrc = readFileSync(join(ROOT, 'tools', 'generate-assets.mjs'), 'utf8');

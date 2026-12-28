@@ -38,6 +38,8 @@ export interface FreeGameIntroShowOptions {
   scatterCells: readonly (readonly [number, number])[];
   tier: SpeedTier;
   autoClose: boolean;
+  /** 退場金點抵達剩餘次數格的回呼（面板更新觸發；不影響視覺與互動） */
+  onGoldDotArrived?: () => void;
 }
 
 interface DustSeed {
@@ -100,6 +102,7 @@ export class FreeGameIntro extends Component {
   private fxTime = 0;
   private exitStarted = false;
   private dotArrived = false;
+  private goldDotCallback: (() => void) | null = null;
   private resolveShow: (() => void) | null = null;
   private resolveRetrigger: (() => void) | null = null;
   private trailNodes: Node[] = [];
@@ -171,6 +174,7 @@ export class FreeGameIntro extends Component {
     this.dotArrived = false;
     this.fxTime = 0;
     this.timings = freeGameIntroTimings(SPEED_PROFILES[opts.tier], opts.tier, opts.autoClose);
+    this.goldDotCallback = opts.onGoldDotArrived ?? null;
     this.node.active = true;
     this.resetSubPartsForDialog();
     const center = this.boardCenterLocal();
@@ -189,6 +193,7 @@ export class FreeGameIntro extends Component {
   showRetrigger(remaining: number, tier: SpeedTier): Promise<void> {
     this.ensureReady();
     this.clearPools();
+    this.goldDotCallback = null;
     this.timings = freeGameIntroTimings(SPEED_PROFILES[tier], tier, false);
     this.node.active = true;
     this.resetSubPartsForDialog();
@@ -604,6 +609,9 @@ export class FreeGameIntro extends Component {
     }
     if (!this.dotArrived && elapsedMs >= flyMs) {
       this.dotArrived = true;
+      const cb = this.goldDotCallback;
+      this.goldDotCallback = null;
+      cb?.();
       this.freeGamePanel?.pulseRemaining();
     }
   }
@@ -631,6 +639,9 @@ export class FreeGameIntro extends Component {
     }
     this.reelView?.clearHighlights();
     this.node.active = false;
+    const pendingGoldDot = this.goldDotCallback;
+    this.goldDotCallback = null;
+    pendingGoldDot?.();
     const resolve = this.resolveShow;
     this.resolveShow = null;
     resolve?.();

@@ -17,6 +17,7 @@ import {
   Vec3,
   view,
 } from 'cc';
+import type { Tween } from 'cc';
 import {
   BET_LEVELS,
   BIG_WIN_THRESHOLD,
@@ -39,6 +40,7 @@ import type { RoundWinHideState } from '../common/freeGameIntro';
 import { SPEED_PROFILES } from '../common/speedTiers';
 import type { SpeedProfile, SpeedTier } from '../common/speedTiers';
 import { formatAmount } from '../common/uiKit';
+import { Slot53DisplayModel } from '../common/slot53Display';
 import { StateMachine } from '../common/stateMachine';
 import { Slot53Server } from '../server/slot53Server';
 import { defaultSeed } from '../server/rng';
@@ -143,6 +145,10 @@ export class Slot53App extends Component {
   private pendingHelpOpen = false;
   /** 報獎期間隱藏盤面下方「本局贏分」前記下的可見狀態（退場原樣恢復） */
   private roundWinHideState: RoundWinHideState | null = null;
+  /** UI 顯示時序模型：狀態層即時寫入，畫面欄位依事件／計時更新（防回應劇透） */
+  private displayModel = new Slot53DisplayModel(0);
+  private lastPanelKey = 'hidden';
+  private activeCoins: { node: Node; tween: Tween<Node> }[] = [];
 
   onLoad(): void {
     view.setDesignResolutionSize(DESIGN_WIDTH, DESIGN_HEIGHT, ResolutionPolicy.SHOW_ALL);
@@ -170,6 +176,7 @@ export class Slot53App extends Component {
     });
     const snapshot = this.server.getSnapshot();
     this.knownBalance = snapshot.balance;
+    this.displayModel = new Slot53DisplayModel(snapshot.balance);
 
     const defaultIndex = BET_LEVELS.indexOf(DEFAULT_BET);
     this.betIndex = defaultIndex >= 0 ? defaultIndex : 0;
@@ -182,7 +189,7 @@ export class Slot53App extends Component {
     });
     this.stateMachine.onChange((next) => this.applyStateUi(next));
 
-    this.topBar?.setBalance(this.knownBalance);
+    this.setKnownBalance(this.knownBalance);
     this.topBar?.setWin(0);
 
     this.controlBar?.setHandlers({
@@ -240,6 +247,9 @@ export class Slot53App extends Component {
   }
 
   update(dt: number): void {
+    if (this.displayModel.tick(dt * 1000)) {
+      this.syncPanelUi();
+    }
     if (this.activeTimed) {
       const task = this.activeTimed;
       task.elapsed += dt * 1000;
@@ -352,6 +362,10 @@ export class Slot53App extends Component {
     }
     this.skipRequested = true;
     this.actionGuardUntil = Date.now() + ACTION_GUARD_MS;
+    if (state === 'PRESENTING_WIN') {
+      // 跳過演出：一次同步最終值並取消所有延遲 callback（急停 SPINNING/REQUESTING 不走此分支）
+      this.flushDisplayForSkip();
+    }
     this.finishActiveTimed();
   }
 
@@ -401,6 +415,9 @@ export class Slot53App extends Component {
   private async showFreeGameIntro(result: SpinResult): Promise<void> {
     const scatterWin = Object.prototype.hasOwnProperty.call(result, 'scatterWin') ? result.scatterWin : undefined;
     const scatterCells = this.findCells(result.grid, 'SCATTER').slice(0, 5);
+    // 初次觸發：報獎待機面板先顯示 0，剩餘次數等退場金點抵達才揭曉
+    this.displayModel.onTriggerPanelShown();
+    this.syncPanelUi();
     this.setRoundWinHiddenForIntro(true);
     this.controlBar?.setSkipElevated(true);
     try {
@@ -411,12 +428,29 @@ export class Slot53App extends Component {
           scatterCells,
           tier: this.spinSpeedTier,
           autoClose: this.autoActive,
+          onGoldDotArrived: () => this.handleGoldDotArrived(),
         });
+      } else {
+        this.handleGoldDotArrived();
       }
     } finally {
       this.controlBar?.setSkipElevated(false);
       this.setRoundWinHiddenForIntro(false);
       this.actionGuardUntil = fgActionGuardUntil(Date.now());
+    }
+  }
+
+  /** 報獎退場金點抵達：揭曉初次觸發的剩餘次數 */
+  private handleGoldDotArrived(): void {
+    if (this.displayModel.onGoldDotArrived()) {
+      this.syncPanelUi();
+    }
+  }
+
+  /** 結算卡退出完成：只清右側免費面板（頂列贏分／本局贏分保留到下次起轉歸零） */
+  private handleSettlementExit(): void {
+    if (this.displayModel.onSettlementExit()) {
+      this.syncPanelUi();
     }
   }
 
@@ -438,6 +472,7 @@ export class Slot53App extends Component {
           maxMultiplier,
           tier: this.spinSpeedTier,
           autoClose: this.autoActive,
+          onExit: () => this.handleSettlementExit(),
         });
       }
     } finally {
@@ -478,7 +513,7 @@ export class Slot53App extends Component {
     this.lockedBet = snap.freeGame.bet > 0 ? snap.freeGame.bet : this.currentBet;
     this.displayBet = this.lockedBet;
     this.syncBet();
-    this.updateFreeGamePanel(null);
+    this.syncPanelUi();
     this.lastMultiplierShown = snap.freeGame.multiplier;
 
     while (this.freeGameActive) {
@@ -490,7 +525,12 @@ export class Slot53App extends Component {
       }
       const after = this.server.getSnapshot();
       if (result.freeGame.retriggered) {
-        await this.showFreeGameRetrigger(result.freeGame.remaining);
+        // +N 橫幅出現（同步啟動）時才把 +N 加進面板顯示剩餘次數；跳過已 flush 時不重複加
+        const retriggerAdded = this.displayModel.retriggerAdded;
+        if (this.displayModel.onRetriggerBannerShown()) {
+          this.syncPanelUi();
+        }
+        await this.showFreeGameRetrigger(retriggerAdded > 0 ? retriggerAdded : result.freeGame.remaining);
       }
       if (after.freeGame.active && after.freeGame.multiplier > this.lastMultiplierShown) {
         this.lastMultiplierShown = after.freeGame.multiplier;
@@ -514,18 +554,22 @@ export class Slot53App extends Component {
     this.lockedBet = 0;
     this.displayBet = this.currentBet;
     this.syncBet();
-    this.freeGamePanel?.setInfo(null);
-    this.hideLineWin();
+    // 結算退出已由結算卡 onExit 只清右側免費面板；頂列贏分／本局贏分保留到下次起轉歸零
   }
 
   private async playSpin(isFreeSpin: boolean): Promise<SpinResult | null> {
     const betForRequest = isFreeSpin ? this.lockedBet : this.currentBet;
+    this.cancelActiveCoins();
     if (!isFreeSpin) {
-      // 先扣注顯示（前端不改後端餘額；最終以回應 balanceAfter 為準）
-      this.knownBalance -= this.currentBet;
-      this.topBar?.setBalance(this.knownBalance);
+      // 起轉扣注顯示（前端不改後端餘額；最終以回應 balanceAfter 為準）
+      this.displayModel.beginBaseSpin(this.currentBet);
+      this.setKnownBalance(this.displayModel.shown.balance);
+    } else {
+      // 起轉剩餘次數 -1（不扣餘額）
+      this.displayModel.beginFreeSpin();
+      this.syncPanelUi();
     }
-    this.topBar?.setWin(0);
+    this.setShownWin(0);
     this.hideLineWin();
     this.reelView?.clearHighlights();
     this.reelView?.clearAnticipationImmediate();
@@ -547,8 +591,7 @@ export class Slot53App extends Component {
       result = await this.server.spin({ bet: betForRequest, debugScenario: scenario });
     } catch (err) {
       if (!isFreeSpin) {
-        this.knownBalance += this.currentBet;
-        this.topBar?.setBalance(this.knownBalance);
+        this.setKnownBalance(this.knownBalance + this.currentBet);
       }
       this.reelView?.setGrid(this.lastGrid, this.displayBet);
       this.anticipation = null;
@@ -561,7 +604,8 @@ export class Slot53App extends Component {
         this.lockedBet = 0;
         this.displayBet = this.currentBet;
         this.syncBet();
-        this.freeGamePanel?.setInfo(null);
+        this.displayModel.hidePanelForError();
+        this.syncPanelUi();
       }
       this.transition('IDLE');
       return null;
@@ -569,11 +613,27 @@ export class Slot53App extends Component {
 
     this.pendingResult = result;
     this.pendingBet = betForRequest;
-    this.updateFreeGamePanel(result);
+    // 回應到達：只即時寫入狀態層，不更新任何會劇透的 UI 顯示欄位
+    const postSnapshot = this.server.getSnapshot();
+    this.displayModel.onResponse({
+      isFreeSpin,
+      balanceAfter: result.balanceAfter,
+      totalWin: result.totalWin,
+      multiplier: result.multiplier,
+      freeGame: {
+        active: result.freeGame.active,
+        remaining: result.freeGame.remaining,
+        totalWin: result.freeGame.totalWin,
+        progress: result.freeGame.progress,
+        triggered: result.freeGame.triggered,
+        retriggered: result.freeGame.retriggered,
+        justEnded: result.freeGame.justEnded,
+      },
+      snapshotMultiplier: postSnapshot.freeGame.multiplier,
+    });
     if (result.freeGame.triggered || isFreeSpin) {
-      const snap = this.server.getSnapshot();
-      if (snap.freeGame.active && snap.freeGame.bet > 0) {
-        this.lockedBet = snap.freeGame.bet;
+      if (postSnapshot.freeGame.active && postSnapshot.freeGame.bet > 0) {
+        this.lockedBet = postSnapshot.freeGame.bet;
         this.displayBet = this.lockedBet;
         this.syncBet();
       }
@@ -604,8 +664,10 @@ export class Slot53App extends Component {
     this.skipRequested = false;
     await this.presentSpinResult(result, betForRequest);
 
-    this.knownBalance = result.balanceAfter;
-    this.topBar?.setBalance(result.balanceAfter);
+    // 本局派彩演出結束後才更新面板倍率／落定累積贏分；餘額入帳沿用既有口徑
+    this.displayModel.applyPayoutEnd();
+    this.syncPanelUi();
+    this.setKnownBalance(result.balanceAfter);
     return result;
   }
 
@@ -772,7 +834,7 @@ export class Slot53App extends Component {
 
   private async presentSpinResult(result: SpinResult, bet: number): Promise<void> {
     let displayedWin = 0;
-    this.topBar?.setWin(0);
+    this.setShownWin(0);
     const lineWins = result.lineWins;
     let lineSum = 0;
     let shownCells: [number, number][] = [];
@@ -795,11 +857,11 @@ export class Slot53App extends Component {
         const to = displayedWin + win.amount;
         await this.animateCount(from, to, this.speedProfile.lineWinCountMs, (value) => {
           displayedWin = value;
-          this.topBar?.setWin(value);
+          this.setShownWin(value);
         });
         if (this.skipRequested) {
           displayedWin = to;
-          this.topBar?.setWin(displayedWin);
+          this.setShownWin(displayedWin);
           break;
         }
         await this.runTimed(this.speedProfile.lineWinGapMs, () => {}, true);
@@ -834,25 +896,28 @@ export class Slot53App extends Component {
         totalMs,
         (p) => {
           const elapsed = p * totalMs;
-          for (let i = 0; i < moneyCells.length; i += 1) {
-            if (!spawned[i] && elapsed >= i * staggerMs) {
-              spawned[i] = true;
-              const [col, row] = moneyCells[i];
-              const view = this.reelView?.getSymbolView(col, row);
-              if (view) {
-                this.flyMoneyCoin(view.node, flyMs);
+          // 跳過時不再生出舊星幣與其抵達 callback
+          if (!this.skipRequested) {
+            for (let i = 0; i < moneyCells.length; i += 1) {
+              if (!spawned[i] && elapsed >= i * staggerMs) {
+                spawned[i] = true;
+                const [col, row] = moneyCells[i];
+                const view = this.reelView?.getSymbolView(col, row);
+                if (view) {
+                  this.flyMoneyCoin(view.node, flyMs, () => this.handleMoneyCoinArrived());
+                }
               }
             }
           }
           const eased = 1 - Math.pow(1 - p, 3);
           displayedWin = from + (target - from) * eased;
-          this.topBar?.setWin(displayedWin);
+          this.setShownWin(displayedWin);
         },
         true,
       );
       if (this.skipRequested) {
         displayedWin = target;
-        this.topBar?.setWin(displayedWin);
+        this.setShownWin(displayedWin);
       }
     }
 
@@ -871,11 +936,11 @@ export class Slot53App extends Component {
         const to = displayedWin + result.scatterWin;
         await this.animateCount(from, to, this.speedProfile.scatterCountMs, (value) => {
           displayedWin = value;
-          this.topBar?.setWin(value);
+          this.setShownWin(value);
         });
         if (this.skipRequested) {
           displayedWin = to;
-          this.topBar?.setWin(displayedWin);
+          this.setShownWin(displayedWin);
         }
       }
     }
@@ -897,7 +962,8 @@ export class Slot53App extends Component {
   }
 
   private finishWinPresentation(result: SpinResult): void {
-    this.topBar?.setWin(result.totalWin);
+    this.setShownWin(result.totalWin);
+    this.displayModel.setRoundWinShown(result.totalWin);
     const winningCells = this.collectWinningCells(result);
     if (winningCells.length > 0) {
       this.reelView?.presentWinningCells(winningCells);
@@ -1046,7 +1112,7 @@ export class Slot53App extends Component {
     task.resolve();
   }
 
-  private flyMoneyCoin(fromNode: Node, durationMs: number): void {
+  private flyMoneyCoin(fromNode: Node, durationMs: number, onArrived?: () => void): void {
     const frame = this.symbolLibrary?.money ?? null;
     const canvasUi = this.node.getComponent(UITransform);
     const winNode = this.topBar?.winLabel?.node ?? null;
@@ -1067,53 +1133,82 @@ export class Slot53App extends Component {
     sorting.sortingOrder = 350;
     this.node.addChild(coin);
     coin.setPosition(fromLocal.x, fromLocal.y, 0);
-    tween(coin)
+    const flight = tween(coin)
       .to(
         durationMs / 1000,
         { position: new Vec3(toLocal.x, toLocal.y, 0), scale: new Vec3(0.45, 0.45, 1) },
         { easing: 'quadIn' },
       )
       .call(() => {
+        this.removeActiveCoin(coin);
         if (coin.isValid) {
           coin.destroy();
         }
+        onArrived?.();
       })
       .start();
+    this.activeCoins.push({ node: coin, tween: flight });
   }
 
-  private updateFreeGamePanel(result: SpinResult | null): void {
-    const snap = this.server.getSnapshot();
-    if (result && result.freeGame.justEnded) {
-      this.freeGamePanel?.setInfo({
-        remaining: result.freeGame.remaining,
-        multiplier: result.multiplier,
-        progress: result.freeGame.progress,
-        totalWin: result.freeGame.totalWin,
-        active: true,
-      });
+  private removeActiveCoin(node: Node): void {
+    this.activeCoins = this.activeCoins.filter((entry) => entry.node !== node);
+  }
+
+  /** 跳過／中斷時取消飛行中的星幣與其抵達 callback，避免舊 callback 覆蓋最終值 */
+  private cancelActiveCoins(): void {
+    for (const entry of this.activeCoins) {
+      entry.tween.stop();
+      if (entry.node.isValid) {
+        entry.node.destroy();
+      }
+    }
+    this.activeCoins = [];
+  }
+
+  private handleMoneyCoinArrived(): void {
+    if (this.displayModel.onMoneyCoinArrived()) {
+      this.syncPanelUi();
+    }
+  }
+
+  /** 跳過演出：一次同步最終值並取消所有延遲 callback */
+  private flushDisplayForSkip(): void {
+    this.cancelActiveCoins();
+    this.displayModel.flushFinalForSkip();
+    this.topBar?.setWin(this.displayModel.shown.win);
+    this.syncPanelUi();
+  }
+
+  private setShownWin(value: number): void {
+    this.displayModel.setSpinWinDisplayed(value);
+    this.topBar?.setWin(this.displayModel.shown.win);
+    this.syncPanelUi();
+  }
+
+  private setKnownBalance(value: number): void {
+    this.knownBalance = value;
+    this.topBar?.setBalance(value);
+    this.displayModel.applyBalance(value);
+  }
+
+  private syncPanelUi(): void {
+    const info = this.displayModel.getPanelInfo();
+    const key = info ? `${info.remaining}|${info.multiplier}|${info.progress}|${info.totalWin}` : 'hidden';
+    if (key === this.lastPanelKey) {
       return;
     }
-    if (snap.freeGame.active) {
-      this.freeGamePanel?.setInfo({
-        remaining: snap.freeGame.remaining,
-        multiplier: snap.freeGame.multiplier,
-        progress: snap.freeGame.progress,
-        totalWin: snap.freeGame.totalWin,
-        active: true,
-      });
-      return;
-    }
-    if (result && result.freeGame.triggered) {
-      this.freeGamePanel?.setInfo({
-        remaining: result.freeGame.remaining,
-        multiplier: 1,
-        progress: 0,
-        totalWin: 0,
-        active: true,
-      });
-      return;
-    }
-    this.freeGamePanel?.setInfo(null);
+    this.lastPanelKey = key;
+    this.freeGamePanel?.setInfo(
+      info
+        ? {
+            remaining: info.remaining,
+            multiplier: info.multiplier,
+            progress: info.progress,
+            totalWin: info.totalWin,
+            active: true,
+          }
+        : null,
+    );
   }
 
   private showLineWin(text: string): void {
@@ -1327,8 +1422,7 @@ export class Slot53App extends Component {
     }
     try {
       const result = await this.server.addCredits(amount);
-      this.knownBalance = result.balance;
-      this.topBar?.setBalance(result.balance);
+      this.setKnownBalance(result.balance);
       this.showToast(`已加點 +${formatAmount(amount)}`);
       this.debugPanel?.refresh();
     } catch (err) {
