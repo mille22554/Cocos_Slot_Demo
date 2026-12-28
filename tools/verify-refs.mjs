@@ -2129,9 +2129,12 @@ check(
       layerNum('trail') > layerNum('scatter') &&
       layerNum('disc') > layerNum('trail') &&
       layerNum('card') > layerNum('disc') &&
+      layerNum('cardDetail') > layerNum('card') &&
+      layerNum('cardText') > layerNum('cardDetail') &&
+      layerNum('sweep') > layerNum('cardText') &&
       layerNum('goldDot') > layerNum('card') &&
       layerNum('skipButton') > layerNum('dim'),
-    '報獎層級需為 盤面/一般符號 → 暗角 → 高亮SCATTER（含外暈）→ 星軌 → 星盤 → 宣告卡 → 掃光/星塵/金點（最上層）',
+    '報獎層級需為 盤面/一般符號 → 暗角 → 高亮SCATTER（含外暈）→ 星軌 → 星盤 → 宣告卡(490) → 細節(491) → 文字(500) → 掃光/星塵/金點（最上層）',
   );
 }
 check(
@@ -2463,21 +2466,22 @@ if (sceneDoc) {
     'FreeGameIntro/Dim': 450,
     'FreeGameIntro/StarDisc': 480,
     'FreeGameIntro/Card/Bg': 490,
+    // 報獎靜態層 491/492/493 合併為 491（同 sortingLayer／同 UI atlas／同材質與 BlendMode）
     'FreeGameIntro/Card/Border': 491,
-    'FreeGameIntro/Card/CornerTL': 492,
-    'FreeGameIntro/Card/CornerTR': 492,
-    'FreeGameIntro/Card/CornerBL': 492,
-    'FreeGameIntro/Card/CornerBR': 492,
-    'FreeGameIntro/Card/LeftLine': 492,
-    'FreeGameIntro/Card/RightLine': 492,
+    'FreeGameIntro/Card/CornerTL': 491,
+    'FreeGameIntro/Card/CornerTR': 491,
+    'FreeGameIntro/Card/CornerBL': 491,
+    'FreeGameIntro/Card/CornerBR': 491,
+    'FreeGameIntro/Card/LeftLine': 491,
+    'FreeGameIntro/Card/RightLine': 491,
     'FreeGameIntro/Card/Eyebrow': 500,
     'FreeGameIntro/Card/Title': 500,
     'FreeGameIntro/Card/CountNumber': 500,
     'FreeGameIntro/Card/CountSuffix': 500,
     'FreeGameIntro/Card/RuleText': 500,
-    'FreeGameIntro/Card/PayoutPill/Bg': 493,
+    'FreeGameIntro/Card/PayoutPill/Bg': 491,
     'FreeGameIntro/Card/PayoutPill/Label': 500,
-    'FreeGameIntro/Card/HintPill/Bg': 493,
+    'FreeGameIntro/Card/HintPill/Bg': 491,
     'FreeGameIntro/Card/HintPill/Label': 500,
     'FreeGameIntro/Sweep': 515,
     'FreeGameIntro/RetriggerBanner/Bg': 490,
@@ -2497,6 +2501,125 @@ if (sceneDoc) {
     const r = checkSortingScope(SCENE_PATH, sceneDoc, canvasId, sceneSorting);
     sortingRenderersTotal += r.rendererCount;
     sortingComponentsTotal += r.sortingCount;
+  }
+
+  // ── 報獎靜態層 491/492/493 合批斷言（=== 491、同 order 遍歷順序、同 atlas/材質/blend）──
+  {
+    const fgId = canvasId !== null ? getPath(sceneDoc, canvasId, ['FreeGameIntro']) : null;
+    const fgTag = '報獎靜態層合批';
+    if (fgId !== null) {
+      const expected491 = [
+        'Card/Border',
+        'Card/CornerTL',
+        'Card/CornerTR',
+        'Card/CornerBL',
+        'Card/CornerBR',
+        'Card/LeftLine',
+        'Card/RightLine',
+        'Card/PayoutPill/Bg',
+        'Card/HintPill/Bg',
+      ];
+      const sortingOf = (id) => {
+        const sid = componentOfType(sceneDoc, id, 'cc.Sorting2D');
+        return sid !== null ? sceneDoc[sid] : null;
+      };
+      const orderOf = (id) => {
+        const s = sortingOf(id);
+        return s !== null ? s._sortingOrder : null;
+      };
+      const walkRenderers = (id, base, out) => {
+        const node = sceneDoc[id];
+        const p = id === fgId ? '' : base ? `${base}/${node._name}` : node._name;
+        if (componentOfType(sceneDoc, id, 'cc.Sprite') !== null || componentOfType(sceneDoc, id, 'cc.Label') !== null) {
+          out.push({ path: p, id, order: orderOf(id) });
+        }
+        for (const childId of nodeChildren(sceneDoc, id)) {
+          walkRenderers(childId, p, out);
+        }
+      };
+      const renderers = [];
+      walkRenderers(fgId, '', renderers);
+      const paths491 = renderers.filter((r) => r.order === 491).map((r) => r.path);
+      check(
+        paths491.length === expected491.length && paths491.every((p, i) => p === expected491[i]),
+        `${fgTag}: 491 層需為 ${expected491.join(' → ')}（實際 ${paths491.join(' → ')}）`,
+      );
+      // 全檔案不得殘留原 492／493 order（若有未納入合併的節點需保留並回報）
+      const strayOrders = [];
+      for (const [file, doc] of Object.entries(docs)) {
+        if (!doc) {
+          continue;
+        }
+        for (let i = 0; i < doc.length; i += 1) {
+          const comp = doc[i];
+          if (comp && comp.__type__ === 'cc.Sorting2D' && (comp._sortingOrder === 492 || comp._sortingOrder === 493)) {
+            strayOrders.push(`${rel(file)}@${i}:${comp._sortingOrder}`);
+          }
+        }
+      }
+      check(strayOrders.length === 0, `${fgTag}: 仍有殘留 492／493 order（${strayOrders.join(', ')}）`);
+      // 同 sortingLayer、同 UI atlas 資料夾、同材質（default）與 BlendMode
+      const uiTexDir = join(ASSETS, 'textures', 'slot53', 'ui');
+      const seenAtlasDirs = new Set();
+      for (const r of renderers.filter((x) => x.order === 491)) {
+        const s = sortingOf(r.id);
+        check(s && s._sortingLayer === 0, `${fgTag}: ${r.path} sortingLayer 應為 0`);
+        const spId = componentOfType(sceneDoc, r.id, 'cc.Sprite');
+        const sp = spId !== null ? sceneDoc[spId] : null;
+        check(!!sp, `${fgTag}: ${r.path} 需為 Sprite（無字型貼圖穿插）`);
+        if (sp) {
+          check(
+            sp._customMaterial === null && sp._srcBlendFactor === 2 && sp._dstBlendFactor === 4,
+            `${fgTag}: ${r.path} 需同為預設材質與 BlendMode（src ${sp._srcBlendFactor} / dst ${sp._dstBlendFactor}）`,
+          );
+          const frameUuid = sp._spriteFrame ? sp._spriteFrame.__uuid__ : null;
+          const resolved = frameUuid ? resolveUuid(frameUuid) : null;
+          if (check(!!resolved, `${fgTag}: ${r.path} 缺少 SpriteFrame 參照`)) {
+            const metaDir = dirname(resolved.entry.path);
+            seenAtlasDirs.add(metaDir);
+            check(
+              metaDir === uiTexDir && existsSync(join(metaDir, 'slot53-ui.pac')),
+              `${fgTag}: ${r.path} 需使用 UI atlas（slot53-ui.pac）貼圖`,
+            );
+          }
+        }
+      }
+      check(seenAtlasDirs.size === 1, `${fgTag}: 491 層需全數落在同一個 atlas（實際 ${[...seenAtlasDirs].join(', ')}）`);
+      // 排序後繪製順序中 491 群組連續，不被其他 order／Mask／字型貼圖／不同材質穿插
+      const sorted = [...renderers].sort((a, b) => {
+        if (a.order !== b.order) {
+          return (a.order ?? 0) - (b.order ?? 0);
+        }
+        return renderers.indexOf(a) - renderers.indexOf(b);
+      });
+      const first491 = sorted.findIndex((r) => r.order === 491);
+      const run491 = sorted.slice(first491, first491 + expected491.length);
+      check(
+        first491 >= 0 && run491.every((r) => r.order === 491),
+        `${fgTag}: 491 群組在排序後繪製順序中需連續（中間不可穿插其他 order／字型貼圖／不同材質）`,
+      );
+      // 跨群組關鍵遮擋維持嚴格 >
+      const orderAt = (path) => orderOf(getPath(sceneDoc, fgId, path));
+      check(
+        orderAt(['Card', 'Bg']) < orderAt(['Card', 'Border']) &&
+          orderAt(['Card', 'Border']) < orderAt(['Card', 'Eyebrow']) &&
+          orderAt(['Dim']) < orderAt(['Card', 'Border']) &&
+          orderAt(['StarDisc']) < orderAt(['Card', 'Bg']),
+        `${fgTag}: 跨群組關鍵遮擋需維持嚴格 >（Dim 450 < StarDisc 480 < Bg 490 < 491 細節 < 500 字）`,
+      );
+      // 保留原 order 者維持原值（本輪僅合併靜態層 491/492/493）
+      check(
+        orderAt(['Dim']) === 450 &&
+          orderAt(['StarDisc']) === 480 &&
+          orderAt(['Card', 'Bg']) === 490 &&
+          orderAt(['RetriggerBanner', 'Bg']) === 490 &&
+          orderAt(['Sweep']) === 515 &&
+          orderAt(['Card', 'Eyebrow']) === 500 &&
+          orderAt(['Card', 'PayoutPill', 'Label']) === 500 &&
+          orderAt(['Card', 'HintPill', 'Label']) === 500,
+        `${fgTag}: 未合併節點需維持原 order（Dim 450／StarDisc 480／Bg 490／Sweep 515／文字 500）`,
+      );
+    }
   }
 }
 check(sortingRenderersTotal === sortingComponentsTotal && sortingRenderersTotal > 0,

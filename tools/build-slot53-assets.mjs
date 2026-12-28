@@ -1071,7 +1071,7 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
       h: 36,
       frame: 'fg_corner',
       sliced: false,
-      sortingOrder: 492,
+      sortingOrder: 491,
     });
   }
   for (const [name, x] of [
@@ -1086,7 +1086,7 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
       h: 8,
       frame: 'fg_gold_line',
       sliced: false,
-      sortingOrder: 492,
+      sortingOrder: 491,
     });
   }
   // 垂直列（相對卡片中心）：FREE GAMES → 免費遊戲 → 數字 → 次免費旋轉 → 收集星幣升倍率 → 兩膠囊
@@ -1172,7 +1172,7 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
     h: 44,
     frame: 'fg_capsule',
     sliced: true,
-    sortingOrder: 493,
+    sortingOrder: 491,
   });
   const payoutLabel = createLabelNode(b, payoutPill, {
     name: 'Label',
@@ -1198,7 +1198,7 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
     h: 36,
     frame: 'fg_capsule',
     sliced: true,
-    sortingOrder: 493,
+    sortingOrder: 491,
   });
   createLabelNode(b, hintPill, {
     name: 'Label',
