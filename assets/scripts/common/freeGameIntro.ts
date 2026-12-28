@@ -5,6 +5,7 @@ import type { SpeedProfile, SpeedTier } from './speedTiers';
 /** 免費遊戲報獎畫面層級（全數高於一般符號 200 與盤面特效 276，宣告卡高於 SCATTER 高於暗角） */
 export const FREE_GAME_LAYERS = {
   dim: 450, // 暗角／深遮罩
+  scatterGlow: 459, // 命中 SCATTER 外暈（暗角之上、SCATTER 圖示之下）
   scatter: 460, // 高亮 SCATTER 脈動（圖示）
   scatterLabel: 462,
   trail: 470, // 星軌
@@ -259,45 +260,51 @@ export interface FgTrailSpec {
   y: number;
   length: number;
   angleDeg: number;
-  /** false＝命中中央格，不畫線避免覆蓋宣告卡（仍保留條目對應 SCATTER 顆數） */
+  /** false＝命中格在宣告卡內（或中央格），不畫線避免覆蓋宣告卡（仍保留條目對應 SCATTER 顆數） */
   visible: boolean;
 }
 
-const FG_TRAIL_BODY_RADIUS = 62; // 起點避開 SCATTER 本體
-const FG_TRAIL_CENTER_CLEAR = 70; // 線尾不進入中央格核心（中央格本身不畫線，不蓋卡片）
-const FG_TRAIL_MAX_LEN = 150;
+/** 宣告卡尺寸（與 Slot53.scene 的 Card 節點一致；星軌由卡片外緣畫到各 SCATTER） */
+export const FG_CARD_HALF_W = 280;
+export const FG_CARD_HALF_H = 190;
+const FG_TRAIL_CARD_OVERLAP = 4; // 起點略壓進卡片外緣，避免接縫空隙
 const FG_TRAIL_MIN_LEN = 16;
 
 /**
  * 依實際命中 SCATTER 儲存格動態生成星軌（3/4/5 顆各一條）：
- * 座標以盤面中心為原點，往中心方向延伸但不進入中央卡／星盤範圍；中央格（距離 0）不生成。
+ * 座標以盤面中心為原點；每條由「宣告卡外緣」沿射線畫到該 SCATTER 中心，
+ * 讓卡片外緣到 SCATTER 的段落清楚可見；命中格在卡片內或中央格時不畫線。
  */
 export function buildFreeGameTrails(
   cells: readonly (readonly [number, number])[],
   pitch: number,
   columns: number,
+  cardHalfW: number = FG_CARD_HALF_W,
+  cardHalfH: number = FG_CARD_HALF_H,
 ): FgTrailSpec[] {
   const out: FgTrailSpec[] = [];
   for (const [col, row] of cells) {
     const cx = (col - (columns - 1) / 2) * pitch;
     const cy = (1 - row) * pitch;
     const dist = Math.hypot(cx, cy);
-    if (dist <= FG_TRAIL_BODY_RADIUS + FG_TRAIL_MIN_LEN) {
-      // 中央格：保留條目但不畫線，避免覆蓋宣告卡
+    if (dist < 1) {
       out.push({ x: cx, y: cy, length: 0, angleDeg: 0, visible: false });
       continue;
     }
     const ux = cx / dist;
     const uy = cy / dist;
-    const available = dist - FG_TRAIL_BODY_RADIUS - FG_TRAIL_CENTER_CLEAR;
-    const length = Math.min(FG_TRAIL_MAX_LEN, available);
+    const tx = Math.abs(ux) > 1e-4 ? cardHalfW / Math.abs(ux) : Infinity;
+    const ty = Math.abs(uy) > 1e-4 ? cardHalfH / Math.abs(uy) : Infinity;
+    const cardEdge = Math.min(tx, ty);
+    const startR = cardEdge - FG_TRAIL_CARD_OVERLAP;
+    const length = dist - startR;
     if (length < FG_TRAIL_MIN_LEN) {
       out.push({ x: cx, y: cy, length: 0, angleDeg: 0, visible: false });
       continue;
     }
-    const x = cx - ux * FG_TRAIL_BODY_RADIUS;
-    const y = cy - uy * FG_TRAIL_BODY_RADIUS;
-    const angleDeg = (Math.atan2(-uy, -ux) * 180) / Math.PI;
+    const x = ux * startR;
+    const y = uy * startR;
+    const angleDeg = (Math.atan2(uy, ux) * 180) / Math.PI;
     out.push({ x, y, length, angleDeg, visible: true });
   }
   return out;

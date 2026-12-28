@@ -998,9 +998,9 @@ const FG_GOLD_PALE_RGB = [255, 247, 214];
 const FG_NAVY_RGB = [8, 12, 28];
 
 function buildFgCardBg() {
-  // 9-slice border 32：深藍半透明底板
+  // 9-slice border 32：深藍半透明底板（alpha 0.95：壓住中央 SCATTER 干擾、仍保留些微星盤層次）
   const canvas = createCanvas(128, 128);
-  fillRoundRect(canvas, 2, 2, 124, 124, 20, hex('#0C1838', 0.9));
+  fillRoundRect(canvas, 2, 2, 124, 124, 20, hex('#0C1838', 0.95));
   savePng(canvas, join(UI_DIR, 'fg_card_bg.png'));
 }
 

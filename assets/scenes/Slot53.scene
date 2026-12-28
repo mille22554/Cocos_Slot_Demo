@@ -10609,7 +10609,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 560,
-      "height": 300
+      "height": 380
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10680,7 +10680,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 560,
-      "height": 300
+      "height": 380
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10803,7 +10803,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 560,
-      "height": 300
+      "height": 380
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -10888,7 +10888,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": -262,
-      "y": 132,
+      "y": 172,
       "z": 0
     },
     "_lrot": {
@@ -11011,7 +11011,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 262,
-      "y": 132,
+      "y": 172,
       "z": 0
     },
     "_lrot": {
@@ -11134,7 +11134,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": -262,
-      "y": -132,
+      "y": -172,
       "z": 0
     },
     "_lrot": {
@@ -11257,7 +11257,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 262,
-      "y": -132,
+      "y": -172,
       "z": 0
     },
     "_lrot": {
@@ -11626,7 +11626,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 106,
+      "y": 133,
       "z": 0
     },
     "_lrot": {
@@ -11751,7 +11751,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 66,
+      "y": 96,
       "z": 0
     },
     "_lrot": {
@@ -11875,8 +11875,8 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -60,
-      "y": 8,
+      "x": 0,
+      "y": 40,
       "z": 0
     },
     "_lrot": {
@@ -11913,7 +11913,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 240,
+      "width": 280,
       "height": 112
     },
     "_anchorPoint": {
@@ -11944,7 +11944,7 @@
       "a": 255
     },
     "_string": "0",
-    "_horizontalAlign": 2,
+    "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 90,
     "_fontSize": 90,
@@ -12009,8 +12009,8 @@
     "_prefab": null,
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 18,
-      "y": 5,
+      "x": 0,
+      "y": -7,
       "z": 0
     },
     "_lrot": {
@@ -12047,8 +12047,8 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 300,
-      "height": 60
+      "width": 340,
+      "height": 44
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -12078,7 +12078,7 @@
       "a": 255
     },
     "_string": "次免費旋轉",
-    "_horizontalAlign": 0,
+    "_horizontalAlign": 1,
     "_verticalAlign": 1,
     "_actualFontSize": 30,
     "_fontSize": 30,
@@ -12135,7 +12135,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -46,
+      "y": -38,
       "z": 0
     },
     "_lrot": {
@@ -12261,7 +12261,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -90,
+      "y": -80,
       "z": 0
     },
     "_lrot": {
@@ -12298,7 +12298,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 260,
+      "width": 300,
       "height": 44
     },
     "_anchorPoint": {
@@ -12369,7 +12369,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 260,
+      "width": 300,
       "height": 44
     },
     "_anchorPoint": {
@@ -12492,7 +12492,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 460,
+      "width": 540,
       "height": 60
     },
     "_anchorPoint": {
@@ -12618,7 +12618,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 320,
+      "width": 300,
       "height": 36
     },
     "_anchorPoint": {
@@ -12689,7 +12689,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 320,
+      "width": 300,
       "height": 36
     },
     "_anchorPoint": {
@@ -12812,7 +12812,7 @@
     "__prefab": null,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 580,
+      "width": 540,
       "height": 48
     },
     "_anchorPoint": {

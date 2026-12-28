@@ -1,6 +1,6 @@
 // 單一符號格視覺（prefab 參照）：無文字圖示、MONEY 金額；高亮框由 ReelView 特效層管理
-import { _decorator, Color, Component, Label, Node, Sorting2D, Sprite, Vec3, tween } from 'cc';
-import type { SpriteFrame, Tween } from 'cc';
+import { _decorator, Color, Component, Label, Node, Sorting2D, Sprite, SpriteFrame, UITransform, Vec3, tween } from 'cc';
+import type { Tween } from 'cc';
 import type { Cell } from '../server/types';
 import { DEFAULT_BET } from '../common/slot53Config';
 import { FREE_GAME_LAYERS } from '../common/freeGameIntro';
@@ -45,6 +45,8 @@ export class SymbolView extends Component {
   @property(Sprite) icon: Sprite | null = null;
   @property(Label) amountLabel: Label | null = null;
   @property(Label) specialLabel: Label | null = null;
+  /** 免費遊戲報獎：命中 SCATTER 外暈（複用既有光暈 PNG fx_particle_cyan） */
+  @property(SpriteFrame) rewardGlowFrame: SpriteFrame | null = null;
 
   private highlighted = false;
   private dimmed = false;
@@ -55,6 +57,8 @@ export class SymbolView extends Component {
   private elevated = false;
   /** 免費遊戲報獎：命中 SCATTER 提升到暗角之上（卡片之下） */
   private rewardElevated = false;
+  private rewardGlowNode: Node | null = null;
+  private rewardGlowSprite: Sprite | null = null;
   private iconSorting: Sorting2D | null = null;
   private labelSorting: Sorting2D | null = null;
   private iconBaseSortingOrder = 200;
@@ -182,7 +186,7 @@ export class SymbolView extends Component {
     }
   }
 
-  /** 免費遊戲報獎：命中 SCATTER 提升到暗角之上、星軌／卡片之下 */
+  /** 免費遊戲報獎：命中 SCATTER 提升到暗角之上、星軌／卡片之下，並統一加上外暈 */
   setRewardElevated(on: boolean): void {
     if (this.rewardElevated === on) {
       return;
@@ -190,6 +194,7 @@ export class SymbolView extends Component {
     this.captureSortingTargets();
     this.rewardElevated = on;
     this.applySortingElevation();
+    this.applyRewardGlow();
   }
 
   private resetVisualState(): void {
@@ -205,8 +210,44 @@ export class SymbolView extends Component {
       this.rewardElevated = false;
       this.applySortingElevation();
     }
+    this.applyRewardGlow();
     this.node.setScale(1, 1, 1);
     this.applyColors();
+  }
+
+  /** 命中 SCATTER 外暈：複用既有光暈 PNG 的子節點（140×140 含脈動 1.04 仍 < 欄寬 150 不被 Mask 裁切） */
+  private ensureRewardGlow(): void {
+    if (this.rewardGlowNode || !this.rewardGlowFrame) {
+      return;
+    }
+    const node = new Node('RewardGlow');
+    node.layer = this.node.layer;
+    const ui = node.addComponent(UITransform);
+    ui.setAnchorPoint(0.5, 0.5);
+    ui.setContentSize(140, 140);
+    const sprite = node.addComponent(Sprite);
+    sprite.type = Sprite.Type.SIMPLE;
+    sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+    sprite.spriteFrame = this.rewardGlowFrame;
+    sprite.color = new Color(255, 255, 255, 220);
+    const sorting = node.addComponent(Sorting2D);
+    sorting.sortingLayer = 0;
+    sorting.sortingOrder = FREE_GAME_LAYERS.scatterGlow;
+    node.setPosition(0, SHRUNK_ICON_Y, 0);
+    node.active = false;
+    this.node.addChild(node);
+    this.rewardGlowNode = node;
+    this.rewardGlowSprite = sprite;
+  }
+
+  private applyRewardGlow(): void {
+    this.ensureRewardGlow();
+    if (this.rewardGlowNode) {
+      this.rewardGlowNode.active = this.rewardElevated;
+    }
+    if (this.rewardGlowSprite) {
+      this.rewardGlowSprite.color = new Color(255, 255, 255, this.rewardElevated ? 220 : 0);
+    }
   }
 
   /** 中獎符號：保持原亮度（不壓暗）並輕微放大脈動；無矩形高亮框 */

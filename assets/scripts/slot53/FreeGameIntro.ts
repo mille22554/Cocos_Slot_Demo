@@ -68,6 +68,7 @@ const CARD_BREATH_SCALE = 0.008;
 const DUST_COUNT = 8;
 const DOT_COUNT = 5;
 const DOT_STAGGER_RATIO = 0.3;
+const TRAIL_ALPHA = 1; // 星軌透明度：卡片外緣到各 SCATTER 段清楚可見
 
 @ccclass('FreeGameIntro')
 export class FreeGameIntro extends Component {
@@ -563,7 +564,7 @@ export class FreeGameIntro extends Component {
     }
     this.renderDust(alpha);
     for (const node of this.trailNodes) {
-      this.setSpriteAlpha(node, alpha * 0.9);
+      this.setSpriteAlpha(node, alpha * TRAIL_ALPHA);
     }
   }
 

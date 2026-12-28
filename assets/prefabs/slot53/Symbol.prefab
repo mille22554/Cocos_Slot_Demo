@@ -618,6 +618,10 @@
     "specialLabel": {
       "__id__": 25
     },
+    "rewardGlowFrame": {
+      "__uuid__": "71a3175c-6082-c683-c5da-596449bab7ca@f9941",
+      "__expectedType__": "cc.SpriteFrame"
+    },
     "_id": ""
   },
   {

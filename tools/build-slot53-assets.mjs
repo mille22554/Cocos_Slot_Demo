@@ -558,6 +558,7 @@ function buildSymbolContent(b, rootId) {
     icon: ref(icon.compId),
     amountLabel: ref(amountLabel.compId),
     specialLabel: ref(specialLabel.compId),
+    rewardGlowFrame: spriteFrameRef('fx_particle_cyan'),
   });
 }
 
@@ -1033,13 +1034,14 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
     sortingOrder: 480,
   });
 
-  const card = b.createNode(rootId, { name: 'Card', x: bx, y: by, w: 560, h: 300 });
+  // 宣告卡 560×380（內區扣金邊與飾角後 ±240×±150）；9-slice border 32 不變形
+  const card = b.createNode(rootId, { name: 'Card', x: bx, y: by, w: 560, h: 380 });
   createSpriteNode(b, card, {
     name: 'Bg',
     x: 0,
     y: 0,
     w: 560,
-    h: 300,
+    h: 380,
     frame: 'fg_card_bg',
     sliced: true,
     sortingOrder: 490,
@@ -1049,16 +1051,16 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
     x: 0,
     y: 0,
     w: 560,
-    h: 300,
+    h: 380,
     frame: 'fg_card_border',
     sliced: true,
     sortingOrder: 491,
   });
   const corners = [
-    ['CornerTL', -262, 132],
-    ['CornerTR', 262, 132],
-    ['CornerBL', -262, -132],
-    ['CornerBR', 262, -132],
+    ['CornerTL', -262, 172],
+    ['CornerTR', 262, 172],
+    ['CornerBL', -262, -172],
+    ['CornerBR', 262, -172],
   ];
   for (const [name, x, y] of corners) {
     createSpriteNode(b, card, {
@@ -1087,10 +1089,12 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
       sortingOrder: 492,
     });
   }
+  // 垂直列（相對卡片中心）：FREE GAMES → 免費遊戲 → 數字 → 次免費旋轉 → 收集星幣升倍率 → 兩膠囊
+  // 全部水平置中（x=0），逐列不重疊且收在扣除金邊與飾角的內區（±240×±150），下緣留白 4。
   createLabelNode(b, card, {
     name: 'Eyebrow',
     x: 0,
-    y: 106,
+    y: 133,
     w: 360,
     h: 18,
     text: 'FREE GAMES',
@@ -1103,7 +1107,7 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
   createLabelNode(b, card, {
     name: 'Title',
     x: 0,
-    y: 66,
+    y: 96,
     w: 360,
     h: 40,
     text: '免費遊戲',
@@ -1114,18 +1118,18 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
     bold: true,
     sortingOrder: 500,
   });
-  // 次數數字獨立節點：邏輯 45＝內文 15 的 3 倍，亮白配暖金外暈（動態讀該次次數）
+  // 次數數字獨立節點在上（邏輯 45＝內文 15 的 3 倍，亮白配暖金外暈），「次免費旋轉」在下，整組對齊中軸
   const countNumber = createLabelNode(b, card, {
     name: 'CountNumber',
-    x: -60,
-    y: 8,
-    w: 120,
+    x: 0,
+    y: 40,
+    w: 140,
     h: 56,
     text: '0',
     fontSize: 45,
     lineHeight: 52,
     color: '#F4F7FF',
-    align: 'right',
+    align: 'center',
     bold: true,
     outline: true,
     outlineColor: '#DEB969',
@@ -1134,21 +1138,21 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
   });
   createLabelNode(b, card, {
     name: 'CountSuffix',
-    x: 18,
-    y: 5,
-    w: 150,
-    h: 30,
+    x: 0,
+    y: -7,
+    w: 170,
+    h: 22,
     text: '次免費旋轉',
     fontSize: 15,
     lineHeight: 20,
     color: '#F4F7FF',
-    align: 'left',
+    align: 'center',
     sortingOrder: 500,
   });
   createLabelNode(b, card, {
     name: 'RuleText',
     x: 0,
-    y: -46,
+    y: -38,
     w: 440,
     h: 24,
     text: '收集星幣升倍率（上限 ×10）',
@@ -1159,12 +1163,12 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
     sortingOrder: 500,
   });
 
-  const payoutPill = b.createNode(card, { name: 'PayoutPill', x: 0, y: -90, w: 260, h: 44, active: false });
+  const payoutPill = b.createNode(card, { name: 'PayoutPill', x: 0, y: -80, w: 300, h: 44, active: false });
   createSpriteNode(b, payoutPill, {
     name: 'Bg',
     x: 0,
     y: 0,
-    w: 260,
+    w: 300,
     h: 44,
     frame: 'fg_capsule',
     sliced: true,
@@ -1174,7 +1178,7 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
     name: 'Label',
     x: 0,
     y: 0,
-    w: 230,
+    w: 270,
     h: 30,
     text: '觸發派彩 +0',
     fontSize: 20,
@@ -1185,12 +1189,12 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
     sortingOrder: 500,
   });
 
-  const hintPill = b.createNode(card, { name: 'HintPill', x: 0, y: -128, w: 320, h: 36 });
+  const hintPill = b.createNode(card, { name: 'HintPill', x: 0, y: -128, w: 300, h: 36 });
   createSpriteNode(b, hintPill, {
     name: 'Bg',
     x: 0,
     y: 0,
-    w: 320,
+    w: 300,
     h: 36,
     frame: 'fg_capsule',
     sliced: true,
@@ -1200,7 +1204,7 @@ function buildFreeGameIntroContent(b, rootId, bx, by) {
     name: 'Label',
     x: 0,
     y: 0,
-    w: 290,
+    w: 270,
     h: 24,
     text: '點擊畫面／空白鍵開始',
     fontSize: 15,

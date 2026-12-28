@@ -183,6 +183,8 @@ test('報獎隱藏本局贏分：退場原樣恢復（原本隱藏就維持隱�
 
 test('層級：宣告卡 > SCATTER > 暗角；掃光／星塵／金點最上層；星軌在 SCATTER 與卡片之間', () => {
   assert.ok(FREE_GAME_LAYERS.card > FREE_GAME_LAYERS.scatter);
+  assert.ok(FREE_GAME_LAYERS.scatter > FREE_GAME_LAYERS.scatterGlow);
+  assert.ok(FREE_GAME_LAYERS.scatterGlow > FREE_GAME_LAYERS.dim);
   assert.ok(FREE_GAME_LAYERS.scatter > FREE_GAME_LAYERS.dim);
   assert.ok(FREE_GAME_LAYERS.trail > FREE_GAME_LAYERS.scatter);
   assert.ok(FREE_GAME_LAYERS.disc > FREE_GAME_LAYERS.trail);
@@ -193,9 +195,11 @@ test('層級：宣告卡 > SCATTER > 暗角；掃光／星塵／金點最上層�
   assert.ok(FREE_GAME_LAYERS.skipButton > FREE_GAME_LAYERS.dim);
 });
 
-test('星軌動態生成：3/4/5 顆 SCATTER 各一條，中央格不生成避免蓋卡片', () => {
+test('星軌動態生成：3/4/5 顆 SCATTER 各一條，由卡片外緣畫到 SCATTER；卡片內與中央格不畫線', () => {
   const pitch = 158;
   const cols = 5;
+  const halfW = 280;
+  const halfH = 190;
   const sets: [number, number][][] = [
     [
       [0, 0],
@@ -217,18 +221,33 @@ test('星軌動態生成：3/4/5 顆 SCATTER 各一條，中央格不生成避�
     ],
   ];
   sets.forEach((cells, i) => {
-    const trails = buildFreeGameTrails(cells, pitch, cols);
-    assert.equal(trails.length, i + 3, `${i + 3} 顆 SCATTER 動態生成 ${i + 3} 條星軌條目`);
-    const visible = trails.filter((tr) => tr.visible);
-    assert.equal(visible.length, i + 2, '中央格不畫線（不蓋卡片）');
-    for (const tr of visible) {
-      assert.ok(tr.length > 0);
-      // 星軌終點不得進入中央格核心（中央格不畫線，其餘由卡片層壓在上方）
+    const trails = buildFreeGameTrails(cells, pitch, cols, halfW, halfH);
+    assert.equal(trails.length, i + 3, `${i + 3} 顆 SCATTER 對應 ${i + 3} 條星軌條目`);
+    let visibleCount = 0;
+    cells.forEach(([col, row], idx) => {
+      const cx = (col - (cols - 1) / 2) * pitch;
+      const cy = (1 - row) * pitch;
+      const dist = Math.hypot(cx, cy);
+      const outsideCard = Math.abs(cx) > halfW || Math.abs(cy) > halfH;
+      const tr = trails[idx];
+      if (!outsideCard) {
+        assert.equal(tr.visible, false, '卡片內的命中格不畫線');
+        assert.equal(tr.length, 0);
+        return;
+      }
+      visibleCount += 1;
+      assert.equal(tr.visible, true);
+      assert.ok(tr.length >= 16);
+      // 起點貼在卡片外緣（略壓 4px），終點到 SCATTER 中心（卡片外緣到 SCATTER 段清楚可見）
+      const boundaryRatio = Math.max(Math.abs(tr.x) / halfW, Math.abs(tr.y) / halfH);
+      assert.ok(boundaryRatio > 0.9 && boundaryRatio <= 1, '星軌起點在卡片外緣（不在卡片內）');
       const rad = (tr.angleDeg * Math.PI) / 180;
       const endX = tr.x + Math.cos(rad) * tr.length;
       const endY = tr.y + Math.sin(rad) * tr.length;
-      assert.ok(Math.hypot(endX, endY) >= 69, '星軌不可伸入中央格');
-    }
+      assert.ok(Math.abs(endX - cx) < 0.01 && Math.abs(endY - cy) < 0.01, '星軌終點連到 SCATTER 中心');
+      assert.ok(tr.length > 0 && tr.length < dist, '星軌長度不超過卡片外緣到 SCATTER 的距離');
+    });
+    assert.ok(visibleCount >= 1, '至少邊緣命中格要畫出可見星軌');
   });
   const centerOnly = buildFreeGameTrails([[2, 1]], pitch, cols);
   assert.equal(centerOnly.length, 1);

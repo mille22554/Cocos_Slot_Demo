@@ -688,13 +688,13 @@ if (sceneDoc) {
     // 免費遊戲報獎畫面（初始隱藏；靜態版面以盤面框中央 -142,17 對齊，執行時再由 reelView 動態換算）
     expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro'], { w: 1280, h: 720, x: 0, y: 0, active: false });
     expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Dim'], { w: 1280, h: 720, x: 0, y: 0 });
-    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card'], { w: 560, h: 300, x: -142, y: 17 });
-    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'Bg'], { w: 560, h: 300, x: 0, y: 0 });
-    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'Border'], { w: 560, h: 300, x: 0, y: 0 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card'], { w: 560, h: 380, x: -142, y: 17 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'Bg'], { w: 560, h: 380, x: 0, y: 0 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'Border'], { w: 560, h: 380, x: 0, y: 0 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'LeftLine'], { w: 110, h: 8, x: -340, y: 0 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'RightLine'], { w: 110, h: 8, x: 340, y: 0 });
-    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'PayoutPill'], { w: 260, h: 44, x: 0, y: -90, active: false });
-    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'HintPill'], { w: 320, h: 36, x: 0, y: -128 });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'PayoutPill'], { w: 300, h: 44, x: 0, y: -80, active: false });
+    expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'Card', 'HintPill'], { w: 300, h: 36, x: 0, y: -128 });
     expectNode(sceneDoc, 1, label, ['Canvas', 'FreeGameIntro', 'RetriggerBanner'], { w: 420, h: 64, x: -142, y: 17, active: false });
   }
 }
@@ -792,6 +792,7 @@ const SCHEMAS = {
   },
   SymbolView: {
     componentRefs: { icon: 'cc.Sprite', amountLabel: 'cc.Label', specialLabel: 'cc.Label' },
+    spriteFrameRefs: { rewardGlowFrame: 'fx_particle_cyan' },
   },
   TopBar: {
     labelRefs: ['balanceLabel', 'betLabel', 'winLabel'],
@@ -1200,13 +1201,283 @@ const SCENE_EXTRA_LABEL_SPECS = {
   'BannerOverlay/Hint': labelSpec(15, 20, 800, 30, false),
   'FreeGameIntro/Card/Eyebrow': labelSpec(13, 16, 360, 18, false),
   'FreeGameIntro/Card/Title': labelSpec(30, 36, 360, 40, true),
-  'FreeGameIntro/Card/CountNumber': labelSpec(45, 52, 120, 56, true),
-  'FreeGameIntro/Card/CountSuffix': labelSpec(15, 20, 150, 30, false),
+  'FreeGameIntro/Card/CountNumber': labelSpec(45, 52, 140, 56, true),
+  'FreeGameIntro/Card/CountSuffix': labelSpec(15, 20, 170, 22, false),
   'FreeGameIntro/Card/RuleText': labelSpec(15, 20, 440, 24, false),
-  'FreeGameIntro/Card/PayoutPill/Label': labelSpec(20, 24, 230, 30, true),
-  'FreeGameIntro/Card/HintPill/Label': labelSpec(15, 20, 290, 24, false),
+  'FreeGameIntro/Card/PayoutPill/Label': labelSpec(20, 24, 270, 30, true),
+  'FreeGameIntro/Card/HintPill/Label': labelSpec(15, 20, 270, 24, false),
   'FreeGameIntro/RetriggerBanner/Label': labelSpec(24, 30, 380, 36, true),
 };
+
+// ── 免費遊戲報獎卡版面幾何驗證（節點框套 scale/anchor、字寬估算、列不重疊）──
+// 字寬估算規則：CJK／全形標點＝1em；ASCII 英數＝0.56em；空格與逗號／句點＝0.3em；+／-＝0.6em；其他＝0.5em
+function estimateTextWidth(text, fontSize) {
+  let width = 0;
+  for (const ch of text) {
+    if (/[\u2E80-\u9FFF\uFF00-\uFFEF\u3000-\u303F]/.test(ch)) {
+      width += fontSize;
+    } else if (/[0-9A-Za-z]/.test(ch)) {
+      width += fontSize * 0.56;
+    } else if (ch === ' ' || ch === ',' || ch === '.') {
+      width += fontSize * 0.3;
+    } else if (ch === '+' || ch === '-') {
+      width += fontSize * 0.6;
+    } else {
+      width += fontSize * 0.5;
+    }
+  }
+  return width;
+}
+
+if (sceneDoc) {
+  const canvasId = findChildByName(sceneDoc, 1, 'Canvas');
+  const fgRootId = canvasId !== null ? getPath(sceneDoc, canvasId, ['FreeGameIntro']) : null;
+  const cardId = fgRootId !== null ? getPath(sceneDoc, fgRootId, ['Card']) : null;
+  if (cardId !== null) {
+    const cardRect = nodeVisualRect(sceneDoc, cardId);
+    const tag = '報獎卡版面';
+    check(
+      cardRect.w === 560 && cardRect.h === 380,
+      `${tag}: 卡片需為 560×380（實際 ${cardRect.w}×${cardRect.h}）`,
+    );
+    // 9-slice 不變形：Bg／Border 為 SLICED + CUSTOM，卡片尺寸大於 2×border（32）留出可拉伸中段
+    for (const [name, frameName] of [
+      ['Bg', 'fg_card_bg'],
+      ['Border', 'fg_card_border'],
+    ]) {
+      const id = getPath(sceneDoc, cardId, [name]);
+      const comp = id !== null ? sceneDoc[componentOfType(sceneDoc, id, 'cc.Sprite')] : null;
+      const border = EXPECTED_BORDERS[frameName];
+      check(
+        !!comp && comp._type === 1 && comp._sizeMode === 0 && cardRect.w > border * 2 && cardRect.h > border * 2,
+        `${tag}: ${name}（${frameName}）需 SLICED／CUSTOM 9-slice 且加高後尺寸大於 2×border=${border * 2}（不變形）`,
+      );
+    }
+    // 內區：扣除金邊與飾角（card 邊內縮 40）→ ±240×±150
+    const INNER_INSET = 40;
+    const innerHalfW = cardRect.w / 2 - INNER_INSET;
+    const innerHalfH = cardRect.h / 2 - INNER_INSET;
+    check(
+      innerHalfW === 240 && innerHalfH === 150,
+      `${tag}: 卡內緣矩形需為 ±240×±150（實際 ±${innerHalfW}×±${innerHalfH}）`,
+    );
+    // 飾角不得與內區重疊（飾角在卡內縮 18、36×36；其內邊界距內區還留 4px）
+    for (const [name, sx, sy] of [
+      ['CornerTL', -1, 1],
+      ['CornerTR', 1, 1],
+      ['CornerBL', -1, -1],
+      ['CornerBR', 1, -1],
+    ]) {
+      const id = getPath(sceneDoc, cardId, [name]);
+      const rect = id !== null ? nodeVisualRect(sceneDoc, id) : null;
+      if (!rect) {
+        check(false, `${tag}: 缺少飾角 ${name}`);
+        continue;
+      }
+      const innerEdgeX = sx > 0 ? rect.left : -rect.right;
+      const innerEdgeY = sy > 0 ? rect.bottom : -rect.top;
+      check(
+        innerEdgeX > innerHalfW && innerEdgeY > innerHalfH,
+        `${tag}: 飾角 ${name} 不得侵入內區（飾角內緣 ${innerEdgeX.toFixed(1)}×${innerEdgeY.toFixed(1)}，內區 ${innerHalfW}×${innerHalfH}）`,
+      );
+    }
+    const rowNames = ['Eyebrow', 'Title', 'CountNumber', 'CountSuffix', 'RuleText', 'PayoutPill', 'HintPill'];
+    const rows = rowNames.map((name) => {
+      const id = getPath(sceneDoc, cardId, [name]);
+      return { name, id, rect: id !== null ? nodeVisualRect(sceneDoc, id) : null };
+    });
+    for (const row of rows) {
+      if (!row.rect) {
+        check(false, `${tag}: 缺少垂直列 ${row.name}`);
+        continue;
+      }
+      const r = row.rect;
+      check(
+        r.left >= -innerHalfW - 0.01 && r.right <= innerHalfW + 0.01 && r.bottom >= -innerHalfH - 0.01 && r.top <= innerHalfH + 0.01,
+        `${tag}: ${row.name} 超出卡內緣矩形 ±${innerHalfW}×±${innerHalfH}（實際 x[${r.left.toFixed(1)},${r.right.toFixed(1)}] y[${r.bottom.toFixed(1)},${r.top.toFixed(1)}]）`,
+      );
+      const centerX = (r.left + r.right) / 2;
+      check(
+        Math.abs(centerX) <= 2,
+        `${tag}: ${row.name} 水平置中偏差需 ≤2（實際中心 x=${centerX.toFixed(2)}）`,
+      );
+    }
+    if (rows.every((row) => row.rect)) {
+      // 相鄰逐對與任兩列皆不可垂直重疊（順序：FREE GAMES→免費遊戲→數字→次免費旋轉→收集星幣升倍率→兩膠囊）
+      for (let i = 0; i < rows.length; i += 1) {
+        for (let j = i + 1; j < rows.length; j += 1) {
+          check(
+            rows[i].rect.bottom >= rows[j].rect.top - 0.001,
+            `${tag}: 垂直列重疊 ${rows[i].name}（bottom ${rows[i].rect.bottom.toFixed(1)}）與 ${rows[j].name}（top ${rows[j].rect.top.toFixed(1)}）`,
+          );
+        }
+      }
+      const numRow = rows.find((r) => r.name === 'CountNumber').rect;
+      const suffixRow = rows.find((r) => r.name === 'CountSuffix').rect;
+      check(
+        numRow.top > suffixRow.top && numRow.bottom > suffixRow.bottom,
+        `${tag}: 次數數字需在「次免費旋轉」上方`,
+      );
+      const groupCenter = ((numRow.left + numRow.right) / 2 + (suffixRow.left + suffixRow.right) / 2) / 2;
+      check(Math.abs(groupCenter) <= 2, `${tag}: 次數組需對齊卡片水平中軸（整組中心 x=${groupCenter.toFixed(2)}）`);
+      const hintRow = rows[rows.length - 1].rect;
+      const bottomMargin = hintRow.bottom + innerHalfH;
+      check(
+        bottomMargin >= 4 - 0.001,
+        `${tag}: 兩膠囊下方需留白（下緣距內區底 ${bottomMargin.toFixed(1)}px，需 ≥4）`,
+      );
+      // 派彩膠囊隱藏時下方版面正常：HintPill 不依附 PayoutPill，仍位於內區且下緣留白
+      const hintId = getPath(sceneDoc, cardId, ['HintPill']);
+      const payoutId = getPath(sceneDoc, cardId, ['PayoutPill']);
+      const hintParentId = hintId !== null ? sceneDoc[hintId]._parent.__id__ : null;
+      const payoutParentId = payoutId !== null ? sceneDoc[payoutId]._parent.__id__ : null;
+      check(
+        hintParentId === cardId && payoutParentId === cardId && hintId !== payoutId,
+        `${tag}: HintPill 需獨立於 PayoutPill（派彩隱藏時下方版面不變）`,
+      );
+      check(sceneDoc[payoutId]._active === false, `${tag}: PayoutPill 預設需隱藏`);
+    }
+    // 字寬估算：次數（12／15）與長派彩字串不可溢出
+    const labelInfo = (path) => {
+      const id = getPath(sceneDoc, cardId, path);
+      const comp = id !== null ? sceneDoc[componentOfType(sceneDoc, id, 'cc.Label')] : null;
+      return { comp, rect: id !== null ? nodeVisualRect(sceneDoc, id) : null };
+    };
+    const numberInfo = labelInfo(['CountNumber']);
+    if (numberInfo.comp && numberInfo.rect) {
+      const logicalFont = numberInfo.comp._fontSize / 2;
+      for (const sample of ['12', '15']) {
+        const est = estimateTextWidth(sample, logicalFont);
+        check(
+          est <= numberInfo.rect.w + 0.001,
+          `${tag}: 次數「${sample}」估算寬 ${est.toFixed(1)} 超出數字框可視寬 ${numberInfo.rect.w}（字級 ${logicalFont}）`,
+        );
+      }
+      const groupInner = Math.max(
+        Math.abs(numberInfo.rect.left),
+        Math.abs(numberInfo.rect.right),
+      );
+      check(groupInner <= innerHalfW, `${tag}: 數字框需在卡內緣矩形內`);
+    }
+    const suffixInfo = labelInfo(['CountSuffix']);
+    if (suffixInfo.comp && suffixInfo.rect) {
+      const est = estimateTextWidth(suffixInfo.comp._string, suffixInfo.comp._fontSize / 2);
+      check(
+        est <= suffixInfo.rect.w + 0.001,
+        `${tag}: 「${suffixInfo.comp._string}」估算寬 ${est.toFixed(1)} 超出可視寬 ${suffixInfo.rect.w}`,
+      );
+    }
+    const payoutLabelInfo = labelInfo(['PayoutPill', 'Label']);
+    const payoutPillRect = rows.find((r) => r.name === 'PayoutPill').rect;
+    if (payoutLabelInfo.comp && payoutLabelInfo.rect && payoutPillRect) {
+      const sample = '觸發派彩 +100,000';
+      const est = estimateTextWidth(sample, payoutLabelInfo.comp._fontSize / 2);
+      check(
+        est <= payoutLabelInfo.rect.w + 0.001,
+        `${tag}: 派彩「${sample}」估算寬 ${est.toFixed(1)} 超出 Label 可視寬 ${payoutLabelInfo.rect.w}`,
+      );
+      // Label 的框相對 PayoutPill；以 label 局部框比對膠囊尺寸（含 scale/anchor）
+      const l = payoutLabelInfo.rect;
+      check(
+        l.left >= -payoutPillRect.w / 2 && l.right <= payoutPillRect.w / 2 && l.bottom >= -payoutPillRect.h / 2 && l.top <= payoutPillRect.h / 2,
+        `${tag}: 派彩 Label 需在膠囊內（label ${l.left.toFixed(1)}..${l.right.toFixed(1)}、pill ±${payoutPillRect.w / 2}）`,
+      );
+      check(
+        Math.abs((l.left + l.right) / 2) <= 2,
+        `${tag}: 派彩 Label 需水平置中（中心 x=${((l.left + l.right) / 2).toFixed(2)}）`,
+      );
+      check(
+        est <= payoutPillRect.w - 20 + 0.001,
+        `${tag}: 長派彩字串估算寬 ${est.toFixed(1)} 需在膠囊 ${payoutPillRect.w} 內且留邊距 20`,
+      );
+    }
+    const hintLabelInfo = labelInfo(['HintPill', 'Label']);
+    const hintPillRect = rows.find((r) => r.name === 'HintPill').rect;
+    if (hintLabelInfo.comp && hintLabelInfo.rect && hintPillRect) {
+      const est = estimateTextWidth(hintLabelInfo.comp._string, hintLabelInfo.comp._fontSize / 2);
+      check(
+        est <= hintLabelInfo.rect.w + 0.001 && est <= hintPillRect.w - 20 + 0.001,
+        `${tag}: 提示文字「${hintLabelInfo.comp._string}」估算寬 ${est.toFixed(1)} 需在膠囊內`,
+      );
+      const l = hintLabelInfo.rect;
+      check(
+        l.left >= -hintPillRect.w / 2 && l.right <= hintPillRect.w / 2 && Math.abs((l.left + l.right) / 2) <= 2,
+        `${tag}: 提示 Label 需水平置中且不超出膠囊`,
+      );
+    }
+    // 卡片上下不超出盤面金框
+    const frameId = canvasId !== null ? getPath(sceneDoc, canvasId, ['ReelFrame']) : null;
+    const frameRect = frameId !== null ? nodeVisualRect(sceneDoc, frameId) : null;
+    if (frameRect) {
+      check(
+        cardRect.top <= frameRect.top && cardRect.bottom >= frameRect.bottom && cardRect.left >= frameRect.left && cardRect.right <= frameRect.right,
+        `${tag}: 卡片不得超出盤面金框（card y[${cardRect.bottom},${cardRect.top}] x[${cardRect.left},${cardRect.right}]，frame y[${frameRect.bottom},${frameRect.top}] x[${frameRect.left},${frameRect.right}]）`,
+      );
+    }
+    // 金線垂直置中、不侵右側面板
+    const sidebarId = canvasId !== null ? getPath(sceneDoc, canvasId, ['Sidebar']) : null;
+    const panelId = sidebarId !== null ? getPath(sceneDoc, sidebarId, ['FreeGamePanel']) : null;
+    const panelLocalRect = panelId !== null ? nodeVisualRect(sceneDoc, panelId) : null;
+    const sidebarNode = sidebarId !== null ? sceneDoc[sidebarId] : null;
+    const panelLeft = panelLocalRect && sidebarNode ? sidebarNode._lpos.x + panelLocalRect.left : null;
+    const cardNode = sceneDoc[cardId];
+    for (const name of ['LeftLine', 'RightLine']) {
+      const id = getPath(sceneDoc, cardId, [name]);
+      const rect = id !== null ? nodeVisualRect(sceneDoc, id) : null;
+      if (!rect) {
+        check(false, `${tag}: 缺少金線 ${name}`);
+        continue;
+      }
+      const lineCenterY = (rect.top + rect.bottom) / 2;
+      check(
+        Math.abs(lineCenterY) <= 0.01,
+        `${tag}: ${name} 需垂直置中對齊卡片中心（local y=${lineCenterY}）`,
+      );
+      const canvasLeft = cardNode._lpos.x + rect.left;
+      const canvasRight = cardNode._lpos.x + rect.right;
+      check(
+        canvasLeft >= frameRect.left && canvasRight <= frameRect.right,
+        `${tag}: ${name} 不得超出盤面框寬（x ${canvasLeft.toFixed(1)}..${canvasRight.toFixed(1)}，frame ±${frameRect.w / 2}）`,
+      );
+      if (name === 'RightLine') {
+        if (panelLeft !== null) {
+          check(
+            canvasRight <= panelLeft,
+            `${tag}: RightLine 不得侵入右側面板（右緣 ${canvasRight.toFixed(1)}，面板左緣 ${panelLeft.toFixed(1)}）`,
+          );
+        }
+        // 垂直置中：金線中心 y 與卡片中心 y 相同（local y=0 加卡片 y）
+        const lineCanvasCenterY = cardNode._lpos.y + lineCenterY;
+        check(
+          Math.abs(lineCanvasCenterY - cardNode._lpos.y) <= 0.01 &&
+            Math.abs(lineCanvasCenterY - frameRect.bottom - frameRect.h / 2) <= 0.01,
+          `${tag}: 金線垂直中心需與卡片中心一致`,
+        );
+      }
+    }
+    // 星盤對齊卡片中心
+    const discId = fgRootId !== null ? getPath(sceneDoc, fgRootId, ['StarDisc']) : null;
+    if (discId !== null) {
+      const discNode = sceneDoc[discId];
+      check(
+        discNode._lpos.x === cardNode._lpos.x && discNode._lpos.y === cardNode._lpos.y,
+        `${tag}: 星盤需對齊卡片中心（disc ${discNode._lpos.x},${discNode._lpos.y} vs card ${cardNode._lpos.x},${cardNode._lpos.y}）`,
+      );
+    }
+    // 再觸發橫幅獨立於卡片／派彩膠囊、對齊盤面中央
+    const retriggerId = fgRootId !== null ? getPath(sceneDoc, fgRootId, ['RetriggerBanner']) : null;
+    if (retriggerId !== null) {
+      const retriggerNode = sceneDoc[retriggerId];
+      const retriggerParent = retriggerNode._parent ? retriggerNode._parent.__id__ : null;
+      check(
+        retriggerParent === fgRootId &&
+          retriggerNode._lpos.x === cardNode._lpos.x &&
+          retriggerNode._lpos.y === cardNode._lpos.y,
+        `${tag}: 再觸發橫幅需獨立於卡片／派彩膠囊並對齊盤面中央`,
+      );
+    }
+  }
+}
 
 function collectPaths(doc, nodeId, base, map) {
   map.set(nodeId, base);
@@ -1852,13 +2123,15 @@ check(
   };
   check(
     layerNum('card') > layerNum('scatter') &&
+      layerNum('scatter') > layerNum('scatterGlow') &&
+      layerNum('scatterGlow') > layerNum('dim') &&
       layerNum('scatter') > layerNum('dim') &&
       layerNum('trail') > layerNum('scatter') &&
       layerNum('disc') > layerNum('trail') &&
       layerNum('card') > layerNum('disc') &&
       layerNum('goldDot') > layerNum('card') &&
       layerNum('skipButton') > layerNum('dim'),
-    '報獎層級需為 盤面/一般符號 → 暗角 → 高亮SCATTER → 星軌 → 星盤 → 宣告卡 → 掃光/星塵/金點（最上層）',
+    '報獎層級需為 盤面/一般符號 → 暗角 → 高亮SCATTER（含外暈）→ 星軌 → 星盤 → 宣告卡 → 掃光/星塵/金點（最上層）',
   );
 }
 check(
@@ -1984,6 +2257,31 @@ check(
     fgIntroSrc.includes('convertToNodeSpaceAR(labelNode.worldPosition)'),
   '金點需飛向右側剩餘次數格（座標由節點動態計算）並觸發暖金脈衝',
 );
+// 版面／亮度調整：底板 alpha 0.95、命中 SCATTER 統一外暈（複用 fx_particle_cyan）、星軌透明度微調
+{
+  const genAssetsSrc = readFileSync(join(ROOT, 'tools', 'generate-assets.mjs'), 'utf8');
+  check(
+    genAssetsSrc.includes("hex('#0C1838', 0.95)"),
+    '報獎底板不透明度需調高至 0.95（壓住中央 SCATTER 干擾、仍保留些微星盤層次）',
+  );
+  check(
+    symbolViewSrcForFg.includes('rewardGlowFrame') &&
+      symbolViewSrcForFg.includes('RewardGlow') &&
+      symbolViewSrcForFg.includes('FREE_GAME_LAYERS.scatterGlow') &&
+      symbolViewSrcForFg.includes("spriteFrame = this.rewardGlowFrame"),
+    '命中 SCATTER 需統一加上外暈子節點（複用既有光暈 PNG framefield rewardGlowFrame，層級高於暗角低於 SCATTER 圖示）',
+  );
+  check(
+    fgIntroSrc.includes('TRAIL_ALPHA = 1') && fgIntroSrc.includes('alpha * TRAIL_ALPHA'),
+    '星軌透明度需微調為 TRAIL_ALPHA（清楚可見卡片外緣到 SCATTER 段）',
+  );
+  check(
+    fgCommonSrc.includes('FG_CARD_HALF_W = 280') &&
+      fgCommonSrc.includes('FG_CARD_HALF_H = 190') &&
+      fgCommonSrc.includes('cardEdge'),
+    '星軌需由宣告卡外緣（280×190）畫到各 SCATTER，卡片內命中格不畫線',
+  );
+}
 check(
   existsSync(join(ROOT, 'tests', 'freeGameIntro.test.ts')) &&
     readFileSync(join(ROOT, 'package.json'), 'utf8').includes('tests/freeGameIntro.test.ts'),
