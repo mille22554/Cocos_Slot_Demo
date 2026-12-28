@@ -1771,6 +1771,52 @@ if (sceneDoc) {
   const reelSrc = readFileSync(join(ASSETS, 'scripts', 'slot53', 'ReelView.ts'), 'utf8');
   check(reelSrc.includes("new Node('Effects')"), 'ReelView 需建立獨立 Effects 特效層');
   check(!/container\.addChild\([^)]*(highlight|anticipation|Fx)/i.test(reelSrc), 'ReelView 期待光效不可加進 Mask 容器');
+  // 單一盤面 Mask（BoardMask）：移除 5 欄各自 Mask，欄位搬入同一子樹、Effects 留在 Mask 外
+  check(
+    (reelSrc.match(/addComponent\(Mask\)/g) || []).length === 1 &&
+      reelSrc.includes("new Node('BoardMask')") &&
+      reelSrc.includes('boardMask.type = Mask.Type.GRAPHICS_RECT') &&
+      reelSrc.includes('boardMaskUi.setContentSize(reelGridWidth(), reelGridHeight())') &&
+      reelSrc.includes('boardMaskUi.setAnchorPoint(0.5, 0.5)') &&
+      reelSrc.includes('boardMaskNode.setPosition(0, 0, 0)') &&
+      reelSrc.includes('boardMaskNode.addChild(container)') &&
+      !/container\.addComponent\(Mask\)/.test(reelSrc),
+    'ReelView 需改為單一盤面 BoardMask（GRAPHICS_RECT、782×466、中心對齊盤面內緣），5 欄搬入其子樹且無欄 Mask 殘留',
+  );
+  check(
+    reelSrc.includes('container.setPosition((col - (BOARD_COLUMNS - 1) / 2) * pitch, 0, 0)') &&
+      !/root\.addChild\(container\)/.test(reelSrc) &&
+      reelSrc.includes('root.addChild(effects)') &&
+      !/boardMaskNode\.addChild\(effects\)/.test(reelSrc),
+    '5 欄搬入 BoardMask 子樹維持原世界座標公式；Effects 特效層需留在 Mask 外',
+  );
+  check(
+    reelSrc.includes('boardMaskSorting.sortingLayer = 0') &&
+      reelSrc.includes('boardMaskSorting.sortingOrder = 190') &&
+      reelSrc.includes('containerSorting.sortingLayer = 0') &&
+      reelSrc.includes('containerSorting.sortingOrder = 190'),
+    'BoardMask 沿用原 Mask sortingOrder 190 與 layer 0，欄容器排序維持不變',
+  );
+  {
+    let staticMaskComponents = 0;
+    for (const [file, doc] of Object.entries(docs)) {
+      if (!doc) {
+        continue;
+      }
+      for (const obj of doc) {
+        if (obj && obj.__type__ === 'cc.Mask') {
+          staticMaskComponents += 1;
+        }
+      }
+    }
+    check(staticMaskComponents === 0, '場景／prefab 不應殘留靜態欄 Mask（BoardMask 由 ReelView 執行時建立）');
+    const appSrcMask = readFileSync(join(ASSETS, 'scripts', 'slot53', 'Slot53App.ts'), 'utf8');
+    check(
+      appSrcMask.includes('canvasUi.convertToNodeSpaceAR(fromNode.worldPosition)') &&
+        appSrcMask.includes('this.node.addChild(coin)'),
+      '星幣飛行起點需以符號節點世界座標換算，且 FlyCoin 留在 Canvas 外層（不在 BoardMask 子樹）',
+    );
+  }
   check(!reelSrc.includes('highlightFrame') && !reelSrc.includes('Highlight_'), '中獎高亮改無框呈現，ReelView 不應再建立 highlightFrame 矩形框');
   check(reelSrc.includes('presentWinningCells') && reelSrc.includes('setDimmed(!on)'), 'ReelView 需以中獎符號原亮度脈動＋其餘符號壓暗呈現');
   check(

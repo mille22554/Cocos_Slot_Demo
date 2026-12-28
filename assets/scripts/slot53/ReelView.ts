@@ -1,5 +1,5 @@
 // 轉輪區：每欄一條符號帶（Symbol prefab 物件池），向下滾動、依序停輪、小幅回彈
-// Mask 只裁切轉動中的輪帶；期待能量通道所有光效以 PNG Sprite 放在 Mask 外的 Effects 特效層
+// 單一盤面 Mask（BoardMask）只裁切轉動中的輪帶；期待能量通道所有光效以 PNG Sprite 放在 Mask 外的 Effects 特效層
 import {
   _decorator,
   Color,
@@ -34,7 +34,7 @@ const STRIP_LENGTH = 8; // 3 可見列 + 上下緩衝，物件池重用
 const OFFSCREEN_LIMIT = reelGridHeight() / 2 + REEL_CELL_SIZE / 2; // 308：格子中心超出即完全在可視區外
 const STOP_EXTRA_TURNS = 4; // 正常停輪前至少再轉 4 格，確保最終符號在可視區上方（delta > 3*pitch）
 
-// ── Scatter 能量通道（PNG Sprite 分層，收在盤面內緣、不被單欄 Mask 裁切）──
+// ── Scatter 能量通道（PNG Sprite 分層，收在盤面內緣、不被盤面 Mask 裁切）──
 const FX_GRID_HALF_W = reelGridWidth() / 2; // 391
 const FX_GRID_HALF_H = reelGridHeight() / 2; // 233
 const FX_CHANNEL_HALF_W = 66; // 光幕半寬（總寬 132 < 欄寬 150）
@@ -186,6 +186,21 @@ export class ReelView extends Component {
     const nextColumns: ColumnState[] = [];
     const nextRowViews: SymbolView[][] = [];
 
+    // 單一盤面 Mask（BoardMask）：貼準盤面內緣 782×466；5 欄搬入其子樹，BoardMask 位於 (0,0)
+    // 維持各欄局部座標公式不變（世界座標不變，星幣飛行起點亦不受影響）；Effects 留在 Mask 外
+    const boardMaskNode = new Node('BoardMask');
+    boardMaskNode.layer = Layers.Enum.UI_2D;
+    const boardMaskUi = boardMaskNode.addComponent(UITransform);
+    boardMaskUi.setContentSize(reelGridWidth(), reelGridHeight());
+    boardMaskUi.setAnchorPoint(0.5, 0.5);
+    boardMaskNode.setPosition(0, 0, 0);
+    root.addChild(boardMaskNode);
+    const boardMask = boardMaskNode.addComponent(Mask);
+    boardMask.type = Mask.Type.GRAPHICS_RECT;
+    const boardMaskSorting = boardMaskNode.addComponent(Sorting2D);
+    boardMaskSorting.sortingLayer = 0;
+    boardMaskSorting.sortingOrder = 190;
+
     for (let col = 0; col < BOARD_COLUMNS; col += 1) {
       const container = new Node(`Column_${col}`);
       container.layer = Layers.Enum.UI_2D;
@@ -193,9 +208,7 @@ export class ReelView extends Component {
       ui.setContentSize(REEL_CELL_SIZE, reelGridHeight());
       ui.setAnchorPoint(0.5, 0.5);
       container.setPosition((col - (BOARD_COLUMNS - 1) / 2) * pitch, 0, 0);
-      root.addChild(container);
-      const mask = container.addComponent(Mask);
-      mask.type = Mask.Type.GRAPHICS_RECT;
+      boardMaskNode.addChild(container);
       const containerSorting = container.addComponent(Sorting2D);
       containerSorting.sortingLayer = 0;
       containerSorting.sortingOrder = 190;
