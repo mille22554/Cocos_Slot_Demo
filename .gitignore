@@ -16,6 +16,10 @@ node_modules/
 # 參考 sample（只讀，不進版控、不抄襲內容）
 sample/
 
+# 編輯器本機暫存與符號素材來源壓縮檔（不進版控）
+.creator/
+slot53-symbols-gameicons.zip
+
 #//////////////////////////
 # VSCode
 #//////////////////////////

@@ -1,7 +1,8 @@
 # 素材來源與授權清單（assets/textures/slot53）
 
 - **UI PNG（`ui/`）**：本專案原創、由 `tools/generate-assets.mjs` 程式自製（扁平單色風），可重跑重新產生 `ui/`；不覆寫 `symbols/`。
-- **符號圖示（`symbols/`，11 張）**：外部素材，來自 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **Creative Commons Attribution 3.0 Unported（CC BY 3.0）**（https://creativecommons.org/licenses/by/3.0/）；已替換為素材包版本，`tools/generate-assets.mjs` 不產生也不覆蓋 `symbols/`。
+- **符號圖示（`symbols/`，11 張）**：外部素材，來自 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **Creative Commons Attribution 3.0 Unported（CC BY 3.0）**（https://creativecommons.org/licenses/by/3.0/）；以素材包 `slot53-symbols-gameicons.zip` 原檔替換（本機來源檔、未進版控；內含 11 張 256×256 RGBA PNG，與 repo 內 11 張 PNG 的 SHA-256 逐一相符，**本專案未修改像素**）；素材包未附個別圖示頁面網址或版本號。`tools/generate-assets.mjs` 不產生也不覆蓋 `symbols/`。
+- **程序化音效**：無音檔（`assets/` 下沒有音訊檔）；所有音效由程式即時合成（WebAudio oscillator＋gain envelope），本專案自製，無第三方素材。
 - **字型**：Noto Sans TC，SIL Open Font License 1.1（見下方與 `docs/licenses/OFL-NotoSansTC.txt`）。
 
 ## 符號圖示（`symbols/`，透明底，256×256；game-icons.net，CC BY 3.0）
@@ -66,16 +67,17 @@
 
 | 檔案 | 大小 | 來源 | 授權 |
 |---|---|---|---|
-| `NotoSansTC-Regular.ttf` | 275,944 bytes（269.5 KB，子集） | Noto Sans TC（Google Fonts `ofl/notosanstc/NotoSansTC[wght].ttf` 可變字型，以 fontTools 實例化 `wght=400` 後子集化；`tools/build-fonts.mjs` 可重跑） | SIL Open Font License 1.1（OFL），全文見 `docs/licenses/OFL-NotoSansTC.txt` |
-| `NotoSansTC-Bold.ttf` | 276,468 bytes（270.0 KB，子集） | 同上，`wght=700` 實例化後子集化 | SIL Open Font License 1.1（OFL），全文見 `docs/licenses/OFL-NotoSansTC.txt` |
+| `NotoSansTC-Regular.ttf` | 355,112 bytes（346.8 KB，子集） | Noto Sans TC（Google Fonts `ofl/notosanstc/NotoSansTC[wght].ttf` 可變字型，以 fontTools 實例化 `wght=400` 後子集化；`tools/build-fonts.mjs` 可重跑） | SIL Open Font License 1.1（OFL），全文見 `docs/licenses/OFL-NotoSansTC.txt` |
+| `NotoSansTC-Bold.ttf` | 355,468 bytes（347.1 KB，子集） | 同上，`wght=700` 實例化後子集化 | SIL Open Font License 1.1（OFL），全文見 `docs/licenses/OFL-NotoSansTC.txt` |
 
 - 來源網址：`https://github.com/google/fonts/tree/main/ofl/notosanstc`（`NotoSansTC[wght].ttf` 原始 11,941,968 bytes、`OFL.txt` 4,388 bytes）。
-- 子集字元集：`tools/font-charset.txt`（779 個字元：ASCII 可列印字元、中文標點、目前 UI 與規則／文件用字；由 `node tools/build-fonts.mjs` 重新掃描產生）。
+- 子集字元集：`tools/font-charset.txt`（1,022 個不重複字元：ASCII 可列印字元、中文標點、目前 UI 與規則／文件用字；由 `node tools/build-fonts.mjs` 重新掃描產生）。
 - 一般標籤使用 Regular，標題／數值／按鈕等粗體標籤使用 Bold（同家族 Noto Sans TC，不使用 `isBold` 假粗體或描邊模擬）。
 
 ## 圖集（Auto Atlas）
 
-- `assets/textures/slot53/symbols/slot53-symbols.pac`：11 張符號圖自動圖集（max 1024×1024、padding 2、MaxRects、不允許旋轉）。
-- `assets/textures/slot53/ui/slot53-ui.pac`：14 張 UI 圖自動圖集（不含背景，規格同上）。
-- `assets/textures/slot53/ui/bg_stars.png`：`packable=false`，背景大圖獨立不進圖集。
+- `assets/textures/slot53/symbols/slot53-symbols.pac`：11 張符號圖自動圖集（max 1024×1024、padding 2、MaxRects、不允許旋轉）。建置實測因 4 排 256×256 放不進 1024 高度而拆成 **2 頁**（786×786 與 262×524）。
+- `assets/textures/slot53/ui/slot53-ui.pac`：UI 圖自動圖集（不含 `packable=false` 的大圖，規格同上）；建置實測 **1 頁**（546×1024，34 張 UI 圖；未使用的 `highlight_frame.png` 不進建置圖集）。
+- `assets/textures/slot53/ui/bg_stars.png`、`fg_vignette.png`：`packable=false`，背景／暗角大圖獨立不進圖集。
+- 原始 PNG 與 atlas 頁都保留在建置 bundle（`.pac.meta` 的 `removeImageInBundle: false`）。
 - 9-slice border 保存在各 PNG 的 SpriteFrame userData，Cocos Auto Atlas 打包後沿用。
