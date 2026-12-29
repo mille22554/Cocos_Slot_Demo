@@ -1,11 +1,19 @@
-body {
-  cursor: default;
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
   padding: 0;
   border: 0;
-  margin: 0;
+  overflow: hidden;
+  background-color: #10162E;
+}
 
+body {
+  cursor: default;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
-  background-color: white;
   font-family: Helvetica, Verdana, Arial, sans-serif;
 }
 
@@ -21,21 +29,30 @@ body, canvas, div {
 /* Remove spin of input type number */
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
-    /* display: none; <- Crashes Chrome on hover */
+  /* display: none; <- Crashes Chrome on hover */
   -webkit-appearance: none;
   margin: 0; /* <-- Apparently some margin are still there even though it's hidden */
 }
 
 canvas {
+  display: block;
   background-color: rgba(0, 0, 0, 0);
 }
 
 #GameDiv {
-    margin: 0 auto;
-    position:relative;
-    border:5px solid black;
-    border-radius: 10px;
-    box-shadow: 0 5px 50px #333
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #10162E;
+  width: min(100vw, 177.7777778vh);
+  height: min(100vh, 56.25vw);
 }
 
 #Cocos3dGameContainer, #GameCanvas {
