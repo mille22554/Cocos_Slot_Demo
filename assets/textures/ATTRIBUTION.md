@@ -3,25 +3,27 @@
 本文件實際位置：`assets/textures/ATTRIBUTION.md`；符號與 UI 圖檔位於 `assets/textures/slot53/`（下表 `symbols/`、`ui/` 相對此目錄）；字型位於 `assets/fonts/`。
 
 - **UI PNG（`ui/`）**：本專案原創、由 `tools/generate-assets.mjs` 程式自製（扁平單色風），可重跑重新產生 `ui/`；不覆寫 `symbols/`。
-- **符號圖示（`symbols/`，11 張）**：外部素材，來自 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **Creative Commons Attribution 3.0 Unported（CC BY 3.0）**（https://creativecommons.org/licenses/by/3.0/）；以素材包原檔替換（本機來源檔、未進版控、僅含 11 張 256×256 RGBA PNG，與 repo 內 11 張 PNG 的 SHA-256 逐一相符，**本專案未修改像素**）；素材包未附個別圖示作者對應、頁面網址或版本號（不推測補填）。`tools/generate-assets.mjs` 不產生也不覆蓋 `symbols/`。
+- **符號圖示（`symbols/`，11 張）**：外部素材，來自 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **Creative Commons Attribution 3.0 Unported（CC BY 3.0）**（https://creativecommons.org/licenses/by/3.0/）；**已改色（低飽和配色後製）**；逐張原名、作者與頁面網址見下表。`tools/generate-assets.mjs` 不產生也不覆蓋 `symbols/`。
 - **程序化音效**：無音檔（`assets/` 下沒有音訊檔）；所有音效由程式即時合成（WebAudio oscillator＋gain envelope），本專案自製，無第三方素材。
 - **字型**：Noto Sans TC，SIL Open Font License 1.1（見下方與 `docs/licenses/OFL-NotoSansTC.txt`）。
 
 ## 符號圖示（`symbols/`，透明底，256×256；game-icons.net，CC BY 3.0）
 
-| 檔案 | 尺寸 | 用途 | 來源 | 作者 | 授權 |
-|---|---|---|---|---|---|
-| `symbols/symbol_planet.png` | 256×256 | 星球 PLANET | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_ship.png` | 256×256 | 採礦船 SHIP | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_rover.png` | 256×256 | 探測車 ROVER | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_drill.png` | 256×256 | 鑽頭 DRILL | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_crystal.png` | 256×256 | 水晶 CRYSTAL | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_gold.png` | 256×256 | 金礦 GOLD | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_silver.png` | 256×256 | 銀礦 SILVER | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_copper.png` | 256×256 | 銅礦 COPPER | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_wild.png` | 256×256 | WILD 核心能源 | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_scatter.png` | 256×256 | SCATTER 傳送門 | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
-| `symbols/symbol_money.png` | 256×256 | 星幣 MONEY | game-icons.net | Lorc／Delapouite／Willdabeast | CC BY 3.0 |
+| 檔案 | 尺寸 | 用途 | 原名 | 作者 | 來源頁面 | 授權 |
+|---|---|---|---|---|---|---|
+| `symbols/symbol_planet.png` | 256×256 | 星球 PLANET | ringed-planet | Lorc | https://game-icons.net/1x1/lorc/ringed-planet.html | CC BY 3.0 |
+| `symbols/symbol_ship.png` | 256×256 | 採礦船 SHIP | rocket | Lorc | https://game-icons.net/1x1/lorc/rocket.html | CC BY 3.0 |
+| `symbols/symbol_rover.png` | 256×256 | 探測車 ROVER | mars-curiosity | Delapouite | https://game-icons.net/1x1/delapouite/mars-curiosity.html | CC BY 3.0 |
+| `symbols/symbol_drill.png` | 256×256 | 鑽頭 DRILL | drill | Delapouite | https://game-icons.net/1x1/delapouite/drill.html | CC BY 3.0 |
+| `symbols/symbol_crystal.png` | 256×256 | 水晶 CRYSTAL | crystal-growth | Lorc | https://game-icons.net/1x1/lorc/crystal-growth.html | CC BY 3.0 |
+| `symbols/symbol_gold.png` | 256×256 | 金礦 GOLD | gold-bar | Willdabeast | https://game-icons.net/1x1/willdabeast/gold-bar.html | CC BY 3.0 |
+| `symbols/symbol_silver.png` | 256×256 | 銀礦 SILVER | metal-bar | Lorc | https://game-icons.net/1x1/lorc/metal-bar.html | CC BY 3.0 |
+| `symbols/symbol_copper.png` | 256×256 | 銅礦 COPPER | asteroid | Delapouite | https://game-icons.net/1x1/delapouite/asteroid.html | CC BY 3.0 |
+| `symbols/symbol_wild.png` | 256×256 | WILD 核心能源 | rainbow-star | Lorc | https://game-icons.net/1x1/lorc/rainbow-star.html | CC BY 3.0 |
+| `symbols/symbol_scatter.png` | 256×256 | SCATTER 傳送門 | galaxy | Delapouite | https://game-icons.net/1x1/delapouite/galaxy.html | CC BY 3.0 |
+| `symbols/symbol_money.png` | 256×256 | 星幣 MONEY | coins | Delapouite | https://game-icons.net/1x1/delapouite/coins.html | CC BY 3.0 |
+
+- 原名對照：星球 ringed-planet、採礦船 rocket、探測車 mars-curiosity、鑽頭 drill、水晶 crystal-growth、金礦 gold-bar、銀礦 metal-bar、銅礦 asteroid、WILD rainbow-star、SCATTER galaxy、星幣 coins。`drill` 同名多版本（Lorc／Delapouite），已以現圖形狀比對確認為 Delapouite 版本。
 
 ## UI 圖檔（`ui/`）
 

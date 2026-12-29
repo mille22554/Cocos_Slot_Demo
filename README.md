@@ -268,7 +268,7 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
 
 ## 授權與素材（與 `assets/textures/ATTRIBUTION.md` 逐項一致）
 
-- **符號圖示**（`assets/textures/slot53/symbols/`，11 張 256×256 透明底 PNG）：來源 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **CC BY 3.0**（https://creativecommons.org/licenses/by/3.0/）。使用方式：以素材包原檔（本機來源檔，未進版控，僅含 11 張 PNG，與 repo 內檔案雜湊一致）替換，**本專案未修改像素**；素材包未附個別圖示作者對應、頁面網址與版本號，逐檔對照見 `assets/textures/ATTRIBUTION.md`（不推測補填）。`tools/generate-assets.mjs` 不產生也不覆寫 `symbols/`。
+- **符號圖示**（`assets/textures/slot53/symbols/`，11 張 256×256 透明底 PNG）：來源 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **CC BY 3.0**（https://creativecommons.org/licenses/by/3.0/）；**已改色（低飽和配色後製）**。原名、作者與頁面網址逐張對照見 `assets/textures/ATTRIBUTION.md`。`tools/generate-assets.mjs` 不產生也不覆寫 `symbols/`。
 - **UI 圖檔**（`assets/textures/slot53/ui/`，37 張 PNG）：**本專案原創**，由 `tools/generate-assets.mjs` 程式自製，可重跑產生。
 - **字型**（`assets/fonts/`）：**Noto Sans TC** Regular（355,112 bytes）／Bold（355,468 bytes），由 Google Fonts `ofl/notosanstc/NotoSansTC[wght].ttf` 以 fontTools 實例化 `wght=400／700` 後依 `tools/font-charset.txt`（1,022 字元）子集化；授權 **SIL Open Font License 1.1（OFL）**，全文見 `docs/licenses/OFL-NotoSansTC.txt`；詳細來源與重產方式見 `assets/textures/ATTRIBUTION.md`。
 - **音效**：**本專案自製程序化合成**（WebAudio oscillator＋gain envelope），**repo 內無任何音檔**，無第三方音效素材。
