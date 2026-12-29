@@ -75,7 +75,7 @@ build-templates/
 - MONEY 權重 3；金額 = 總下注 × 倍數，倍數依權重抽：0.2（35%）／0.5（30%）／1（25%）／2（8%）／4（2%）。
   - 基本局：盤面有至少 1 個 WILD 才收集全部 MONEY，多個 WILD 不重複。
   - 免費局：自動收集；每收集 1 個進度 +1，滿 6 倍率 +1（上限 ×10）且下一局才套用；免費結束重置。
-- 下注檔位 10／20／50／100／200／500（預設 50），初始餘額 10000；餘額不足回傳錯誤碼 `INSUFFICIENT_BALANCE`，加點走假後端 `addCredits()`。
+- 下注檔位 10／20／50／100／200／500（預設 50），初始餘額 100,000；餘額不足回傳錯誤碼 `INSUFFICIENT_BALANCE`，加點走假後端 `addCredits()`。
 - Debug 強制情境（需 `debugMode: true`；僅嚴格本機或編輯器預覽生效，公開部署版執行期忽略）：`trigger-free`（觸發免費遊戲）、`big-win`（大獎，中排星球 4 連）、`wild-collect`（WILD 收集）、`retrigger`（再觸發，僅免費遊戲中可用）。`?seed=123`（固定種子）與 `?balance=10`（指定初始餘額）為公開可用參數。
 
 ## 視覺與 prefab／scene（Cocos Creator 3.8.8）
@@ -215,13 +215,13 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
 
 - 平台 `web-desktop`、Cocos Creator 3.8.8、`debug=false`、`md5Cache=false`。
 - 全版頁面範本：`build-templates/web-desktop/index.html`（1,508 bytes）與 `style.css`（1,400 bytes）在建置時覆寫輸出；背景 `#10162E`、無標題列／白邊／捲軸，畫布 16:9 等比置中（letterbox 同底色，不拉伸）。
-- 產物總量：**131 個檔案、8,455,903 bytes（約 8.06 MiB）**。
+- 產物總量：**131 個檔案、8,455,904 bytes（約 8.06 MiB）**。
 - 依副檔名拆解：
 
 | 類型 | 檔數 | bytes |
 |---|---|---|
 | `.js` | 16 | 4,780,322 |
-| `.json` | 58 | 1,154,732 |
+| `.json` | 58 | 1,154,733 |
 | `.png` | 48 | 1,105,828 |
 | `.ttf` | 2 | 710,580 |
 | `.wasm` | 2 | 674,630 |
