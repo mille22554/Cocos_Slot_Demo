@@ -41,6 +41,7 @@ import type { RoundWinHideState } from '../common/freeGameIntro';
 import { SPEED_PROFILES } from '../common/speedTiers';
 import type { SpeedProfile, SpeedTier } from '../common/speedTiers';
 import { formatAmount } from '../common/uiKit';
+import { countUpIntegerValue, formatIntegerAmount } from '../common/format';
 import { Slot53DisplayModel } from '../common/slot53Display';
 import { StateMachine } from '../common/stateMachine';
 import { Slot53Server } from '../server/slot53Server';
@@ -907,7 +908,7 @@ export class Slot53App extends Component {
         // 逐線輪播：只亮該線符號（原亮度＋脈動），其餘明顯壓暗
         this.reelView?.presentWinningCells(win.cells);
         this.showLineWin(
-          `第 ${win.lineIndex + 1} 線 ${SYMBOL_LABELS[win.symbol]} ×${win.count}  +${formatAmount(win.amount)}`,
+          `第 ${win.lineIndex + 1} 線 ${SYMBOL_LABELS[win.symbol]} ×${win.count}  +${formatIntegerAmount(win.amount)}`,
         );
         const from = displayedWin;
         const to = displayedWin + win.amount;
@@ -932,7 +933,7 @@ export class Slot53App extends Component {
       }
       // 全亮階段：全部中獎線符號一起亮＋脈動，非中獎符號維持壓暗
       this.reelView?.presentWinningCells(shownCells);
-      this.showLineWin(`共 ${lineWins.length} 線中獎 +${formatAmount(lineSum)}`);
+      this.showLineWin(`共 ${lineWins.length} 線中獎 +${formatIntegerAmount(lineSum)}`);
     }
 
     if (this.skipRequested) {
@@ -973,7 +974,7 @@ export class Slot53App extends Component {
             }
           }
           const eased = 1 - Math.pow(1 - p, 3);
-          displayedWin = from + (target - from) * eased;
+          displayedWin = countUpIntegerValue(from, target, eased);
           this.setShownWin(displayedWin);
         },
         true,
@@ -994,7 +995,7 @@ export class Slot53App extends Component {
       shownCells = shownCells.concat(scatterCells);
       this.reelView?.presentWinningCells(shownCells);
       if (result.scatterWin > 0) {
-        this.showLineWin(`SCATTER ×${result.scatterCount}  +${formatAmount(result.scatterWin)}`);
+        this.showLineWin(`SCATTER ×${result.scatterCount}  +${formatIntegerAmount(result.scatterWin)}`);
         const from = displayedWin;
         const to = displayedWin + result.scatterWin;
         await this.animateCount(from, to, this.speedProfile.scatterCountMs, (value) => {
@@ -1034,7 +1035,7 @@ export class Slot53App extends Component {
       this.reelView?.clearHighlights();
     }
     if (result.totalWin > 0) {
-      this.showLineWin(`本局贏分 +${formatAmount(result.totalWin)}`);
+      this.showLineWin(`本局贏分 +${formatIntegerAmount(result.totalWin)}`);
     } else {
       this.hideLineWin();
     }
@@ -1091,18 +1092,18 @@ export class Slot53App extends Component {
       this.bannerHint.string = '點擊或按空白鍵跳過';
     }
     if (this.bannerAmount) {
-      this.bannerAmount.string = formatAmount(0);
+      this.bannerAmount.string = formatIntegerAmount(0);
     }
     if (this.bannerOverlay) {
       this.bannerOverlay.active = true;
     }
     await this.animateCount(0, amount, this.speedProfile.bigWinCountMs, (value) => {
       if (this.bannerAmount) {
-        this.bannerAmount.string = formatAmount(value);
+        this.bannerAmount.string = formatIntegerAmount(value);
       }
     });
     if (this.bannerAmount) {
-      this.bannerAmount.string = formatAmount(amount);
+      this.bannerAmount.string = formatIntegerAmount(amount);
     }
     await this.runTimed(this.speedProfile.bigWinHoldMs, () => {}, true);
     this.hideBanner();
@@ -1138,14 +1139,14 @@ export class Slot53App extends Component {
     setter: (value: number) => void,
   ): Promise<void> {
     if (durationMs <= 0 || from === to) {
-      setter(to);
+      setter(countUpIntegerValue(from, to, 1));
       return Promise.resolve();
     }
     return this.runTimed(
       durationMs,
       (p) => {
         const eased = 1 - Math.pow(1 - p, 3);
-        setter(from + (to - from) * eased);
+        setter(countUpIntegerValue(from, to, eased));
       },
       true,
     );

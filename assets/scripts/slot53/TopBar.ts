@@ -1,6 +1,7 @@
 // 上方列（prefab 參照）：只更新餘額／下注／贏分文字
 import { _decorator, Component, Label } from 'cc';
 import { formatAmount } from '../common/uiKit';
+import { formatIntegerAmount } from '../common/format';
 
 const { ccclass, property } = _decorator;
 
@@ -12,7 +13,7 @@ export class TopBar extends Component {
 
   setBalance(value: number): void {
     if (this.balanceLabel) {
-      this.balanceLabel.string = formatAmount(value);
+      this.balanceLabel.string = formatIntegerAmount(value);
     }
   }
 
@@ -24,7 +25,7 @@ export class TopBar extends Component {
 
   setWin(value: number): void {
     if (this.winLabel) {
-      this.winLabel.string = formatAmount(value);
+      this.winLabel.string = formatIntegerAmount(value);
     }
   }
 }

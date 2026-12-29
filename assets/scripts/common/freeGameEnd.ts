@@ -1,5 +1,5 @@
 // 免費遊戲結束結算卡純邏輯：文字、數值格式、等比縮字、列版面（不依賴 cc）
-import { formatAmount } from './format';
+import { countUpIntegerValue, formatAmount, formatIntegerAmount } from './format';
 import { freeGameIntroTimings } from './freeGameIntro';
 import type { FreeGameIntroTimings } from './freeGameIntro';
 import type { SpeedProfile, SpeedTier } from './speedTiers';
@@ -55,7 +55,7 @@ export function formatSettlementAmount(value: number): string {
   if (!Number.isFinite(value) || value <= 0) {
     return '0';
   }
-  return formatAmount(Math.round(value));
+  return formatIntegerAmount(Math.round(value));
 }
 
 /** count-up 顯示文字（整數千分位；progress=1 顯示最終值） */
@@ -67,7 +67,7 @@ export function settlementCountUpText(totalWin: number, progress: number): strin
   if (p >= 1) {
     return formatSettlementAmount(totalWin);
   }
-  return formatSettlementAmount(Math.floor(totalWin * p));
+  return formatSettlementAmount(countUpIntegerValue(0, totalWin, p));
 }
 
 /** 字寬估算（與 verify-refs 相同規則：CJK／全形 1em、英數 0.56em、空格逗號句點 0.3em、+/- 0.6em、其他 0.5em） */

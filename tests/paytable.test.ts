@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  BET_LEVELS,
   BOARD_COLUMNS,
   BOARD_ROWS,
   LINES,
@@ -24,6 +25,7 @@ import {
   lineBetOf,
 } from '../assets/scripts/server/evaluator';
 import { FreeGameState } from '../assets/scripts/server/freeGameState';
+import { roundMoney } from '../assets/scripts/server/wallet';
 import { blankGrid, setLine, put } from './helpers';
 
 const ROW0_LINE = 1; // 連線 2：0-0-0-0-0
@@ -67,6 +69,35 @@ test('設定檔：5 欄 × 3 列、10 條連線定義與規格一致', () => {
   );
   assert.equal(MONEY_MULTIPLIERS.reduce((sum, item) => sum + item.weight, 0), 100);
   assert.equal(lineBetOf(50), 5);
+});
+
+test('合法下注與倍率的所有派彩組合皆為整數（含 MONEY 倍數 0.2／0.5）', () => {
+  for (const bet of BET_LEVELS) {
+    const lineBet = lineBetOf(bet);
+    assert.ok(Number.isInteger(lineBet), `bet=${bet} 線注須為整數`);
+    for (const pays of Object.values(LINE_PAYOUTS)) {
+      for (const pay of pays) {
+        for (let multiplier = 1; multiplier <= 10; multiplier += 1) {
+          assert.ok(Number.isInteger(lineBet * pay * multiplier), `bet=${bet} 連線派彩須為整數`);
+        }
+      }
+    }
+    for (const award of SCATTER_AWARDS) {
+      for (let multiplier = 1; multiplier <= 10; multiplier += 1) {
+        assert.ok(Number.isInteger(bet * award.payMultiplier * multiplier), `bet=${bet} Scatter 派彩須為整數`);
+      }
+    }
+    for (const item of MONEY_MULTIPLIERS) {
+      assert.ok(Number.isInteger(bet * item.multiplier), `bet=${bet} MONEY 倍數 ${item.multiplier} 金額須為整數`);
+      assert.ok(Number.isInteger(roundMoney(bet * item.multiplier)));
+    }
+  }
+  const gridLow = blankGrid();
+  put(gridLow, 0, 0, { symbol: 'MONEY', moneyMultiplier: 0.2 });
+  assert.equal(evaluateMoneyCollection(gridLow, 10, true).collectedMoney, 2);
+  const gridHalf = blankGrid();
+  put(gridHalf, 0, 0, { symbol: 'MONEY', moneyMultiplier: 0.5 });
+  assert.equal(evaluateMoneyCollection(gridHalf, 10, true).collectedMoney, 5);
 });
 
 test('連線判定：3／4／5 連派彩與格子座標', () => {

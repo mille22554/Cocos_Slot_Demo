@@ -3,6 +3,7 @@ import { _decorator, Color, Component, Label, Node, tween, UITransform, Vec3 } f
 import type { Tween } from 'cc';
 import { MULTIPLIER_UPGRADE_PROGRESS } from '../common/slot53Config';
 import { formatAmount, hexColor } from '../common/uiKit';
+import { formatIntegerAmount } from '../common/format';
 
 const { ccclass, property } = _decorator;
 
@@ -69,7 +70,7 @@ export class FreeGamePanel extends Component {
       this.multiplierLabel.string = `×${formatAmount(info.multiplier)}`;
     }
     if (this.totalWinLabel) {
-      this.totalWinLabel.string = formatAmount(info.totalWin);
+      this.totalWinLabel.string = formatIntegerAmount(info.totalWin);
     }
     // 允許 6/6 滿格（跨門檻滿格演出、×10 封頂固定滿條）
     const progress = Math.max(0, Math.min(MULTIPLIER_UPGRADE_PROGRESS, Math.floor(info.progress)));

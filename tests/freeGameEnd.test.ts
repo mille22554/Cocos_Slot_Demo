@@ -22,6 +22,7 @@ import {
   hideRoundWinForIntro,
   restoreRoundWinFromIntro,
 } from '../assets/scripts/common/freeGameIntro';
+import { countUpIntegerValue, formatAmount, formatIntegerAmount } from '../assets/scripts/common/format';
 import { SPEED_PROFILES } from '../assets/scripts/common/speedTiers';
 import type { SpeedTier } from '../assets/scripts/common/speedTiers';
 
@@ -124,6 +125,26 @@ test('總贏分：整數千分位、不加 + 號、0 直接顯示 0、count-up �
   assert.equal(settlementCountUpText(1_234_567, 0.5), '617,283');
   assert.equal(settlementCountUpText(1_234_567, 1), '1,234,567');
   assert.equal(settlementCountUpText(1_000, 0.999), '999');
+});
+
+test('整數金額格式化與 count-up 中間影格：無小數、千分位、最後一幀精確終值', () => {
+  assert.equal(formatIntegerAmount(0), '0');
+  assert.equal(formatIntegerAmount(1_234_567), '1,234,567');
+  assert.equal(formatIntegerAmount(999.6), '1,000');
+  assert.equal(formatIntegerAmount(Number.NaN), '0');
+  for (const p of [0, 0.01, 0.25, 0.5, 0.999, 1]) {
+    const value = countUpIntegerValue(0, 1_234_567, p);
+    assert.ok(Number.isInteger(value), `progress=${p} 必須為整數`);
+    assert.equal(/\.\d/.test(formatIntegerAmount(value)), false, '整數格式不得出現小數');
+  }
+  assert.equal(countUpIntegerValue(0, 1_234_567, 0.5), 617_283);
+  assert.equal(countUpIntegerValue(0, 1_000, 0.999), 999);
+  assert.equal(countUpIntegerValue(0, 1_234_567, 1), 1_234_567, '最後一幀回傳精確終值，不因浮點捨去');
+  assert.equal(countUpIntegerValue(123, 1_000, 1), 1_000);
+  // 小數能力保留給 MONEY 倍數 0.2／0.5 等非整數顯示
+  assert.equal(formatAmount(0.2), '0.2');
+  assert.equal(formatAmount(0.5), '0.5');
+  assert.equal(formatAmount(1234.5), '1,234.5');
 });
 
 test('大金額等比縮字：1,234,567 不需縮小；超寬字串縮至內區可用寬且不溢出', () => {
