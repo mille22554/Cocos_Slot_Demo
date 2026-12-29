@@ -1,7 +1,9 @@
-# 素材來源與授權清單（assets/textures/slot53）
+# 素材來源與授權清單（assets/textures/ATTRIBUTION.md）
+
+本文件實際位置：`assets/textures/ATTRIBUTION.md`；符號與 UI 圖檔位於 `assets/textures/slot53/`（下表 `symbols/`、`ui/` 相對此目錄）；字型位於 `assets/fonts/`。
 
 - **UI PNG（`ui/`）**：本專案原創、由 `tools/generate-assets.mjs` 程式自製（扁平單色風），可重跑重新產生 `ui/`；不覆寫 `symbols/`。
-- **符號圖示（`symbols/`，11 張）**：外部素材，來自 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **Creative Commons Attribution 3.0 Unported（CC BY 3.0）**（https://creativecommons.org/licenses/by/3.0/）；以素材包 `slot53-symbols-gameicons.zip` 原檔替換（本機來源檔、未進版控；內含 11 張 256×256 RGBA PNG，與 repo 內 11 張 PNG 的 SHA-256 逐一相符，**本專案未修改像素**）；素材包未附個別圖示頁面網址或版本號。`tools/generate-assets.mjs` 不產生也不覆蓋 `symbols/`。
+- **符號圖示（`symbols/`，11 張）**：外部素材，來自 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **Creative Commons Attribution 3.0 Unported（CC BY 3.0）**（https://creativecommons.org/licenses/by/3.0/）；以素材包原檔替換（本機來源檔、未進版控、僅含 11 張 256×256 RGBA PNG，與 repo 內 11 張 PNG 的 SHA-256 逐一相符，**本專案未修改像素**）；素材包未附個別圖示作者對應、頁面網址或版本號（不推測補填）。`tools/generate-assets.mjs` 不產生也不覆蓋 `symbols/`。
 - **程序化音效**：無音檔（`assets/` 下沒有音訊檔）；所有音效由程式即時合成（WebAudio oscillator＋gain envelope），本專案自製，無第三方素材。
 - **字型**：Noto Sans TC，SIL Open Font License 1.1（見下方與 `docs/licenses/OFL-NotoSansTC.txt`）。
 

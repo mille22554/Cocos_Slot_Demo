@@ -1,5 +1,7 @@
 # 星礦工坊 Star Ore Workshop — 5×3 老虎機 Demo
 
+> **線上試玩**：https://mille22554.github.io/Cocos_Slot_Demo/ （建議使用桌面瀏覽器）
+
 Cocos Creator 3.8.8 + TypeScript 的 5 欄 × 3 列老虎機 Demo（太空採礦主題）。
 
 > **模擬聲明**：本專案為個人作品展示用的純模擬（Mock）Demo。遊戲內餘額、下注、派彩與免費遊戲皆為虛擬數值；**沒有真錢、沒有儲值／提領、沒有金流，也沒有真實後端或任何網路請求**。不構成賭博服務。
@@ -50,14 +52,17 @@ assets/
                FreeGamePanel、FreeGameIntro、FreeGameEnd、Slot53Audio、DebugPanel
   prefabs/slot53/  5 個 prefab：Symbol、TopBar、ControlBar、FreeGamePanel、HelpOverlay
   scenes/     主場景 Slot53.scene
-  textures/slot53/  slot53-all.pac（單一 Auto Atlas），symbols/（11 張符號 PNG）、ui/（37 張 UI PNG）、ATTRIBUTION.md
+  textures/    ATTRIBUTION.md、slot53/（slot53-all.pac 單一 Auto Atlas、symbols/ 11 張符號 PNG、ui/ 37 張 UI PNG）
   fonts/      Noto Sans TC Regular / Bold 子集 TTF（OFL 1.1）
 tools/        素材產生（generate-assets.mjs）、字型子集（build-fonts.mjs）、Auto Atlas 設定（build-atlas.mjs）、
               序列化檔產生（build-slot53-assets.mjs）、參照驗證（verify-refs.mjs）、
               符號 manifest（symbol-icons-manifest.json）、字集（font-charset.txt）
 tests/        純邏輯、假後端與演出時序測試（Node 執行，不依賴 Cocos）
 docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.md）、
-              CHAR 字元圖集調查（notes/CHAR-ATLAS-CAPACITY.md）、字型授權（licenses/）
+              CHAR 字元圖集調查（notes/CHAR-ATLAS-CAPACITY.md）、字型授權（licenses/）、
+              screenshots/（4 張 README 截圖）
+build-templates/
+  web-desktop/ 全版頁面範本（index.html、style.css；建置時覆寫輸出）
 ```
 
 ## 玩法規則摘要（v1.1 最終數值）
@@ -71,7 +76,7 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
   - 基本局：盤面有至少 1 個 WILD 才收集全部 MONEY，多個 WILD 不重複。
   - 免費局：自動收集；每收集 1 個進度 +1，滿 6 倍率 +1（上限 ×10）且下一局才套用；免費結束重置。
 - 下注檔位 10／20／50／100／200／500（預設 50），初始餘額 10000；餘額不足回傳錯誤碼 `INSUFFICIENT_BALANCE`，加點走假後端 `addCredits()`。
-- Debug 強制情境（需 `debugMode: true`）：`trigger-free`（觸發免費遊戲）、`big-win`（大獎，中排星球 4 連）、`wild-collect`（WILD 收集）、`retrigger`（再觸發，僅免費遊戲中可用）。
+- Debug 強制情境（需 `debugMode: true`；僅嚴格本機或編輯器預覽生效，公開部署版執行期忽略）：`trigger-free`（觸發免費遊戲）、`big-win`（大獎，中排星球 4 連）、`wild-collect`（WILD 收集）、`retrigger`（再觸發，僅免費遊戲中可用）。`?seed=123`（固定種子）與 `?balance=10`（指定初始餘額）為公開可用參數。
 
 ## 視覺與 prefab／scene（Cocos Creator 3.8.8）
 
@@ -104,7 +109,7 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
   2. 編譯引擎：編輯器選單 **開發者 → 編譯引擎**（或在引擎目錄執行 `npm run build:dev`／`npm run build`）。
   3. 重新開啟 `assets/scenes/Slot53.scene` Preview；重新執行 Web 建置時會以自訂引擎產出。
 - 未套用（或未重編）自訂引擎時的症狀：高 viewScale 預覽下，渲染順序最後的**控制列按鈕文字消失**（開始／自動／加速／音效／說明／下注／＋／－／數字），Console 出現 12100 警告；開啟說明彈窗時動態文字也會缺字。
-- 本輪實測（預覽與建置皆用已套用 2048 的自訂引擎）：遊玩期間（IDLE、轉動、期待、中獎演出、免費遊戲報獎宣告卡、結算卡、說明彈窗）Console 未出現 12100 或 `Can't find letter definition`。
+- 最終實測（預覽與建置皆用已套用 2048 的自訂引擎）：遊玩期間（IDLE、轉動、期待、中獎演出、免費遊戲報獎宣告卡、結算卡、說明彈窗）Console 未出現 12100 或 `Can't find letter definition`。
 - 詳細調查、估算與驗收步驟見 `docs/notes/CHAR-ATLAS-CAPACITY.md`。
 
 ### 設定檔（單一來源）
@@ -121,6 +126,7 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
 - `wallet.ts`：餘額、扣款、派彩、加點
 - `debugScenarios.ts`：debug 強制情境盤面生成
 - `slot53Server.ts`：session 狀態持有者，提供 `spin()`／`addCredits()`／`getSnapshot()`；模擬延遲 150–400ms，Promise 回傳
+- `errors.ts`：`Slot53Error` 類別與 `Slot53ErrorCode` 型別（`INSUFFICIENT_BALANCE`、`INVALID_BET`、`INVALID_AMOUNT`、`INVALID_DEBUG_SCENARIO`），統一假後端錯誤碼
 - `types.ts`：`SpinRequest`／`SpinResult`／`LineWin` 等介面形狀
 
 ## 操作與測試
@@ -129,12 +135,12 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
 - 加速三段：一般／快／急速（每轉開始鎖定，下一轉生效；免費遊戲逐局鎖定），參數集中於 `common/speedTiers.ts`；狀態存 `localStorage`（`slot53.speed`）。
 - 自動模式：ControlBar「自動／停止自動」切換，每局結束依速度檔位間隔自動下一局；免費遊戲期間持續、可隨時停止、開說明頁會先停自動；自動期間鎖定下注。
 - 音效：程序化 WebAudio 合成（oscillator＋gain envelope，無音檔），首次互動後才建立 `AudioContext`；「音效」按鈕切換開關，狀態存 `localStorage`（`slot53.sound`）。
-- 測試用 URL 參數（不影響一般遊玩）：`?scenario=trigger-free`、`?scenario=big-win`、`?scenario=wild-collect`、`?scenario=retrigger`（可逗號串接，依序套用，例如 `?scenario=trigger-free,retrigger`）；`?seed=123` 固定種子；`?balance=10` 指定初始餘額（測試餘額不足）。
-- Debug 面板：`?debug=1`（或 `?debug`）顯示右上角 DOM 浮層，可輸入固定種子、排入／移除強制情境佇列、加點（+100／+1,000／+10,000）、快速切換加速與自動模式；`?debug=0` 關閉；區域網路本機網址（`localhost`／`127.0.0.1`／`::1`）與編輯器預覽未指定時預設顯示。
+- URL 參數（不影響一般遊玩）：`?seed=123` 固定種子、`?balance=10` 指定初始餘額（測試餘額不足）為公開可用參數。`?scenario=trigger-free`、`?scenario=big-win`、`?scenario=wild-collect`、`?scenario=retrigger`（可逗號串接，依序套用，例如 `?scenario=trigger-free,retrigger`）僅在嚴格本機（`localhost`／`127.0.0.1`／`::1`／`[::1]`，大小寫無關）或編輯器預覽生效；公開部署版執行期忽略（不開 debugMode、不入佇列、不顯示浮層）。
+- Debug 浮層：本機／編輯器預覽下 `?debug=1`、`?debug=true` 或 `?debug`（空值）顯示右側 DOM 浮層，`?debug=0`／`false` 隱藏，未指定時預設顯示；非本機（含 `localhost.example.com` 類主機名稱、空 hostname）一律忽略。浮層可輸入固定種子、排入／移除強制情境佇列、加點（+100／+1,000／+10,000）、快速切換加速與自動模式。
 
 ## 環境版本與指令
 
-本輪實測環境：
+實測環境：
 
 | 項目 | 版本 |
 |---|---|
@@ -147,7 +153,7 @@ docs/         規格（SPEC-slot53.md）、節點規格依據（EDITOR-ASSEMBLY.
 需要 Node.js 24（原生 TypeScript 執行）；一般測試與模擬**不需要安裝任何 devDependencies**，只有 `npm run typecheck` 需要 `npm install` 取得 TypeScript。
 
 ```bash
-npm test                        # 91 個測試（純邏輯、假後端、演出時序、音效）
+npm test                        # 95 個測試（純邏輯、假後端、演出時序、音效）
 npm run typecheck               # tsc --noEmit（型別與識別字檢查）
 npm run simulate                # 種子 20261223：10 萬局基本局模擬（含免費局）
 npm run simulate -- 20261224    # 指定種子
@@ -169,10 +175,10 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
 <CocosCreator.exe> --project <本專案目錄> --build "platform=web-desktop;debug=false;md5Cache=false"
 ```
 
-- `debug=false` 為 Release 建置（本輪參考產物），`debug=true` 為 Debug 建置（僅供本輪量測 Stats／DC，不進版控）。
-- 若編輯器同時開著同一專案，CLI 可能因日誌檔被佔用回傳非 0，但建置日誌顯示 Finished 且產物完整（本輪即遇此情況）。
+- `debug=false` 為 Release 建置（正式部署產物），`debug=true` 為 Debug 建置（僅供量測 Stats／DC，不進版控）。
+- 若編輯器同時開著同一專案，CLI 可能因日誌檔被佔用回傳非 0，但建置日誌顯示 Finished 且產物完整（實測曾遇此情況）。
 
-## 本輪實測
+## 實測紀錄
 
 ### 模擬複驗（2 種子 × 10 萬局基本局）
 
@@ -203,25 +209,26 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
 - 總 RTP／基本局 RTP／免費局 RTP 分母皆為基本局總下注（5,000,000）；免費局派彩計入總 RTP 分子，基本局派彩計入基本局 RTP，免費局派彩 ÷ 基本局總下注 = 免費局 RTP。
 - 任意中獎率 = 基本局 `totalWin > 0`（含連線、Scatter、MONEY 收集）的比例；連線命中率 = 基本局至少有一條連線派彩（`lineWins` 非空）的比例；MONEY 收集率 = 基本局實際收集到 MONEY（盤面有 WILD 且含 MONEY）的比例。
 - 平均每次免費遊戲總贏 = 每一輪免費遊戲（基本局觸發到 `justEnded` 的所有免費局，含再觸發）的派彩總和 ÷ 總下注，再對所有輪次取平均。
-- 「—」表無訂定目標，只列實測；本次兩項種子結果與既有規格／README 一致，且全部落在既有目標區間內，無偏離。
+- 「—」表無訂定目標，只列實測；兩項種子結果與既有規格一致，且全部落在既有目標區間內，無偏離。
 
 ### Web 建置（Release）與 Auto Atlas
 
 - 平台 `web-desktop`、Cocos Creator 3.8.8、`debug=false`、`md5Cache=false`。
-- 產物總量：**131 個檔案、8,454,685 bytes（約 8.06 MiB）**。
+- 全版頁面範本：`build-templates/web-desktop/index.html`（1,508 bytes）與 `style.css`（1,400 bytes）在建置時覆寫輸出；背景 `#10162E`、無標題列／白邊／捲軸，畫布 16:9 等比置中（letterbox 同底色，不拉伸）。
+- 產物總量：**131 個檔案、8,455,903 bytes（約 8.06 MiB）**。
 - 依副檔名拆解：
 
 | 類型 | 檔數 | bytes |
 |---|---|---|
-| `.js` | 16 | 4,779,138 |
+| `.js` | 16 | 4,780,322 |
 | `.json` | 58 | 1,154,732 |
 | `.png` | 48 | 1,105,828 |
 | `.ttf` | 2 | 710,580 |
 | `.wasm` | 2 | 674,630 |
 | `.bin` | 2 | 25,753 |
-| `.html` | 1 | 1,733 |
+| `.html` | 1 | 1,508 |
 | `.ico` | 1 | 1,150 |
-| `.css` | 1 | 1,141 |
+| `.css` | 1 | 1,400 |
 
 - 最大檔案：`cocos-js/_virtual_cc-*.js` 3,137,323 bytes、`assets/internal/import/07/07d3aae9f.json` 1,077,339、`cocos-js/bullet.release.asm-*.js` 940,787、單一圖集頁 `assets/main/native/18/1854cc823.png` 548,378（698×1938）、`cocos-js/assets/bullet.release.wasm` 469,455、`cocos-js/spine.asm-*.js` 362,717、`NotoSansTC-Bold.ttf` 355,468、`NotoSansTC-Regular.ttf` 355,112。
 - Auto Atlas 實際產出 **1 頁**（`698×1938`，45 個 frame：11 符號＋34 UI；頁內大圖：`fg_star_disc` 360×360、`fx_warm_flash`／`fx_curtain` 160×512、`fg_sweep` 64×320）：
@@ -229,7 +236,7 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
   - `bg_stars.png`、`fg_vignette.png` 為 `packable=false` 獨立大圖（節點直接參照、各佔 1 次繪製）；未使用的 `highlight_frame.png` 不進建置。
   - 被合圖的 45 張原圖（501 KB）仍留在 bundle：Cocos Creator 3.8.8 對 prefab／scene 靜態引用碎圖採保守全量匯出（`use_image_in_atlas` 警告），即使勾選剔除選項也不移除；但執行期只載入 3 張 PNG（`bg_stars`、`fg_vignette`、單一圖集頁），原始碎圖不會被讀取。
 - CHAR 未爆頁：Release、Debug 建置與預覽全程（含期待、報獎宣告卡、結算卡、說明彈窗）Console 未出現 warning 12100 或 `Can't find letter definition`；Release 首次載入 0 錯誤 0 警告。
-- 建置版無強制盤面入口（不注入除錯程式碼）：DC 量測只走實際可達狀態。
+- 除錯入口管制（Release 執行期）：`?scenario=` 與 Debug 浮層（含 `?debug=true`）僅在嚴格本機（`localhost`／`127.0.0.1`／`::1`／`[::1]`，大小寫無關）或編輯器預覽生效；公開部署版（如 GitHub Pages）執行期忽略（不開 debugMode、不入佇列、不顯示浮層）。`?seed=` 與 `?balance=` 維持公開可用。
 
 ### DC（Draw Call）實測
 
@@ -250,23 +257,24 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
 
 - 調整前為 symbols 2 頁＋UI 1 頁（max 1024）；調整後為單一 `slot53-all.pac`（max 2048）1 頁，跨頁切批消失，四項狀態（IDLE／期待／報獎／說明）皆與預覽一致。
 - 同一固定樣本下數值穩定（例如調整後 IDLE 60/60 幀皆 10、期待 60–132 幀皆 12、報獎 74–216 幀皆 17）；Release 與 Debug 量測差異為 0。
-- 僅用實際可達狀態與既有 `?seed` 測試參數，未注入除錯入口、無新增 debug 開關；低機率狀態（BIG WIN／MEGA WIN、再觸發、單欄落空等）未量測。
+- 僅用實際可達狀態與 `?seed` 測試參數（`?seed` 為公開可用參數），未改動遊戲邏輯或新增 debug 開關；低機率狀態（BIG WIN／MEGA WIN、再觸發、單欄落空等）未量測。
+- 口徑註記：「全段最大」取完整遊戲流程逐幀取樣的最大值，不含手動開啟的說明彈窗（說明彈窗另列為獨立 UI 狀態）；原始逐幀量測紀錄未保存在 repo，本表沿用既有量測整理。
 
 ## 測試與驗證
 
-- `npm test`：**91 個測試全數通過**（9 個測試檔：`paytable`、`server`、`reelStrip`、`speedTiers`、`anticipation`、`freeGameIntro`、`freeGameEnd`、`displayTiming`、`audio`）。
+- `npm test`：**95 個測試全數通過**（9 個測試檔：`paytable`、`server`、`reelStrip`、`speedTiers`、`anticipation`、`freeGameIntro`、`freeGameEnd`、`displayTiming`、`audio`）。
 - `npm run typecheck`：通過。
 - `node tools/verify-refs.mjs`：**PASS**（9,723 項檢查）。
 
 ## 授權與素材（與 `assets/textures/ATTRIBUTION.md` 逐項一致）
 
-- **符號圖示**（`assets/textures/slot53/symbols/`，11 張 256×256 透明底 PNG）：來源 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **CC BY 3.0**（https://creativecommons.org/licenses/by/3.0/）。使用方式：以素材包原檔（本機來源檔 `slot53-symbols-gameicons.zip`，未進版控，內含 11 張 PNG 與 repo 內檔案雜湊一致）替換，**本專案未修改像素**；素材包未附個別圖示頁面網址與版本號，逐檔對照見 ATTRIBUTION.md。`tools/generate-assets.mjs` 不產生也不覆寫 `symbols/`。
+- **符號圖示**（`assets/textures/slot53/symbols/`，11 張 256×256 透明底 PNG）：來源 **game-icons.net**，作者 **Lorc／Delapouite／Willdabeast**，授權 **CC BY 3.0**（https://creativecommons.org/licenses/by/3.0/）。使用方式：以素材包原檔（本機來源檔，未進版控，僅含 11 張 PNG，與 repo 內檔案雜湊一致）替換，**本專案未修改像素**；素材包未附個別圖示作者對應、頁面網址與版本號，逐檔對照見 `assets/textures/ATTRIBUTION.md`（不推測補填）。`tools/generate-assets.mjs` 不產生也不覆寫 `symbols/`。
 - **UI 圖檔**（`assets/textures/slot53/ui/`，37 張 PNG）：**本專案原創**，由 `tools/generate-assets.mjs` 程式自製，可重跑產生。
-- **字型**（`assets/fonts/`）：**Noto Sans TC** Regular（355,112 bytes）／Bold（355,468 bytes），由 Google Fonts `ofl/notosanstc/NotoSansTC[wght].ttf` 以 fontTools 實例化 `wght=400／700` 後依 `tools/font-charset.txt`（1,022 字元）子集化；授權 **SIL Open Font License 1.1（OFL）**，全文見 `docs/licenses/OFL-NotoSansTC.txt`；詳細來源與重產方式見 ATTRIBUTION.md。
+- **字型**（`assets/fonts/`）：**Noto Sans TC** Regular（355,112 bytes）／Bold（355,468 bytes），由 Google Fonts `ofl/notosanstc/NotoSansTC[wght].ttf` 以 fontTools 實例化 `wght=400／700` 後依 `tools/font-charset.txt`（1,022 字元）子集化；授權 **SIL Open Font License 1.1（OFL）**，全文見 `docs/licenses/OFL-NotoSansTC.txt`；詳細來源與重產方式見 `assets/textures/ATTRIBUTION.md`。
 - **音效**：**本專案自製程序化合成**（WebAudio oscillator＋gain envelope），**repo 內無任何音檔**，無第三方音效素材。
 - 逐檔清單與尺寸見 `assets/textures/ATTRIBUTION.md`。
 
-## 目前進度
+## 開發紀錄
 
 - 步驟 0：Cocos Creator 3.8.8 專案環境確認、`.gitignore`、規格文件
 - 步驟 1：骨架與純邏輯
@@ -275,8 +283,9 @@ Web 建置（Cocos Creator 3.8.8 CLI；產物輸出到 `build/web-desktop`，`bu
 - 步驟 2.5：PNG 素材、腳本改 prefab 友善（@property）、prefab／scene／.meta 序列化檔由 `tools/build-slot53-assets.mjs` 產生並通過 `tools/verify-refs.mjs`
 - 步驟 2.6：修跑版、文字清晰化（scale 0.5、CHAR）、Noto Sans TC 子集字型、Sorting2D 分層、Auto Atlas，改產生腳本並擴充 `verify-refs`
 - 步驟 3：符號無文字化、串假後端（Promise＋150–400ms 延遲）、轉輪滾動／依序停輪／回彈、Scatter 期待演出、中獎線輪播、星幣收集飛行、BIG/MEGA WIN、免費遊戲自動連續轉動／再觸發／倍率升級／結算、加速、快速停輪、餘額不足提示
-- 步驟 3.1–3.10：符號圖示重做與拉伸修正、對齊 sample 流程（停輪同步、期待判定、起轉保留盤面）、三段加速、中獎無框脈動壓暗、UI 扁平單色換皮與說明頁修正
+- 步驟 3.1–3.10：符號圖示重做與拉伸修正、對齊既有參考機台流程（停輪同步、期待判定、起轉保留盤面）、三段加速、中獎無框脈動壓暗、UI 扁平單色換皮與說明頁修正
 - 步驟 4：自動模式（自動／停止自動切換、每局結束依速度檔位間隔自動下一局、免費遊戲期間持續、手動停止／餘額不足／開說明頁停止、自動期間鎖定下注）＋下注區 －／下注框／＋ 對稱間距；急停短時收輪
 - 步驟 5：程序化音效（WebAudio 合成、無音檔、靜音開關存 `localStorage`）與 `tests/audio.test.ts`；免費遊戲報獎宣告卡（`FreeGameIntro`）／結束結算卡（`FreeGameEnd`）與測試；期待光效改 PNG Sprite；排序與 Mask 合併效能優化；UI 更新時機防劇透
-- 步驟 6：模擬複驗（2 種子 × 10 萬局）、Web 建置（Release 參考產物＋Debug 量 DC）、Auto Atlas 頁數與 CHAR 驗證、DC 量測、README 完整化、公開前邊界掃描
+- 步驟 6：模擬複驗（2 種子 × 10 萬局）、Web 建置（Release 參考產物＋Debug 量 DC）、Auto Atlas 頁數與 CHAR 驗證、DC 量測、README 完整化、發布前邊界檢查
 - 步驟 7：建置版 DC 診斷與 Auto Atlas 調整（單一 `slot53-all.pac` 2048×2048、1 頁；DC 與預覽一致；README 數字更新）
+- 步驟 8：金額顯示整數化與 count-up 整數跳動、除錯入口限制（僅本機／編輯器預覽）、全版頁面範本與 GitHub Pages 線上部署、README 定稿
