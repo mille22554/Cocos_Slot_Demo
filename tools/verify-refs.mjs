@@ -1042,7 +1042,7 @@ for (const [file, rootId] of [[join(PREFAB_DIR, 'TopBar.prefab'), 1], [SCENE_PAT
     [['Title'], '星礦工坊'],
     [['TitleEn'], 'Star Ore Workshop'],
     [['BalanceCard', 'Name'], '餘額'],
-    [['BalanceCard', 'Value'], '10,000'],
+    [['BalanceCard', 'Value'], '100,000'],
     [['BetCard', 'Name'], '下注'],
     [['BetCard', 'Value'], '50'],
     [['WinCard', 'Name'], '贏分'],
@@ -1214,7 +1214,7 @@ const PREFAB_LABEL_SPECS = {
     TotalWinName: labelSpec(15, 20, 120, 24, false),
     TotalWinValue: labelSpec(20, 24, 90, 26, true),
     ProgressLabel: labelSpec(15, 18, 224, 20, false),
-    Note: labelSpec(13, 14, 224, 30, false),
+    Note: labelSpec(13, 17, 224, 36, false),
   },
   HelpOverlay: {
     'Panel/Title': labelSpec(30, 34, 400, 38, true),

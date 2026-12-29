@@ -1205,7 +1205,7 @@
       "b": 255,
       "a": 255
     },
-    "_string": "10,000",
+    "_string": "100,000",
     "_horizontalAlign": 2,
     "_verticalAlign": 1,
     "_actualFontSize": 60,
@@ -4078,7 +4078,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 448,
-      "height": 60
+      "height": 72
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -4113,7 +4113,7 @@
     "_actualFontSize": 26,
     "_fontSize": 26,
     "_fontFamily": "NotoSansTC",
-    "_lineHeight": 28,
+    "_lineHeight": 34,
     "_overflow": 2,
     "_enableWrapText": true,
     "_font": {

@@ -650,7 +650,7 @@ function buildTopBarContent(b, rootId) {
     color: '#9FB2DB',
     sortingOrder: 300,
   });
-  const balanceLabel = createStatCard(b, rootId, 'BalanceCard', '餘額', '10,000', -215);
+  const balanceLabel = createStatCard(b, rootId, 'BalanceCard', '餘額', '100,000', -215);
   const betLabel = createStatCard(b, rootId, 'BetCard', '下注', '50', 85);
   const winLabel = createStatCard(b, rootId, 'WinCard', '贏分', '0', 385);
   return b.addComponent(rootId, SCRIPT_TYPES.TopBar, {
@@ -926,10 +926,10 @@ function buildFreeGamePanelContent(b, rootId) {
     x: 0,
     y: -100,
     w: 224,
-    h: 30,
+    h: 36,
     text: '每收集 1 個星幣進度 +1，滿 6 升倍率（上限 ×10）',
     fontSize: 13,
-    lineHeight: 14,
+    lineHeight: 17,
     color: '#6F82AD',
     align: 'left',
     wrap: true,

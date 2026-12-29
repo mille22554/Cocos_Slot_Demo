@@ -102,7 +102,7 @@
 | `TitleEn` | `TopBar` | `Label` | 230×18 | (-500, -21) | `Star Ore Workshop`；字級 15、Line Height 16、顏色 `#9FB2DB`、CENTER/CENTER、SHRINK；與 Title 同組垂直置中 |
 | `BalanceCard` | `TopBar` | `Sprite` | 280×58 | (-215, 0) | `panel_alt.png`；SLICED、CUSTOM |
 | `BalanceCard/Name` | `BalanceCard` | `Label` | 100×24 | (-80, 0) | `餘額`；字級 15、Line Height 20、顏色 `#9FB2DB`、LEFT/CENTER、SHRINK |
-| `BalanceCard/Value` | `BalanceCard` | `Label` | 160×36 | (48, 0) | `10,000`；字級 30、Line Height 34、顏色 `#F4F7FF`、RIGHT/CENTER、SHRINK |
+| `BalanceCard/Value` | `BalanceCard` | `Label` | 160×36 | (48, 0) | `100,000`；字級 30、Line Height 34、顏色 `#F4F7FF`、RIGHT/CENTER、SHRINK |
 | `BetCard` | `TopBar` | `Sprite` | 280×58 | (85, 0) | `panel_alt.png`；SLICED、CUSTOM |
 | `BetCard/Name` | `BetCard` | `Label` | 100×24 | (-80, 0) | `下注`；其餘同 BalanceCard/Name |
 | `BetCard/Value` | `BetCard` | `Label` | 160×36 | (48, 0) | `50`；其餘同 BalanceCard/Value |
@@ -195,7 +195,7 @@
 | `ProgressLabel` | `FreeGamePanel` | `Label` | 224×20 | (0, -46) | `收集進度 0 / 6`；字級 15、Line Height 18、顏色 `#9FB2DB`、LEFT/CENTER |
 | `ProgressBar` | `FreeGamePanel` | `Sprite` | 196×16 | (0, -70) | `progress_bar_bg.png`；SLICED、CUSTOM |
 | `ProgressBar/ProgressFill` | `ProgressBar` | `Sprite` | 196×16，**anchor (0, 0.5)** | (-98, 0) | `progress_fill.png`；SLICED、CUSTOM；**Active 取消勾選** |
-| `Note` | `FreeGamePanel` | `Label` | 224×30 | (0, -100) | `每收集 1 個星幣進度 +1，滿 6 升倍率（上限 ×10）`；字級 13、Line Height 14、顏色 `#6F82AD`、LEFT/CENTER、Wrap 勾選、SHRINK |
+| `Note` | `FreeGamePanel` | `Label` | 224×36 | (0, -100) | `每收集 1 個星幣進度 +1，滿 6 升倍率（上限 ×10）`；字級 13、Line Height 17、顏色 `#6F82AD`、LEFT/CENTER、Wrap 勾選、SHRINK |
 
 > `ProgressFill` 的 anchor 必須是 **(0, 0.5)**、position **(-98, 0)**，程式會用它從左往右調整寬度（基準寬 196）。
 
@@ -348,7 +348,7 @@
 ## 8. 預覽檢查清單
 
 - [ ] **Console 無錯誤**：開啟 `Slot53.scene` 執行，Console 不出現 `symbolPrefab 尚未指派`、`symbolPrefab 根節點缺少 SymbolView 元件`、找不到元件等錯誤。
-- [ ] **主畫面**：深色星空背景；上方列「星礦工坊 / 餘額 10,000 / 下注 50 / 贏分 0」；中央偏左金框機台內 5×3 共 15 格，示範盤面顯示全部 11 種符號（星球、採礦船、探測車、鑽頭、水晶、金礦、銀礦、銅礦、WILD、SCATTER、兩個星幣 250 與 50）；右側欄看得到「下注資訊」卡（免費遊戲面板隱藏）；下方操作列 7 顆按鈕完整顯示不重疊。
+- [ ] **主畫面**：深色星空背景；上方列「星礦工坊 / 餘額 100,000 / 下注 50 / 贏分 0」；中央偏左金框機台內 5×3 共 15 格，示範盤面顯示全部 11 種符號（星球、採礦船、探測車、鑽頭、水晶、金礦、銀礦、銅礦、WILD、SCATTER、兩個星幣 250 與 50）；右側欄看得到「下注資訊」卡（免費遊戲面板隱藏）；下方操作列 7 顆按鈕完整顯示不重疊。
 - [ ] **符號週邊**：WILD 顯示「WILD／核心能源」、SCATTER 顯示「SCATTER／傳送門」、星幣顯示金額（250 與 50），其他符號顯示中文名稱；框與文字不互相遮擋。
 - [ ] **下注切換**：按 `-`／`+`，上方「下注」、下注投注匾額、右側「目前下注」與「線注（每線）」同步更新（50→線注 5；10→1；500→50）；切到 10 時 `-` 變成 disabled 外觀不可按，切到 500 時 `+` 變成 disabled 外觀不可按。
 - [ ] **開始／自動**：按下有 Button 按壓回饋，但沒有轉輪或餘額變化（本步驟尚未接假後端）。

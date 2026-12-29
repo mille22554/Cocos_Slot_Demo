@@ -5,6 +5,7 @@ import {
   BET_LEVELS,
   BOARD_COLUMNS,
   BOARD_ROWS,
+  INITIAL_BALANCE,
   isDebugFeatureAllowed,
   isLocalDebugHost,
   LINES,
@@ -72,6 +73,7 @@ test('設定檔：5 欄 × 3 列、10 條連線定義與規格一致', () => {
   );
   assert.equal(MONEY_MULTIPLIERS.reduce((sum, item) => sum + item.weight, 0), 100);
   assert.equal(lineBetOf(50), 5);
+  assert.equal(INITIAL_BALANCE, 100_000);
 });
 
 test('合法下注與倍率的所有派彩組合皆為整數（含 MONEY 倍數 0.2／0.5）', () => {

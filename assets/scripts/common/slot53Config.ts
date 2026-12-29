@@ -126,7 +126,7 @@ export const MAX_FREE_MULTIPLIER = 10;
 // ── 下注與錢包 ──────────────────────────────────────────
 export const BET_LEVELS: readonly number[] = [10, 20, 50, 100, 200, 500];
 export const DEFAULT_BET = 50;
-export const INITIAL_BALANCE = 10000;
+export const INITIAL_BALANCE = 100000;
 export const TOPUP_AMOUNT = 10000;
 
 // ── 假後端模擬延遲（毫秒）──────────────────────────────
