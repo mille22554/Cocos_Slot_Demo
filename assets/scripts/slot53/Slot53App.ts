@@ -25,8 +25,10 @@ import {
   BOARD_ROWS,
   DEFAULT_BET,
   INITIAL_BALANCE,
+  isDebugFeatureAllowed,
   LINE_BET_DIVISOR,
   MEGA_WIN_THRESHOLD,
+  shouldShowDebugPanel,
   SYMBOL_LABELS,
 } from '../common/slot53Config';
 import type { SymbolId } from '../common/slot53Config';
@@ -126,6 +128,11 @@ export class Slot53App extends Component {
   private debugScenarios: DebugScenario[] = [];
   private debugSeed = 0;
   private debugPanel: DebugPanel | null = null;
+  private debugAccess: { hostname: string; isPreview: boolean; debugParam: string | undefined } = {
+    hostname: '',
+    isPreview: false,
+    debugParam: undefined,
+  };
 
   private spinStartTime = 0;
   private pendingResult: SpinResult | null = null;
@@ -164,15 +171,16 @@ export class Slot53App extends Component {
     const initialSeed = Number.isFinite(seedParam) ? seedParam : defaultSeed();
     this.debugSeed = initialSeed;
     const initialBalance = params.balance !== undefined ? Number(params.balance) : undefined;
-    const scenarioRaw = params.scenario ? params.scenario.split(',').map((s) => s.trim()).filter(Boolean) : [];
-    this.debugScenarios = scenarioRaw.filter((s): s is DebugScenario => (DEBUG_SCENARIOS as readonly string[]).includes(s));
-    const debugParam = params.debug;
-    const debugRequested = debugParam === '1' || debugParam === 'true' || debugParam === '';
-    const debugOff = debugParam === '0' || debugParam === 'false';
     const env = globalThis as { location?: { hostname?: string }; CC_EDITOR?: boolean };
     const host = env.location?.hostname ?? '';
-    const localPreview = host === 'localhost' || host === '127.0.0.1' || host === '::1' || env.CC_EDITOR === true;
-    const showDebugPanel = debugRequested || (!debugOff && localPreview);
+    const isPreview = env.CC_EDITOR === true;
+    const debugAllowed = isDebugFeatureAllowed(host, isPreview);
+    // ?scenario= only allowed on strict local host or editor preview; non-local ignored, never queued
+    const scenarioRaw =
+      debugAllowed && params.scenario ? params.scenario.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    this.debugScenarios = scenarioRaw.filter((s): s is DebugScenario => (DEBUG_SCENARIOS as readonly string[]).includes(s));
+    const showDebugPanel = shouldShowDebugPanel(host, isPreview, params.debug);
+    this.debugAccess = { hostname: host, isPreview, debugParam: params.debug };
     const debugModeEnabled = showDebugPanel || this.debugScenarios.length > 0;
 
     this.server = new Slot53Server({
@@ -1445,6 +1453,9 @@ export class Slot53App extends Component {
   }
 
   private createDebugPanel(): void {
+    if (!shouldShowDebugPanel(this.debugAccess.hostname, this.debugAccess.isPreview, this.debugAccess.debugParam)) {
+      return;
+    }
     this.debugPanel = new DebugPanel({
       getSnapshot: () => ({
         state: this.stateMachine.getState(),
@@ -1473,7 +1484,7 @@ export class Slot53App extends Component {
       },
       setSpeedTier: (tier) => this.controlBar?.setSpeedTier(tier),
       toggleAuto: () => this.handleAutoPress(),
-    });
+    }, this.debugAccess);
   }
 
   private debugSetSeed(seedValue: number): void {

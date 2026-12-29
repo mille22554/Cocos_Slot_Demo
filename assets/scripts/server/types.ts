@@ -12,7 +12,7 @@ export interface Cell {
 
 export interface SpinRequest {
   bet: number; // 總下注（免費局會被忽略，沿用觸發當局下注）
-  debugScenario?: DebugScenario; // 僅 debug 模式有效
+  debugScenario?: DebugScenario; // 僅本機／編輯器預覽的 debug 模式有效；公開站台執行期忽略
 }
 
 export interface LineWin {

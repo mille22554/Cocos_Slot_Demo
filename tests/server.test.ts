@@ -97,6 +97,20 @@ test('錢包：加點後餘額以假後端為準', async () => {
   assert.equal(server.getSnapshot().balance, INITIAL_BALANCE + 250);
 });
 
+test('公開路徑：seed 與 balance 仍生效；非 debug 模式忽略 forced scenario', async () => {
+  const server = createServer({ seed: 123, initialBalance: 777, debugMode: false });
+  assert.equal(server.getSnapshot().balance, 777, 'initialBalance 不受 debug 限制');
+  const a = await server.spin({ bet: 50 });
+  const replay = createServer({ seed: 123, initialBalance: 777, debugMode: false });
+  const b = await replay.spin({ bet: 50 });
+  assert.deepEqual(a.grid, b.grid, '相同 seed 盤面一致');
+  const ignoreForced = createServer({ seed: BASE_SEED, debugMode: false });
+  const forcedIgnored = await ignoreForced.spin({ bet: 50, debugScenario: 'big-win' });
+  const baseline = createServer({ seed: BASE_SEED, debugMode: false });
+  const plain = await baseline.spin({ bet: 50 });
+  assert.deepEqual(forcedIgnored.grid, plain.grid, '非 debug 模式不得套用強制情境');
+});
+
 // ── Scatter 與免費遊戲 ──────────────────────────────────
 test('SCATTER：基本局 3 個觸發免費遊戲 10 次並派彩總下注 ×2', async () => {
   const server = createServer({ debugMode: true });

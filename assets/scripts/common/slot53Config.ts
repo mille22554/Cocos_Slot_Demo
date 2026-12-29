@@ -136,3 +136,28 @@ export const SIM_DELAY_MAX_MS = 400;
 // ── 大獎分級（演出用，本局派彩 / 總下注）────────────────
 export const BIG_WIN_THRESHOLD = 15;
 export const MEGA_WIN_THRESHOLD = 40;
+
+// ── 除錯入口管制（純函式；isPreview 由呼叫端傳入，不讀環境） ──
+const LOCAL_DEBUG_HOSTNAMES: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+/** 主機名稱是否為嚴格本機（大小寫無關；空字串與 localhost.example.com 類皆不算） */
+export function isLocalDebugHost(hostname: unknown): boolean {
+  return typeof hostname === 'string' && LOCAL_DEBUG_HOSTNAMES.has(hostname.toLowerCase());
+}
+
+/** 是否允許除錯功能（強制情境／Debug 浮層）：本機或編輯器預覽 */
+export function isDebugFeatureAllowed(hostname: unknown, isPreview: boolean): boolean {
+  return isPreview === true || isLocalDebugHost(hostname);
+}
+
+/** Debug 浮層是否顯示：非本機／非預覽一律 false；本機 ?debug=0/false 隱藏，其餘顯示 */
+export function shouldShowDebugPanel(
+  hostname: unknown,
+  isPreview: boolean,
+  debugParam: string | null | undefined,
+): boolean {
+  if (!isDebugFeatureAllowed(hostname, isPreview)) {
+    return false;
+  }
+  return debugParam !== '0' && debugParam !== 'false';
+}

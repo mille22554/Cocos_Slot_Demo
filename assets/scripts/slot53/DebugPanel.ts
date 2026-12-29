@@ -1,7 +1,14 @@
-// Debug Panel（瀏覽器 DOM 浮層，不依賴 Cocos）：只在 debug 模式建立，供測試固定種子、強制情境、加點、速度與自動開關
+// Debug Panel (DOM overlay, no Cocos): only built when shared strict-local/editor-preview debug policy allows it
 import type { DebugScenario } from '../server/types';
+import { shouldShowDebugPanel } from '../common/slot53Config';
 import { SPEED_TIER_LABELS } from '../common/speedTiers';
 import type { SpeedTier } from '../common/speedTiers';
+
+export interface DebugPanelAccess {
+  hostname?: string | null;
+  isPreview?: boolean;
+  debugParam?: string | null;
+}
 
 export interface DebugPanelSnapshot {
   state: string;
@@ -98,8 +105,12 @@ export class DebugPanel {
   private expanded = true;
   private lastQueueKey = '';
 
-  constructor(callbacks: DebugPanelCallbacks) {
+  constructor(callbacks: DebugPanelCallbacks, access?: DebugPanelAccess) {
     this.callbacks = callbacks;
+    // Same pure helper as Slot53App; missing access or non-local/non-preview never builds DOM
+    if (!shouldShowDebugPanel(access?.hostname ?? null, access?.isPreview === true, access?.debugParam)) {
+      return;
+    }
     if (typeof document === 'undefined' || typeof window === 'undefined') {
       return;
     }

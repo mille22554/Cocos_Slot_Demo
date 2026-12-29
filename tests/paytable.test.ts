@@ -5,12 +5,15 @@ import {
   BET_LEVELS,
   BOARD_COLUMNS,
   BOARD_ROWS,
+  isDebugFeatureAllowed,
+  isLocalDebugHost,
   LINES,
   LINE_COUNT,
   LINE_PAYOUTS,
   MONEY_MULTIPLIERS,
   MULTIPLIER_UPGRADE_PROGRESS,
   SCATTER_AWARDS,
+  shouldShowDebugPanel,
   SYMBOL_WEIGHTS,
 } from '../assets/scripts/common/slot53Config';
 import {
@@ -98,6 +101,33 @@ test('合法下注與倍率的所有派彩組合皆為整數（含 MONEY 倍數 
   const gridHalf = blankGrid();
   put(gridHalf, 0, 0, { symbol: 'MONEY', moneyMultiplier: 0.5 });
   assert.equal(evaluateMoneyCollection(gridHalf, 10, true).collectedMoney, 5);
+});
+
+test('除錯入口：僅嚴格本機（大小寫無關）與編輯器預覽允許；debug=0/false 隱藏、非本機一律忽略', () => {
+  for (const host of ['localhost', 'LOCALHOST', '127.0.0.1', '::1', '[::1]']) {
+    assert.equal(isLocalDebugHost(host), true, `${host} 應視為本機`);
+    assert.equal(isDebugFeatureAllowed(host, false), true, `${host} 應允許除錯功能`);
+    assert.equal(shouldShowDebugPanel(host, false, undefined), true, `${host} 未指定 debug 預設顯示`);
+    assert.equal(shouldShowDebugPanel(host, false, ''), true, `${host} debug=空值顯示`);
+    assert.equal(shouldShowDebugPanel(host, false, '1'), true, `${host} debug=1 顯示`);
+    assert.equal(shouldShowDebugPanel(host, false, 'true'), true, `${host} debug=true 顯示`);
+    assert.equal(shouldShowDebugPanel(host, false, '0'), false, `${host} debug=0 隱藏`);
+    assert.equal(shouldShowDebugPanel(host, false, 'false'), false, `${host} debug=false 隱藏`);
+  }
+  for (const host of ['', undefined, null, 'localhost.example.com', 'evil.localhost', '127.0.0.1.example.com', '::2']) {
+    assert.equal(isLocalDebugHost(host), false, `${String(host)} 不得視為本機`);
+    assert.equal(isDebugFeatureAllowed(host, false), false, `${String(host)} 不得允許除錯功能`);
+    for (const debugParam of [undefined, '', '1', 'true', '0', 'false']) {
+      assert.equal(shouldShowDebugPanel(host, false, debugParam), false, `${String(host)} 任何 debug 參數都忽略`);
+    }
+  }
+  // 編輯器預覽（CC_EDITOR）不依賴 hostname，空字串也允許；?debug=0/false 仍可隱藏浮層
+  assert.equal(isDebugFeatureAllowed('', true), true);
+  assert.equal(isDebugFeatureAllowed('localhost.example.com', true), true);
+  assert.equal(shouldShowDebugPanel('', true, undefined), true);
+  assert.equal(shouldShowDebugPanel('', true, '1'), true);
+  assert.equal(shouldShowDebugPanel('', true, '0'), false);
+  assert.equal(shouldShowDebugPanel('', true, 'false'), false);
 });
 
 test('連線判定：3／4／5 連派彩與格子座標', () => {
